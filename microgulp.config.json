@@ -1,3 +1,7 @@
 {
-	"externalControl": true
+	"externalControl": true,
+	"project": {
+		"title": "µJS2CS",
+		"logo": "./docs/logo.png"
+	}
 }

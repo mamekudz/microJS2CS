@@ -2,14 +2,14 @@
     "releases": [
         {
             "main": 0,
-            "minor": 0,
+            "minor": 1,
             "revision": 0,
             "date": "2026-11-26 17:53",
-            "beta": true,
+            "beta": false,
             "info": [
-                "Initial local package with annotated prototype method conversion<context=\"release info\"/>",
-                "Bilingual user manual and development tasks for demo builds, NAS backups and Git<context=\"release info\"/>",
-                "Shared numeric method bodies, annotated locals and a conversion comment reference<context=\"release info\"/>"
+                "First public release of the annotated JavaScript to C# method converter<context=\"release info\"/>",
+                "CS metadata with compatible UCS spelling for method return and variable types<context=\"release info\"/>",
+                "Bilingual npm user manual with tested examples and explicit historical feature boundaries<context=\"release info\"/>"
             ]
         }
     ]

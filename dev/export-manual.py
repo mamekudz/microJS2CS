@@ -15,9 +15,13 @@ def _Property(_name, _value):
     return PropertyValue(_name, 0, _value, 0)
 
 
-def _Export(_desktop, _path):
+def _Export(_desktop, _path, _version):
     document = _desktop.loadComponentFromURL(_path.as_uri(), "_blank", 0, (_Property("Hidden", True),))
+    if document is None:
+        raise ValueError("LibreOffice could not load " + str(_path))
     try:
+        if "Version " + _version not in document.Text.String.splitlines():
+            raise ValueError("Manual version does not match RELEASES.json: " + str(_path))
         indexes = document.getDocumentIndexes()
         if indexes.Count != 1:
             raise ValueError("Expected one native table of contents")
@@ -36,21 +40,21 @@ def _Export(_desktop, _path):
         document.close(True)
 
 
-def _Build(_office, _directory):
+def _Build(_office, _directory, _version):
     pipe = "microjs2cs_" + uuid.uuid4().hex
     connection = "pipe,name=" + pipe + ";urp;"
     command = [_office, "-env:UserInstallation=" + (_directory / "profile").as_uri(),
                "--headless", "--norestore", "--accept=" + connection + "StarOffice.ServiceManager"]
     for attempt in range(2):
         try:
-            _RunOffice(command, connection, _directory)
+            _RunOffice(command, connection, _directory, _version)
             return
         except ChildProcessError:
             if attempt:
                 raise
 
 
-def _RunOffice(_command, _connection, _directory):
+def _RunOffice(_command, _connection, _directory, _version):
     with subprocess.Popen(_command, env={**os.environ, "SAL_DISABLESKIA": "1"}) as process:
         context = uno.getComponentContext()
         resolver = context.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", context)
@@ -69,7 +73,7 @@ def _RunOffice(_command, _connection, _directory):
             desktop = remote.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", remote)
             (_directory / "export").mkdir()
             for source in sorted(_directory.glob("*.docx")):
-                _Export(desktop, source)
+                _Export(desktop, source, _version)
         finally:
             if desktop is not None:
                 desktop.terminate()
@@ -78,4 +82,4 @@ def _RunOffice(_command, _connection, _directory):
 
 
 if __name__ == "__main__":
-    _Build(sys.argv[1], Path(sys.argv[2]))
+    _Build(sys.argv[1], Path(sys.argv[2]), sys.argv[3])

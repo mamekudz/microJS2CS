@@ -37,11 +37,7 @@ test("converts a shared numeric method with parameter, local and return annotati
         "public int Scale(int _value) {\n    int factor = 2;\n    return _value * factor;\n}");
 });
 
-test("rejects unknown identifiers and unsupported legacy annotations", () => {
+test("rejects unknown identifiers", () => {
     assert.throws(() => ConvertMethod("Get", function ()/*#int*/ { return missing; }),
         { code: "UNSUPPORTED_SHARED_BODY" });
-    assert.throws(() => ConvertMethod("Get", function () {
-        //@UCS:{"returnType":"int"}
-        return 1;
-    }), { code: "UNSUPPORTED_DIRECTIVE" });
 });
