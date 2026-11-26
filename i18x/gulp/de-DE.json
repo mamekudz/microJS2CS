@@ -1,0 +1,13 @@
+{
+    "Build demo<context=\"µDisplayName\"/>": "Demo bauen",
+    "Build manual<context=\"µDisplayName\"/>": "Handbuch bauen",
+    "Back up to NAS<context=\"µDisplayName\"/>": "Auf NAS sichern",
+    "Show status<context=\"µDisplayName\"/>": "Status anzeigen",
+    "Commit staged changes<context=\"µDisplayName\"/>": "Vorgemerkte Änderungen committen",
+    "Push commits<context=\"µDisplayName\"/>": "Commits pushen",
+    "Demo<context=\"µGroup\"/>": "Demo",
+    "Documentation<context=\"µGroup\"/>": "Dokumentation",
+    "Git<context=\"µGroup\"/>": "Git",
+    "Backup<context=\"µGroup\"/>": "Sicherung",
+    "Commit message<context=\"parameter label\"/>": "Commit-Nachricht"
+}

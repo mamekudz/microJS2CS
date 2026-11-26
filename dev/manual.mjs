@@ -1,0 +1,33 @@
+import { execFileSync } from "node:child_process";
+import { copyFile, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const DOCS = fileURLToPath(new URL("../docs/", import.meta.url));
+
+export async function BuildManual() {
+    const temp = await mkdtemp(join(tmpdir(), "microjs2cs-manual-"));
+    const office = process.env.SOFFICE_PATH || (process.platform === "win32"
+        ? join(process.env.ProgramFiles, "LibreOffice", "program", "soffice.com") : "soffice");
+    const python = process.env.UNO_PYTHON || (process.platform === "win32" ? join(dirname(office), "python.exe") : "python3");
+    try {
+        for (const [language, locale] of [["de", "de-DE"], ["en", "en-US"]]) {
+            const filename = locale === "de-DE" ? "de-DE.src.docx" : locale + ".docx";
+            const source = new URL("./docs/handbook/" + filename, import.meta.url);
+            await copyFile(source, join(temp, "microJS2CS-" + language + ".docx"));
+        }
+        execFileSync(python, [fileURLToPath(new URL("export-manual.py", import.meta.url)), office, temp],
+            { stdio: "inherit", windowsHide: true });
+        for (const language of ["de", "en"]) {
+            for (const extension of ["docx", "pdf"]) {
+                const file = "microJS2CS-" + language + "." + extension;
+                await copyFile(join(temp, "export", file), join(DOCS, file));
+            }
+        }
+    } finally {
+        await rm(temp, { recursive: true, force: true });
+    }
+}
+
+

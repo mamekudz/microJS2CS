@@ -1,0 +1,16 @@
+{
+    "releases": [
+        {
+            "main": 0,
+            "minor": 0,
+            "revision": 0,
+            "date": "2026-11-26 17:53",
+            "beta": true,
+            "info": [
+                "Initial local package with annotated prototype method conversion<context=\"release info\"/>",
+                "Bilingual user manual and development tasks for demo builds, NAS backups and Git<context=\"release info\"/>",
+                "Shared numeric method bodies, annotated locals and a conversion comment reference<context=\"release info\"/>"
+            ]
+        }
+    ]
+}

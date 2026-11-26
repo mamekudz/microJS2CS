@@ -1,0 +1,32 @@
+{
+    "name": "gulp-mu-js2cs",
+    "version": "0.0.0",
+    "private": true,
+    "description": "Convert annotated JavaScript game methods to C#.",
+    "type": "module",
+    "exports": "./src/index.mjs",
+    "files": [
+        "src",
+        "RELEASES.json",
+        "docs/*.pdf",
+        "docs/*.docx"
+    ],
+    "scripts": {
+        "test": "node --test",
+        "docs": "node dev/readme.mjs",
+        "docs:manual": "gulp docs:manual",
+        "demo": "gulp demo:build",
+        "backup:nas": "gulp backup:nas"
+    },
+    "engines": {
+        "node": ">=20"
+    },
+    "devDependencies": {
+        "gulp": "5.0.1",
+        "gulp-mu-gulp-api": "0.3.12"
+    },
+    "microgulp": {
+        "ready": true,
+        "gulpfile": "gulpfile.mjs"
+    }
+}
