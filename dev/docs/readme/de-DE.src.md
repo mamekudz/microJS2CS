@@ -1,9 +1,9 @@
 ## Deutsch
 
-µJS2CS 0.1.0 erzeugt C# aus annotierten JavaScript-Funktionen. Installiere das Paket mit Node.js ab Version 20:
+µJS2CS 0.2.0 erzeugt C# aus annotierten JavaScript-Funktionen. Installiere das Paket mit Node.js ab Version 20:
 
 ```sh
-npm install --save-dev gulp-mu-js2cs@0.1.0
+npm install --save-dev gulp-mu-js2cs@0.2.0
 ```
 
 µJS2CS ist ein allgemeiner JS-nach-C#-Konverter; Unity ist ein Anwendungsfall. Version 0.1.0 exportiert einzelne Methoden mit einem begrenzten gemeinsamen Sprachumfang.
@@ -53,9 +53,11 @@ public double Scale(double _value) {
 }
 ```
 
-`//@UCS:` ist ein gleichwertiger Alias für `//@CS:`. Unterstützt sind `types` und `returnType` für die jeweilige Methode. Metadaten überschreiben Inline-Typmarker; bei mehreren Angaben gewinnt die letzte. Verwende JSON oder unquotierte Bezeichner als Objektschlüssel mit JSON-Werten. Ausdrücke werden nicht ausgeführt.
+Verwende `//@CS:` für Methodenmetadaten. Die Schlüssel heißen `types` und `returnType`. Metadaten überschreiben Inline-Typmarker. Bei mehrfachen Angaben gilt der letzte Wert. Schlüssel dürfen JSON-Strings oder unquotierte Bezeichner sein. Werte folgen der JSON-Syntax.
 
-Automatischer Klassenexport, Konstruktoren, statische Mitglieder, Standardparameter, Castmarker, generische Typen und historische `casts`-Umschreibungen sind nicht Teil von 0.1.0. Eine aus mehreren Modulen ergänzte Prototypklasse kann der Anwender mit einzelnen `ConvertMethod`-Aufrufen und einer eigenen Klassenhülle ausgeben. Die Grundbeispiele benötigen keinen Build-Filter. Kapitel 9 im Handbuch zeigt die optionale Kombination mit `gulp-mu-build-filter`.
+Für Prototypmethoden aus mehreren Modulen rufst du `ConvertMethod` einzeln auf und ergänzt die umgebende C#-Klasse. Die Grundbeispiele verwenden ausschließlich `gulp-mu-js2cs`. Das Handbuch zeigt zusätzlich die optionale Kombination mit `gulp-mu-build-filter`.
+
+Das Handbuch zeigt an ausführbaren Funktionen, wie du Arraylängen, Quadratwurzeln, Listen, Warteschlangen, Stapel, Dictionaries und Zeichenketten in JavaScript und C# verwendest.
 
 ## Handbuch und Demo
 
@@ -66,3 +68,24 @@ Im geklonten Repository starten `npm ci` und `npm run demo` die Beispielkonverti
 `npm run docs:manual` baut beide Handbuchsprachen mit LibreOffice.
 
 Die bearbeitbare Handbuchquelle liegt in `dev/docs/handbook/de-DE.src.docx`. Inhalt und Formatvorlagen dort in Word oder LibreOffice pflegen. Der Handbuch-Build aktualisiert die Verzeichnisse auf Arbeitskopien. Beim Übersetzen den letzten deutschen Vergleichsstand (`de-DE.docx`) mit der Quelle vergleichen, die Änderungen in `en-US.docx` übernehmen und danach den Vergleichsstand erneuern.
+
+## Weiterentwicklung: C++, gemeinsame Architektur und Rust
+
+Version 0.2.0 ergänzt `ConvertMethodSource` und `ConvertClass` für C# und Standard-C++20 sowie kleine mitgelieferte Kompatibilitätsbibliotheken. Erste gemeinsame Klassentests bestehen in beiden Zielsprachen. C++ ist noch in Entwicklung. Eine erste gemeinsame geprüfte IR verarbeitet reine `double`-/`bool`-Methoden für C# und C++20; vollständige JS-Semantik und Ownership-Analyse fehlen weiterhin. Rust und WebAssembly sind geplant. Die bestehenden DOCX-/PDF-Handbücher beschreiben weiterhin die ConvertMethod-Basis aus 0.1.0; die mitgelieferte Dokumentation unter docs/compiler beschreibt die Erweiterungen in 0.2.0.
+
+Paketname und bestehende API bleiben erhalten. µJS2Native ist nur eine langfristige Namensoption. Die [Roadmap](https://github.com/mamekudz/microJS2CS/blob/main/ROADMAP.md), [Bestandsaufnahme](https://github.com/mamekudz/microJS2CS/blob/main/docs/compiler/assessment.de-DE.md), [Kompatibilitätsmatrix mit Entwicklungsbeispielen](https://github.com/mamekudz/microJS2CS/blob/main/docs/compiler/compatibility.de-DE.md) und [Wettbewerbsanalyse](https://github.com/mamekudz/microJS2CS/blob/main/docs/compiler/competition.de-DE.md) unterscheiden Implementierung und Planung. `npm run verify:vary` erzeugt die neuen C#-/C++-Prüfprojekte; `npm run docs:planning` aktualisiert die Planungsdokumentation aus ihren deutschen Pflegequellen.
+
+Die [Dokumentation zum ersten IR-Schritt](https://github.com/mamekudz/microJS2CS/blob/main/docs/compiler/ir.de-DE.md) beschreibt Bindung, Typprüfung und die bewusst begrenzte Migration. Die API bleibt gleich:
+
+```javascript
+import { ConvertMethodSource } from "gulp-mu-js2cs";
+function Half(/*#double*/_value)/*#double*/ {
+    const /*#double*/half = _value / 2;
+    return half;
+}
+const cs = ConvertMethodSource("Half", Half.toString());
+const cpp = ConvertMethodSource("Half", Half.toString(), { target: "cpp" });
+// Beide Methoden liefern für 5.0 den Wert 2.5.
+```
+
+`npm run verify:ir` erzeugt C#- und C++20-Prüfprogramme mit 539 Vergleichen je Ziel gegen die ursprünglichen JavaScript-Funktionen. Ausführung: `dotnet run --project build/ir-cs`; die C++-Buildbefehle stehen in der IR-Dokumentation. Komplexere Methoden behalten zunächst ihren bestehenden Konvertierungspfad. Diese begrenzte IR ist Bestandteil von Version 0.2.0.

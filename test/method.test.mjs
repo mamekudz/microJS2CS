@@ -41,3 +41,24 @@ test("rejects unknown identifiers", () => {
     assert.throws(() => ConvertMethod("Get", function ()/*#int*/ { return missing; }),
         { code: "UNSUPPORTED_SHARED_BODY" });
 });
+
+test("translates length using declared array and string types in shared expressions", () => {
+    function Slots(/*#int[][]*/_rows, /*#string*/_label)/*#int*/ {
+        const /*#int[][]*/rows = _rows;
+        return rows.length + _label.length;
+    }
+    assert.equal(Slots([[], []], "x"), 3);
+    assert.equal(ConvertMethod("Slots", Slots),
+        "public int Slots(int[][] _rows, string _label) {\n    int[][] rows = _rows;\n    return rows.Length + _label.Length;\n}");
+    assert.throws(() => ConvertMethod("Invalid", function (/*#int*/_n)/*#int*/ { return _n.length; }),
+        { code: "UNSUPPORTED_SHARED_BODY" });
+});
+
+test("translates the JavaScript square root without a target-language branch", () => {
+    function Root(/*#double*/_value)/*#double*/ {
+        return Math.sqrt(_value);
+    }
+    assert.equal(Root(81), 9);
+    assert.equal(ConvertMethod("Root", Root),
+        "public double Root(double _value) {\n    return System.Math.Sqrt(_value);\n}");
+});

@@ -60,7 +60,13 @@ assert.equal(Math.fround(Math.fround(16777216) + Math.fround(1)), 16777216);
 if (process.env.MU_BUILD_FILTER) {
     const { default: Filter } = await import(pathToFileURL(resolve(process.env.MU_BUILD_FILTER)));
     const text = await readFile(new URL("../demos/Scale.mjs", import.meta.url), "utf8");
-    const web = Filter({ text, mode: "remove", unityvariants: ["WJS"] });
+    const cs = Filter({ text, mode: "remove", unityvariants: ["CS"] });
+    assert.deepEqual(cs.trimEnd().split(/\r?\n/), [
+        "export function Scale(_value) {",
+        "####C####    return checked(_value * 2);",
+        "}"
+    ]);
+    const web = Filter({ text, mode: "remove", unityvariants: ["JS"] });
     assert.ok(!web.includes("checked") && !web.includes("//@END"));
     await writeFile("build/verification/Scale.web.mjs", web);
     const { Scale: WebScale } = await import(pathToFileURL(resolve("build/verification/Scale.web.mjs")));

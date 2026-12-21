@@ -1,0 +1,307 @@
+import { parse } from "acorn";
+import { CppType } from "./cpp-types.mjs";
+import { BuildPureIR } from "./ir/pure.mjs";
+import { EmitPureCs, EmitPureCpp } from "./backends/pure.mjs";
+
+export function Fail(_code, _detail = "") {
+    const message = typeof String.prototype.i18xTrans === "function"
+        ? 'Unsupported annotated source: <detail/><context="converter diagnostic"/>'.i18xTrans({ detail: String(_detail) })
+        : "Unsupported annotated source: " + _detail;
+    throw Object.assign(new SyntaxError(message), { code: _code });
+}
+export function Name(_name) {
+    if (!/^[A-Za-z_]\w*$/.test(_name)) Fail("INVALID_IDENTIFIER", _name);
+    return _name;
+}
+export function Type(_type) {
+    if (typeof _type !== "string" || !/^(?:const )?[\w.]+(?:<[\w.,<>\[\] ]+>)?(?:\[[,]*\])*\??$/.test(_type)) Fail("UNSUPPORTED_TYPE", _type);
+    return _type;
+}
+function _Data(_node) {
+    if (_node.type === "Literal" && !_node.regex) return _node.value;
+    if (_node.type === "ArrayExpression") return _node.elements.map(_Data);
+    if (_node.type === "ObjectExpression") return Object.fromEntries(_node.properties.map(p => {
+        if (p.type !== "Property" || p.computed || p.method || p.kind !== "init") Fail("INVALID_METADATA");
+        return [p.key.name ?? p.key.value, _Data(p.value)];
+    }));
+    Fail("INVALID_METADATA");
+}
+// Select original target blocks without ever parsing activated C# as JavaScript.
+export function SelectSource(_source, _variants = ["UCS"]) {
+    const raw = new Map(), lines = [];
+    let block = null, active = true, native = false, buffered = [];
+    const Flush = () => {
+        if (!buffered.length) return;
+        const key = "__muNative" + raw.size;
+        raw.set(key, buffered.join("\n"));
+        lines.push(key + "();");
+        buffered = [];
+    };
+    for (const line of _source.split(/\r?\n/)) {
+        const tag = /^\s*(\/\/|\/\*)@(ONLY|NEVER)_(ANY|ALL)_OF:(.*)$/.exec(line);
+        if (tag) {
+            if (block) Fail("NESTED_VARIANT");
+            block = tag[1];
+            const tags = tag[4].split(",").map(s => s.trim());
+            const match = tag[3] === "ANY" ? tags.some(t => _variants.includes(t)) : tags.every(t => _variants.includes(t));
+            active = tag[2] === "ONLY" ? match : !match;
+            native = tags.some(t => ["CS", "UCS", "CPP"].includes(t)) && !tags.some(t => ["JS", "WJS"].includes(t));
+        } else if (/^\s*\/\/@END(?:\*\/)?\s*$/.test(line)) {
+            if (!block || (line.trim().endsWith("*/") !== (block === "/*"))) Fail("INVALID_END");
+            Flush(); block = null; active = true; native = false;
+        } else if (active) {
+            if (native) buffered.push(line);
+            else lines.push(line);
+        }
+    }
+    if (block) Fail("MISSING_VARIANT_BOUNDARY");
+    return { source: lines.join("\n"), raw };
+}
+
+/** Compile inert annotated function text; engine symbols are supplied by the containing class. */
+export function ConvertMethodSource(_name, _source, _context = {}) {
+    Name(_name);
+    if (typeof _source !== "string" || _source.length > 4_000_000) Fail("INVALID_SOURCE");
+    if (_source.includes("####C####")) Fail("FILTERED_SOURCE", "Use the annotated source before the build filter.");
+    const cpp = _context.target === "cpp";
+    if (_context.target && !["cs", "cpp"].includes(_context.target)) Fail("UNSUPPORTED_TARGET", _context.target);
+    const TargetType = type => cpp ? CppType(type, _context) : Type(type);
+    if (cpp && /@ONLY_(?:ANY|ALL)_OF:[^\n]*(?:UCS|CS)/.test(_source) && !/@ONLY_(?:ANY|ALL)_OF:[^\n]*CPP/.test(_source)) Fail("MISSING_CPP_VARIANT");
+    const selected = SelectSource(_source, _context.variants ?? (cpp ? ["CPP"] : ["UCS"]));
+    const source = "(" + selected.source + "\n)";
+    const comments = [];
+    let node;
+    try { node = parse(source, { ecmaVersion: 2022, onComment: comments }).body[0].expression; }
+    catch (error) { Fail("SOURCE_SYNTAX", error.message); }
+    if (node.type !== "FunctionExpression" || node.async || node.generator) Fail("UNSUPPORTED_SIGNATURE");
+    const parents = new WeakMap();
+    const Parent = n => {
+        for (const value of Object.values(n)) {
+            for (const child of Array.isArray(value) ? value : [value]) if (child?.type) { parents.set(child, n); Parent(child); }
+        }
+    };
+    Parent(node);
+    const metadata = { types: { ..._context.types }, casts: {}, usings: [] };
+    for (const comment of comments) {
+        const match = /^@(UCS|CS):\s*(.*)$/.exec(comment.value);
+        if (!match) continue;
+        let value;
+        try { value = _Data(parse("(" + match[2] + ")", { ecmaVersion: 2022 }).body[0].expression); }
+        catch { Fail("INVALID_METADATA"); }
+        Object.assign(metadata.types, value.types);
+        Object.assign(metadata.casts, value.casts);
+        metadata.returnType = value.returnType ?? metadata.returnType;
+        metadata.usings.push(...(value.usings ?? []));
+    }
+    const Before = n => {
+        const c = comments.findLast(c => c.end <= n.start && /^\s*$/.test(source.slice(c.end, n.start)));
+        if (c?.value.startsWith("#")) return c.value.slice(1);
+        if (c && (c.value === _context.className || _context.legacyTypeComments?.includes(c.value))) return c.value;
+    };
+    const signatureEnd = source.lastIndexOf(")", node.body.start);
+    const result = Type(metadata.returnType ?? comments.find(c => c.start > signatureEnd && c.end <= node.body.start && c.value.startsWith("#"))?.value.slice(1) ?? "void");
+    const types = new Map(Object.entries(metadata.types));
+    const parameters = node.params.map(p => {
+        const id = p.type === "AssignmentPattern" ? p.left : p;
+        if (id.type !== "Identifier") Fail("UNSUPPORTED_PARAMETER");
+        const type = Type(metadata.types[id.name] ?? Before(id));
+        types.set(id.name, type);
+        return { name: Name(id.name), type, value: p.type === "AssignmentPattern" ? p.right : null };
+    });
+    // Explicit cast annotations and native blocks remain on the compatibility path.
+    if (!selected.raw.size && !comments.some(c => c.value.startsWith("#(")) && !Object.keys(metadata.casts).length) {
+        const ir = BuildPureIR(node, { name: _name, parameters, result, localType: id => metadata.types[id.name] ?? Before(id), fail: Fail });
+        if (ir) return (cpp ? EmitPureCpp : EmitPureCs)(ir, _context.static);
+    }
+    const MemberName = n => n.computed ? (n.property.type === "Literal" ? n.property.value : null) : n.property.name;
+    const GetType = n => {
+        if (!n) return "";
+        if (n.type === "Identifier") return types.get(n.name) ?? "";
+        if (n.type === "Literal") return typeof n.value === "number" ? "double" : typeof n.value === "boolean" ? "bool" : typeof n.value === "string" ? "string" : "";
+        if (n.type === "MemberExpression") {
+            const direct = metadata.types[source.slice(n.start, n.end)] ?? metadata.types[MemberName(n)];
+            if (direct) return direct;
+            if (n.computed) {
+                const parent = GetType(n.object);
+                if (parent.endsWith("[]")) return parent.slice(0, -2);
+                return /^List<(.*?)>$/.exec(parent)?.[1] ?? /^Dictionary<[^,]+,(.*?)>$/.exec(parent)?.[1] ?? "";
+            }
+            return "";
+        }
+        return "";
+    };
+    const Expr = (n, expected = "", usage = "") => {
+        if (!n) return "";
+        const annotation = Before(n);
+        const parent = parents.get(n);
+        const partOfAccess = (parent?.type === "MemberExpression" && parent.object === n) || (parent?.type === "CallExpression" && parent.callee === n);
+        const Cast = text => annotation?.startsWith("(") && !partOfAccess ? annotation + "(" + text + ")" : text;
+        switch (n.type) {
+        case "Identifier": return n.name === "undefined" ? (cpp ? "nullptr" : "null") : Name(n.name);
+        case "ThisExpression": return "this";
+        case "Literal":
+            if (n.regex || typeof n.value === "bigint") Fail("UNSUPPORTED_LITERAL");
+            return typeof n.value === "string" ? StringLiteral(n.value) : n.value === null ? (cpp ? "nullptr" : "null") : source.slice(n.start, n.end);
+        case "MemberExpression": {
+            const name = MemberName(n), receiver = Expr(n.object), type = GetType(n.object);
+            if (!cpp && n.computed && n.object.type === "MemberExpression" && n.object.computed && GetType(n.object.object).endsWith("[,]")) return Expr(n.object.object) + "[" + Expr(n.object.property) + ", " + Expr(n.property) + "]";
+            if (name === "length") {
+                const keys = n.object;
+                if (keys.type === "CallExpression" && keys.callee.type === "MemberExpression" && keys.callee.object.name === "Object" && MemberName(keys.callee) === "keys" && keys.arguments.length === 1 && (annotation === "Dictionary" || GetType(keys.arguments[0]).startsWith("Dictionary<"))) return Expr(keys.arguments[0]) + (cpp ? ".size()" : ".Count");
+                const marker = source.slice(n.object.end, n.property.start).match(/\/\*#(.*?)\*\//)?.[1];
+                if (marker && ["List", "Queue", "Stack", "Dictionary", "JArray"].includes(marker)) return cpp ? "static_cast<std::int32_t>(" + receiver + ".size())" : receiver + ".Count";
+                if (type === "string" || type.endsWith("[]")) return cpp ? "static_cast<std::int32_t>(" + receiver + ".size())" : receiver + ".Length";
+                Fail("UNKNOWN_LENGTH_TYPE", receiver);
+            }
+            const own = n.object.type === "ThisExpression" || n.object.name === _context.className;
+            if (own && typeof name === "string") {
+                const owner = _context.staticMembers?.includes(name) ? _context.className : receiver;
+                if (cpp) {
+                    const access = owner === _context.className ? "::" : "->";
+                    if (usage !== "call" && owner === "this" && _context.instanceMethods?.includes(name)) return "[this](auto&&... args) -> decltype(auto) { return this->" + name + "(std::forward<decltype(args)>(args)...); }";
+                    return Cast(owner + access + Name(name));
+                }
+                return Cast(owner + "." + Name(name));
+            }
+            if (cpp && !n.computed) {
+                const pointer = type === _context.className || _context.referenceTypes?.includes(type);
+                const separator = _context.staticTypes?.includes(receiver) ? "::" : pointer ? "->" : ".";
+                if (usage !== "call" && pointer && _context.instanceMethods?.includes(name)) return "[object = " + receiver + "](auto&&... args) -> decltype(auto) { return object->" + name + "(std::forward<decltype(args)>(args)...); }";
+                return Cast(receiver + separator + Name(name));
+            }
+            return Cast(n.computed ? receiver + "[" + Expr(n.property) + "]" : receiver + "." + Name(name));
+        }
+        case "CallExpression": {
+            if (["eval", "Function"].includes(n.callee.name)) Fail("UNSUPPORTED_CALL", n.callee.name);
+            if (selected.raw.has(n.callee.name)) Fail("NATIVE_EXPRESSION");
+            let callee;
+            if (n.callee.type === "MemberExpression") {
+                const member = n.callee, name = MemberName(member), object = Expr(member.object);
+                const marker = source.slice(member.object.end, member.property.start).match(/\/\*#(.*?)\*\//)?.[1];
+                const math = { sqrt: "Sqrt", abs: "Abs", min: "Min", max: "Max", floor: "Floor", ceil: "Ceiling", sin: "Sin", cos: "Cos", tan: "Tan", pow: "Pow", sign: "Sign" };
+                if (object === "Math" && name === "round") callee = cpp ? "mu_js::round" : "MuJs.Runtime.Round";
+                else if (object === "Math" && math[name]) callee = cpp ? "std::" + name : "System.Math." + math[name];
+                else if (object === "Math") Fail("UNSUPPORTED_MATH", name);
+                const mapped = { List: { push: "Add", indexOf: "IndexOf", removeAt: "RemoveAt" }, Queue: { push: "Enqueue", shift: "Dequeue" }, Stack: { push: "Push", pop: "Pop" } }[marker]?.[name];
+                if (name === "hasOwnProperty") callee = object + (cpp ? ".contains" : ".ContainsKey");
+                if (mapped) {
+                    if (cpp) {
+                        if (["shift", "pop", "indexOf", "removeAt"].includes(name)) Fail("UNSUPPORTED_CPP_COLLECTION", name);
+                        callee = object + ".push_back";
+                    } else callee = object + "." + mapped;
+                }
+            }
+            return Cast((callee ?? Expr(n.callee, "", "call")) + "(" + n.arguments.map(a => Expr(a)).join(", ") + ")");
+        }
+        case "NewExpression": {
+            if (n.callee.name === "Array") {
+                const type = annotation || expected;
+                if (!type?.endsWith("[]") || n.arguments.length !== 1) Fail("MISSING_ARRAY_TYPE");
+                return cpp ? TargetType(type) + "(" + Expr(n.arguments[0]) + ")" : "new " + Type(type.slice(0, -2)) + "[" + Expr(n.arguments[0]) + "]";
+            }
+            return "new " + Expr(n.callee) + "(" + n.arguments.map(a => Expr(a)).join(", ") + ")";
+        }
+        case "BinaryExpression": case "LogicalExpression": {
+            const op = ({ "===": "==", "!==": "!=" })[n.operator] ?? n.operator;
+            if (["in", "instanceof", "**", ">>>"].includes(op)) Fail("UNSUPPORTED_OPERATOR", op);
+            if (["|", "&", "^", "<<", ">>"].includes(op)) {
+                const convert = cpp ? "mu_js::to_int32" : "MuJs.Runtime.ToInt32";
+                if (cpp && op === "<<") return "static_cast<std::int32_t>(static_cast<std::uint32_t>(" + convert + "(" + Expr(n.left) + ")) << (" + convert + "(" + Expr(n.right) + ") & 31))";
+                const right = convert + "(" + Expr(n.right) + ")";
+                return "(" + convert + "(" + Expr(n.left) + ") " + op + " " + (cpp && op === ">>" ? "(" + right + " & 31)" : right) + ")";
+            }
+            // JS division is floating point even when both annotated operands are integers.
+            return "(" + (op === "/" ? "(double)(" + Expr(n.left) + ")" : Expr(n.left)) + " " + op + " " + Expr(n.right) + ")";
+        }
+        case "AssignmentExpression": {
+            const marker = Before(n.right);
+            if (["Dictionaryclear", "Listclear", "Queueclear", "Stackclear"].includes(marker)) return Expr(n.left) + (cpp ? ".clear()" : ".Clear()");
+            return Expr(n.left) + " " + n.operator + " " + Expr(n.right, GetType(n.left));
+        }
+        case "UpdateExpression": return n.prefix ? n.operator + Expr(n.argument) : Expr(n.argument) + n.operator;
+        case "UnaryExpression":
+            if (n.operator === "delete" && ["Dictionary", "DictionaryArray"].includes(annotation) && n.argument.type === "MemberExpression") return Expr(n.argument.object) + (cpp ? ".erase(" : ".Remove(") + Expr(n.argument.property) + ")";
+            if (!["!", "~", "+", "-"].includes(n.operator)) Fail("UNSUPPORTED_OPERATOR", n.operator);
+            return n.operator + "(" + Expr(n.argument) + ")";
+        case "ConditionalExpression": return "(" + Expr(n.test) + " ? " + Expr(n.consequent, expected) + " : " + Expr(n.alternate, expected) + ")";
+        case "ArrayExpression": {
+            const type = (annotation || expected).replace(/^new /, "");
+            const list = /^List<(.*)>$/.exec(type ?? "");
+            if (!type?.endsWith("[]") && !list) Fail("MISSING_ARRAY_TYPE");
+            return (cpp ? "" : "new ") + TargetType(type) + " { " + n.elements.map(e => { if (!e) Fail("SPARSE_ARRAY"); return Expr(e, list?.[1] ?? type.slice(0, -2)); }).join(", ") + " }";
+        }
+        case "ObjectExpression": {
+            const type = annotation || expected, match = /^Dictionary<([^,]+),(.+)>$/.exec(type ?? "");
+            if (!match) Fail("MISSING_OBJECT_TYPE", type);
+            return (cpp ? "" : "new ") + TargetType(type) + " { " + n.properties.map(p => {
+                if (p.type !== "Property" || p.computed || p.method || p.kind !== "init") Fail("UNSUPPORTED_PROPERTY");
+                const key = p.key.name ?? String(p.key.value);
+                if (match[1] !== "string" && !/^-?\d+$/.test(key)) Fail("INVALID_DICTIONARY_KEY");
+                return "{ " + (match[1] === "string" ? StringLiteral(key) : key) + ", " + Expr(p.value, match[2]) + " }";
+            }).join(", ") + " }";
+        }
+        default: Fail("UNSUPPORTED_EXPRESSION", n.type);
+        }
+    };
+    const StringLiteral = value => cpp ? "std::u16string({" + value.split("").map(c => "char16_t(" + c.charCodeAt(0) + ")").join(", ") + "})" : JSON.stringify(value);
+    const Statements = nodes => nodes.map(n => Statement(n)).join("\n");
+    const identifiers = new Map();
+    const Count = n => {
+        if (!n || typeof n !== "object") return;
+        if (n.type === "Identifier") identifiers.set(n.name, (identifiers.get(n.name) ?? 0) + 1);
+        for (const [key, value] of Object.entries(n)) if (!["start", "end"].includes(key)) {
+            if (Array.isArray(value)) value.forEach(Count);
+            else if (value && typeof value === "object") Count(value);
+        }
+    };
+    Count(node.body);
+    const Declaration = n => n.declarations.filter(d => d.init || identifiers.get(d.id.name) > 1 || metadata.types[d.id.name] || Before(d.id)).map(d => {
+        if (d.id.type !== "Identifier") Fail("UNSUPPORTED_DECLARATION");
+        const type = Type(metadata.types[d.id.name] ?? Before(d.id));
+        types.set(d.id.name, type);
+        return TargetType(type) + " " + Name(d.id.name) + (d.init ? " = " + Expr(d.init, type) : "");
+    });
+    const Statement = n => {
+        switch (n.type) {
+        case "BlockStatement": return "{\n" + Statements(n.body) + "\n}";
+        case "EmptyStatement": return ";";
+        case "ExpressionStatement":
+            if (n.expression.type === "CallExpression" && selected.raw.has(n.expression.callee.name)) return selected.raw.get(n.expression.callee.name);
+            return Expr(n.expression) + ";";
+        case "ReturnStatement": return "return" + (n.argument ? " " + Expr(n.argument, result) : "") + ";";
+        case "VariableDeclaration": return Declaration(n).join(";\n") + ";";
+        case "IfStatement": return "if (" + Expr(n.test) + ") " + Statement(n.consequent) + (n.alternate ? " else " + Statement(n.alternate) : "");
+        case "WhileStatement": return "while (" + Expr(n.test) + ") " + Statement(n.body);
+        case "DoWhileStatement": return "do " + Statement(n.body) + " while (" + Expr(n.test) + ");";
+        case "SwitchStatement": return "switch (" + Expr(n.discriminant) + ") {\n" + n.cases.map((c, i) => {
+            const label = c.test ? "case " + Expr(c.test) + ":" : "default:";
+            if (!c.consequent.length) return label;
+            const next = n.cases[i + 1];
+            const last = c.consequent.at(-1);
+            const transfer = cpp || ["BreakStatement", "ReturnStatement", "ThrowStatement", "ContinueStatement"].includes(last.type) ? "" : next ? next.test ? "\ngoto case " + Expr(next.test) + ";" : "\ngoto default;" : "\nbreak;";
+            return label + "\n" + Statements(c.consequent) + transfer;
+        }).join("\n") + "\n}";
+        case "ForStatement": {
+            if (n.init?.type === "VariableDeclaration" && n.init.declarations.length !== 1) Fail("MULTIPLE_FOR_DECLARATIONS");
+            const init = n.init?.type === "VariableDeclaration" ? Declaration(n.init)[0] : Expr(n.init);
+            return "for (" + init + "; " + Expr(n.test) + "; " + Expr(n.update) + ") " + Statement(n.body);
+        }
+        case "ForInStatement": {
+            if (n.left.type !== "Identifier") Fail("UNSUPPORTED_FOR_IN");
+            const annotation = Before(n.left), shape = /^<([^,]+),(.+)>$/.exec(annotation ?? "");
+            if (!shape) Fail("MISSING_DICTIONARY_ITERATION_TYPE");
+            const keyType = TargetType(shape[1]), key = Expr(n.left), dict = Expr(n.right);
+            const temporary = "__muKey" + n.start;
+            if (cpp) return "{ std::vector<" + keyType + "> " + temporary + "; for (const auto& pair : " + dict + ") " + temporary + ".push_back(pair.first);\nfor (auto " + temporary + "Value : " + temporary + ") { if (!" + dict + ".contains(" + temporary + "Value)) continue; " + key + " = " + temporary + "Value;\n" + Statement(n.body) + "\n}}";
+            return "foreach (" + keyType + " " + temporary + " in new System.Collections.Generic.List<" + keyType + ">(" + dict + ".Keys)) {\nif (!" + dict + ".ContainsKey(" + temporary + ")) continue;\n" + key + " = " + temporary + ";\n" + Statement(n.body) + "\n}";
+        }
+        case "BreakStatement": case "ContinueStatement":
+            if (n.label) Fail("UNSUPPORTED_LABEL");
+            return n.type === "BreakStatement" ? "break;" : "continue;";
+        case "ThrowStatement": return "throw " + Expr(n.argument) + ";";
+        default: Fail("UNSUPPORTED_STATEMENT", n.type);
+        }
+    };
+    const declaration = parameters.map(p => TargetType(p.type) + " " + p.name + (p.value ? " = " + Expr(p.value, p.type) : "")).join(", ");
+    return (cpp ? "" : "public ") + (_context.static ? "static " : "") + TargetType(result) + " " + _name + "(" + declaration + ") {\n" + Statements(node.body.body) + "\n}";
+}

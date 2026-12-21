@@ -2,14 +2,27 @@
     "releases": [
         {
             "main": 0,
+            "minor": 2,
+            "revision": 0,
+            "date": "2026-12-21 17:40",
+            "beta": false,
+            "info": [
+                "Add annotated source and composed class conversion for C# and standard C++20<context=\"release info\"/>",
+                "Add bundled runtime helpers and a checked shared IR for pure scalar methods<context=\"release info\"/>",
+                "Align target selection and verify generated code against JavaScript reference results<context=\"release info\"/>",
+                "Document supported compiler subsets, migration boundaries and examples<context=\"release info\"/>"
+            ]
+        },
+        {
+            "main": 0,
             "minor": 1,
             "revision": 0,
             "date": "2026-11-26 17:53",
             "beta": false,
             "info": [
                 "First public release of the annotated JavaScript to C# method converter<context=\"release info\"/>",
-                "CS metadata with compatible UCS spelling for method return and variable types<context=\"release info\"/>",
-                "Bilingual npm user manual with tested examples and explicit historical feature boundaries<context=\"release info\"/>"
+                "CS metadata for method return and variable types<context=\"release info\"/>",
+                "Bilingual npm user manual with worked JavaScript and C# examples<context=\"release info\"/>"
             ]
         }
     ]

@@ -19,7 +19,7 @@ assert.equal(installed.version, version);
 await writeFile(join(directory, "smoke.mjs"), `import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import * as api from "gulp-mu-js2cs";
-assert.deepEqual(Object.keys(api), ["ConvertMethod"]);
+assert.deepEqual(Object.keys(api), ["ConvertClass", "ConvertMethod", "ConvertMethodSource", "CppRuntimeHeader", "CsRuntimeSource", "SelectSource"]);
 function Scale(_value) {
     //@CS:{types:{_value:"double",factor:"double"},returnType:"double"}
     const factor = 2;
@@ -29,8 +29,15 @@ const expected = "public double Scale(double _value) {\\n    double factor = 2;\
 assert.equal(api.ConvertMethod("Scale", Scale), expected);
 const legacy = Function("return " + Scale.toString().replace("@CS:", "@UCS:"))();
 assert.equal(api.ConvertMethod("Scale", legacy), expected);
-await writeFile("Packed.cs", "public class Packed {\\n" + expected + "\\n}");
+const scalar = api.ConvertMethodSource("Half", "function(/*#double*/value)/*#double*/{const /*#double*/half=value/2;return half;}");
+assert.ok(scalar.includes("value / 2.0"));
+assert.equal(api.ConvertMethodSource("Half", "function(/*#double*/value)/*#double*/{const /*#double*/half=value/2;return half;}", { target: "cpp" }), scalar.replace(/^public /, ""));
+await writeFile("Packed.cs", "public class Packed {\\n" + expected + "\\n" + scalar + "\\n}");
 console.log("Installed archive: public ESM import and both metadata spellings passed.");
+const { readFile } = await import("node:fs/promises");
+assert.match(await readFile(api.CppRuntimeHeader, "utf8"), /namespace mu_js/);
+assert.match(await readFile(api.CsRuntimeSource, "utf8"), /namespace MuJs/);
+assert.match(api.ConvertMethodSource("Round", "function(\/*#double*\/_value)\/*#double*\/{return Math.round(_value);}", { target: "cpp" }), /mu_js::round/);
 `);
 execFileSync(process.execPath, ["smoke.mjs"], { cwd: directory, stdio: "inherit", windowsHide: true });
 await writeFile(join(directory, "Packed.csproj"), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>');

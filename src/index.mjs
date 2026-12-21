@@ -1,4 +1,8 @@
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+export { ConvertMethodSource, SelectSource } from "./source.mjs";
+export { ConvertClass } from "./class.mjs";
+export const CppRuntimeHeader = new URL("./runtime/cpp/mu_js_runtime.hpp", import.meta.url);
+export const CsRuntimeSource = new URL("./runtime/cs/MuJsRuntime.cs", import.meta.url);
 const TYPE = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*(?:\[\])*$/;
 
 function _Fail(_code) {
@@ -8,20 +12,63 @@ function _Fail(_code) {
     throw Object.assign(new SyntaxError(message), { code: _code });
 }
 
-// Shared statements are deliberately limited to expressions with matching C# syntax.
-function _Expression(_source, _names) {
-    const operand = "(?:[A-Za-z_][A-Za-z0-9_]*|(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?)";
-    const expression = new RegExp("^" + operand + "(?:\\s*[+*-]\\s*" + operand + ")*$");
-    if (!expression.test(_source) || /\+\+|--/.test(_source)) _Fail("UNSUPPORTED_SHARED_BODY");
-    for (const identifier of _source.match(/[A-Za-z_][A-Za-z0-9_]*/g) || []) {
-        if (!_names.has(identifier)) _Fail("UNSUPPORTED_SHARED_BODY");
+// Read one supported operand at a time so member rewrites also work inside arithmetic.
+function _Operand(_source, _names) {
+    const number = /^(?:0|[1-9]\d*)(?:\.\d+)?/.exec(_source);
+    if (number) return { text: number[0], size: number[0].length };
+
+    const root = /^Math\.sqrt\(\s*([A-Za-z_]\w*|\d+(?:\.\d+)?)\s*\)/.exec(_source);
+    if (root && !_names.has("Math") && (_names.has(root[1]) || /^\d/.test(root[1]))) {
+        return { text: "System.Math.Sqrt(" + root[1] + ")", size: root[0].length };
     }
-    return _source;
+    const keys = /^\/\*#Dictionary\*\/\s*Object\.keys\(\s*([A-Za-z_]\w*)\s*\)\.length/.exec(_source);
+    if (keys && !_names.has("Object") && _names.has(keys[1])) {
+        return { text: keys[1] + ".Count", size: keys[0].length };
+    }
+    const name = /^[A-Za-z_]\w*/.exec(_source)?.[0];
+    if (!_names.has(name)) _Fail("UNSUPPORTED_SHARED_BODY");
+    const type = _names.get(name);
+    const tail = _source.slice(name.length);
+    const isString = ["string", "System.String"].includes(type);
+    const split = /^\.split\(\s*("(?:[^"\\\x00-\x1f]|\\["\\])*")\s*\)\.length/.exec(tail);
+    if (isString && split && split[1] !== '""') {
+        return { text: name + ".Split(new string[] { " + split[1] +
+            " }, System.StringSplitOptions.None).Length", size: name.length + split[0].length };
+    }
+    const members = [
+        [".length", ".Length", isString || type.endsWith("[]")],
+        ["./*#List*/length", ".Count", true],
+        ["./*#Queue*/shift()", ".Dequeue()", true],
+        ["./*#Stack*/pop()", ".Pop()", true]
+    ];
+    for (const [js, cs, allowed] of members) {
+        if (allowed && tail.startsWith(js)) return { text: name + cs, size: name.length + js.length };
+    }
+    return { text: name, size: name.length };
+}
+
+function _Expression(_source, _names) {
+    let remaining = _source;
+    let result = "";
+    while (true) {
+        const { text, size } = _Operand(remaining, _names);
+        result += text;
+        remaining = remaining.slice(size);
+        if (!remaining) return result;
+        const operator = /^\s*[+*-]\s*/.exec(remaining);
+        if (!operator) _Fail("UNSUPPORTED_SHARED_BODY");
+        result += operator[0];
+        remaining = remaining.slice(operator[0].length);
+    }
 }
 
 function _SharedLine(_line, _names, _returnType, _types) {
     const statement = _line.trim();
     if (statement.startsWith("//") && !statement.startsWith("//@")) return _line;
+    const append = /^([A-Za-z_]\w*)\.\/\*#List\*\/push\((.+)\);$/.exec(statement);
+    if (append && _names.has(append[1])) {
+        return "    " + append[1] + ".Add(" + _Expression(append[2].trim(), _names) + ");";
+    }
     const result = /^return(?:\s+(.+?))?\s*;$/.exec(statement);
     if (result && Boolean(result[1]) === (_returnType !== "void")) {
         return result[1] ? "    return " + _Expression(result[1].trim(), _names) + ";" : "    return;";
@@ -30,7 +77,7 @@ function _SharedLine(_line, _names, _returnType, _types) {
     const type = local && (_types[local[2]] ?? local[1]);
     if (local && type && TYPE.test(type) && type !== "void" && !_names.has(local[2])) {
         const initializer = _Expression(local[3].trim(), _names);
-        _names.add(local[2]);
+        _names.set(local[2], type);
         return "    " + type + " " + local[2] + " = " + initializer + ";";
     }
     _Fail("UNSUPPORTED_SHARED_BODY");
@@ -43,17 +90,19 @@ function _Body(_source, _names, _returnType, _types) {
     let hasVariant = false;
     for (const line of _source.split(/\r?\n/)) {
         const marker = line.trim();
-        if (marker === "/*@ONLY_ANY_OF:UCS" || marker === "//@ONLY_ANY_OF:WJS") {
+        const cs = marker === "/*@ONLY_ANY_OF:CS" || marker === "/*@ONLY_ANY_OF:UCS";
+        const js = marker === "//@ONLY_ANY_OF:JS" || marker === "//@ONLY_ANY_OF:WJS";
+        if (cs || js) {
             if (section !== null) _Fail("NESTED_VARIANT");
             hasVariant = true;
-            section = marker.endsWith("UCS") ? "UCS" : "WJS";
-            if (section === "UCS") hasTarget = true;
+            section = cs ? "CS" : "JS";
+            if (section === "CS") hasTarget = true;
         } else if (marker === "//@END*/" || marker === "//@END") {
-            if (section !== (marker.endsWith("*/") ? "UCS" : "WJS")) _Fail("INVALID_END");
+            if (section !== (marker.endsWith("*/") ? "CS" : "JS")) _Fail("INVALID_END");
             section = null;
         } else if (/^(?:\/\/|\/\*)@/.test(marker)) {
             _Fail("UNSUPPORTED_DIRECTIVE");
-        } else if (section === "UCS") {
+        } else if (section === "CS") {
             lines.push(line);
         } else if (section === null && marker) {
             lines.push(_SharedLine(line, _names, _returnType, _types));
@@ -119,13 +168,13 @@ export function ConvertMethod(_name, _method) {
     const returnType = metadataReturnType ?? annotatedReturnType;
     if (!TYPE.test(returnType)) _Fail("UNSUPPORTED_TYPE");
     const declarations = [];
-    const names = new Set();
+    const names = new Map();
     if (parameters.trim()) {
         for (const parameter of parameters.split(",")) {
             const parts = /^\s*(?:\/\*#([^*]+)\*\/\s*)?([A-Za-z_]\w*)\s*$/.exec(parameter);
             const type = parts && (types[parts[2]] ?? parts[1]);
             if (!parts || !type || !TYPE.test(type) || type === "void" || names.has(parts[2])) _Fail("UNSUPPORTED_PARAMETER");
-            names.add(parts[2]);
+            names.set(parts[2], type);
             declarations.push(type + " " + parts[2]);
         }
     }

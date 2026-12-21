@@ -1,7 +1,7 @@
 {
     "name": "gulp-mu-js2cs",
-    "version": "0.1.0",
-    "description": "Convert annotated JavaScript functions to C# methods.",
+    "version": "0.2.0",
+    "description": "Convert annotated JavaScript methods and composed classes to C# and standard C++20.",
     "repository": {
         "type": "git",
         "url": "git+https://github.com/mamekudz/microJS2CS.git"
@@ -13,14 +13,20 @@
         "src",
         "RELEASES.json",
         "docs/*.pdf",
-        "docs/*.docx"
+        "docs/*.docx",
+        "docs/compiler/*.md"
     ],
     "scripts": {
         "test": "node --test",
         "verify:examples": "node dev/verify-examples.mjs",
+        "verify:ir": "node dev/verify-ir.mjs",
+        "verify:vary": "node dev/verify-vary.mjs",
+        "verify:filter-native": "node dev/verify-filter-native.mjs",
+        "verify:originals": "node dev/verify-originals.mjs",
         "verify:package": "node dev/verify-package.mjs",
         "prepublishOnly": "npm test",
         "docs": "node dev/readme.mjs",
+        "docs:planning": "node dev/planning-docs.mjs",
         "docs:manual": "gulp docs:manual",
         "demo": "gulp demo:build",
         "backup:nas": "gulp backup:nas"
@@ -30,10 +36,14 @@
     },
     "devDependencies": {
         "gulp": "5.0.1",
-        "gulp-mu-gulp-api": "0.3.12"
+        "gulp-mu-gulp-api": "0.3.12",
+        "gulp-mu-vary": "0.2.0"
     },
     "microgulp": {
         "ready": true,
         "gulpfile": "gulpfile.mjs"
+    },
+    "dependencies": {
+        "acorn": "8.19.2"
     }
 }

@@ -1,0 +1,122 @@
+# µJS2CS – Roadmap zum Multi-Target-Compiler
+
+
+
+Stand: 21.12.2026. Die Phasen sind eine Entwicklungsplanung, keine Zusage bereits verfügbarer Funktionen oder fester Veröffentlichungstermine. C# besteht in begrenztem Umfang, C++20 befindet sich in Entwicklung; Rust, WebAssembly und neue Engineadapter sind geplant. Paketnamen, bestehende Installationen und APIs bleiben erhalten.
+
+
+
+## Einstieg
+
+
+
+- [Bestandsaufnahme und Abschlussbericht](docs/compiler/assessment.de-DE.md)
+
+- [Gemeinsame Architektur und IR](docs/compiler/architecture.de-DE.md)
+
+- [Rust-Konzept](docs/compiler/rust.de-DE.md)
+
+- [Wettbewerbsanalyse](docs/compiler/competition.de-DE.md)
+
+- [Kompatibilitätsmatrix und Entwicklungs-APIs](docs/compiler/compatibility.de-DE.md)
+
+- [Conformance, Numerik und Referenzintegration](docs/compiler/conformance.de-DE.md)
+
+- [Architekturentscheidungen](docs/compiler/decisions.de-DE.md)
+
+
+
+## Phasen, Abhängigkeiten und Abnahme
+
+
+
+| Phase / Stand | Meilenstein und Abhängigkeiten | Hauptgefahr | Überprüfbare Abnahme |
+
+| --- | --- | --- | --- |
+
+| 1. C# stabilisieren – läuft | Dokumentierter Sprachumfang, vollständige Fehlerdiagnosen, Runtime-Verträge; bestehende API erhalten | Kompilierbarkeit wird mit Gleichwertigkeit verwechselt | Alte Tests bleiben grün; neue Klassen-/Originalfälle kompilieren; gemeinsame JS/C#-Beobachtungen inklusive Fehler-/Randfälle stimmen; freigegebene Matrix und lokaler Pakettest |
+
+| 2. Gemeinsame Komponenten konsolidieren – erster skalarer IR-Schritt implementiert | Binder, Type-IDs, Effekte, Quellspannen und interne IR-Grenze; nach stabiler Baseline aus 1 | Großer Umbau bricht funktionierende Pfade | Zuerst pure Methoden, danach Klassenpfad durch IR; Alt-/Neupfad bestehen denselben Corpus; Frontend importiert keine Backend-Printer; gesondert freigegebene Implementierungsschritte |
+
+| 3. C++-Backend fertigstellen – läuft | Standard-C++20, Sequenzierung, Identität/Lifetime, Runtime-Varianten und native Diagnosen; auf 1/2 | Unbestimmte Reihenfolge, Dangling-Callbacks, Wertkopien und Integer-UB | MSVC, Clang und GCC für zugesagte Plattformen geprüft; Sanitizer ohne relevante Befunde; alle verpflichtenden JS/C++-Conformance-Fälle bestanden; unbekannte Zielvarianten diagnostiziert |
+
+| 4. Wasm über C++ – geplant | Gepinnte Toolchain, Browser-/WASI-ABI, Imports, Speicher und Runtime; auf 3 | Native API-Annahmen funktionieren im Browser nicht | Dasselbe headless Beispiel in Browser-Wasm und mindestens einer CLI-Wasm-Umgebung; Zustände/Effekte identisch; Buildbericht enthält Toolchain/Flags |
+
+| 5. Gemeinsame Conformance-Suite – Konzept erstellt | Gemeinsames Recordformat, JS-Runner, native Runner, Negativfälle, Shrinker; erste Arbeit parallel ab 1 | Fehler werden normalisiert oder übersprungen | Mindestens 100 verpflichtende semantische Fälle und 1.000 reproduzierbare generative Fälle für freigegebene Targets; nicht verfügbare Runner explizit fehlend; erster abweichender Effekt/State sichtbar |
+
+| 6. Bolo™ Cube als Referenz – geplant | Headless-Kern, Bodenfamilie, Adapter und Replayvertrag; auf 3–5 | Rendering-/Timingzustand bleibt versteckt im Spielkern | Mindestens drei feste Seeds, je 10.000 Ticks und identische Inputfolgen; Vergleich nach jedem Tick zwischen JS und freigegebenen nativen Targets; echte Unity-/Unreal-Prüfung gesondert |
+
+| 7. Rust-PoC – geplant | Reine Funktionen und kleine Modellfamilie über geprüfte IR; auf 2/5 | Rust-Regeln verändern JS-Semantik | Cargo-Projekt baut/läuft; verpflichtende PoC-Fälle stimmen mit JS überein; kein `unsafe`, keine generelle Rc/RefCell-Abbildung, keine zusätzlichen Panics |
+
+| 8. Rust-Typanalyse / Ownership – geplant | Escape-, Alias-, Mutabilitäts- und Lifetimebeweise; auf 7 | Optimierung verletzt Identität oder Callback-Lebensdauer | Alias-/Zyklus-/Reentranzfälle bestanden; optimierte Repräsentationen mit Vorher/Nachher-Allokationsmessung; nicht beweisbare Fälle haben Runtimevertrag oder Diagnose |
+
+| 9. Rust-Toolchain-Integration – geplant | Crates, Features, Lockfiles, native Hosts, Diagnosezuordnung; auf 8 | Runtime-/ABI-Versionen driften | Reproduzierbarer Build aus sauberem Paketverbraucher; Versionen protokolliert; freigegebene OS-/Architekturmatrix vollständig getestet |
+
+| 10. Wasm über Rust – geplant | Browser/WASI getrennt, Strings/Handles/Errors an ABI; auf 9 und Wasmvertrag aus 4 | Host-/Thread-/Dateiannahmen | Dieselben verpflichtenden Fälle in Rust native und Wasm; Browseradapter getestet; fehlende Hostfähigkeiten ergeben klare Diagnose |
+
+| 11. Plattformbenchmarks – geplant | Gleiche Semantik, Hardware-/Compilerprofile, Warmup und Streuung; auf 5/6/9/10 | Unfaire Vergleiche oder abweichende Berechnung | Reproduzierbare Skripte und Rohdaten; getrennte Compile-/Start-/Laufzeit-/Speicherwerte; keine Performancebehauptung bei nicht bestandener Conformance |
+
+| 12. AIGCF-Integration – geplant | Fähigkeitsbasierte Adapter, Replays, isolierte Simulation und Training/Evaluation; auf 5/6, native Targets nach Verfügbarkeit | Zeit-, Eingabe- oder Berechtigungsregeln werden umgangen | Derselbe Session-/Inputvertrag pro Target; Replayvergleich, Abbruch, neutrale Inputs und Einmalaktionen geprüft; Trainings- und Evaluationsdaten getrennt |
+
+| 13. Veröffentlichung / Community – geplant | Lizenzentscheidung, Runtime-Auslieferung, Doku, CI und Release-Gates; nach jeweils zugesagtem Teilumfang | Unfertige Ziele werden als vollständig vermarktet | Gepacktes npm-Paket aus sauberem Verbraucher getestet; native Gates bestanden; veröffentlichte Supportmatrix und bekannte Grenzen; expliziter Veröffentlichungsauftrag |
+
+
+
+Phase 5 steht in der Produktfolge nach der ersten Wasm-Stufe; ihre Infrastruktur beginnt ausdrücklich früh, damit Phasen 1–4 nicht ohne Vergleichsbasis entwickelt werden. Ebenso darf ein kleiner freigegebener C#/C++-Release vor dem vollständigen Rust-Ausbau erfolgen, sofern sein zugesagter Umfang die Gates erfüllt.
+
+
+
+## Produktoption µJS2Native
+
+
+
+Die mögliche Familie umfasst µJS2Core, µJS2CS, µJS2CPP, µJS2Rust, Runtime-Bibliotheken, Conformance, Benchmarks und Referenzprojekte. Das beschreibt Verantwortlichkeiten; es erzwingt heute weder getrennte npm-Pakete noch neue Repositories. Eine tatsächliche Namens-/Strukturänderung benötigt einen eigenen ausdrücklichen Auftrag. „Write JavaScript. Build Native.“ bleibt ein vorgeschlagener Claim.
+
+
+
+## Unmittelbar nächste Schritte
+
+
+
+1. Bekannte Semantikrisiken aus der Bestandsaufnahme in ausführbare Gegenbeispiele und verpflichtende Diagnosen überführen.
+
+2. Gemeinsamen JS/C#/C++-Beobachtungsrunner für die vorhandenen Modell- und Numerikfälle aufbauen.
+
+3. Ersten internen IR-Schritt für reine Number64-/Boolean-Methoden umgesetzt; APIs erhalten, C#/C++20 gegen JS geprüft. Nächster Schritt: kontrollierte Erweiterung um Mutationen und explizite Sequenzierung, danach Klassenpfad. Siehe [IR-Schritt 1](docs/compiler/ir.de-DE.md).
+
+4. C++-Variantenbibliothek mit blockweiser Zuordnung, Effekten und Lebensdauerverträgen ergänzen.
+
+5. Erst danach weitere Sprachbreite oder Rust-Implementierung beginnen.
+
+
+
+## Projektübergreifende Abnahmen · Planung vom 21.12.2026
+
+
+
+| Stufe | Abhängigkeit | Abnahmekriterium für den Compiler |
+
+|---|---|---|
+
+| P0 · Eingabe und Varianten | µVary-Kompositionsplan, typbewahrende Übergabe aus dem Build | Originalpositionen, Typkommentare und explizite Zielblöcke sind bis zur Ausgabe nachvollziehbar. Unterschiedliche Selektorprofile werden diagnostiziert oder ausdrücklich ausgewählt. |
+
+| P0 · Semantik | JavaScript-Referenz und ausführbare Zielrunner | Reproduzierbare Seeds prüfen Binär64, geordnete Seiteneffekte und Objektidentität. Ein ungeprüftes Ziel erhält einen eigenen Status. |
+
+| P1 · Spielregel | Unabhängiger Replay-Adapter, gleiches Manifest und gleiche Eingaben | JS, .NET und C++20 erzeugen denselben kanonischen Zustandsverlauf eines Kernels. Ein absichtlich abweichender Lauf nennt den ersten betroffenen Tick. |
+
+| P2 · Weitere Ziele | Geprüfte IR, Ownership-Profil, funktionsfähige Toolchain | Rust und Wasm bestehen denselben Kerneltest oder liefern für ein unzulässiges Konstrukt eine lokalisierbare Diagnose. |
+
+
+
+## ALL-Selektor · Phase 1 / P0 lokal korrigiert (21.12.2026)
+
+SelectSource prüft nun Direktiventags ⊆ Auswahl, entsprechend dem korrigierten BuildFilter. Zusätzliche ausgewählte Tags sind zulässig; eine leere Auswahl erfüllt keine nichtleere Direktive. NEVER_ALL_OF negiert dieselbe Prüfung. ANY-Regeln, native Kennzeichnung und Blockgrenzen bleiben erhalten.
+
+Abnahme: 58 neue Regressionen für beide Kommentarformen, ONLY/NEVER, ANY/ALL, zusätzliche/fehlende Tags, leere Auswahl, native und gemeinsame Bereiche sowie ConvertMethodSource. Vorher 22 Fehler, nachher alle 78 Projekttests bestanden. Lokaler Verbraucherabgleich mit BuildFilter bestanden. Die vier projektübergreifenden Abnahmestufen bleiben bestehen; diese Korrektur allein belegt keine allgemeine Austauschbarkeit der Text-/Metadatenpipelines.
+
+Migration: Die bisherige umgekehrte Mengenrichtung ist bewusst korrigiert. ONLY_ALL_OF:CS,3D mit Auswahl CS wird jetzt ausgeschlossen, mit CS,3D,DEBUG eingeschlossen. Für NEVER_ALL_OF kehren sich diese Ergebnisse um. Verbraucher mit bisher unvollständiger Auswahl müssen alle erforderlichen Tags setzen; alternativ ist ONLY_ANY_OF zu verwenden, wenn tatsächlich eine Schnittmenge gemeint ist. Keine neue Option oder Paketumbenennung; lokaler, unveröffentlichter Entwicklungsstand.
+
+
+## P0 · Typbewahrende Textübergabe lokal implementiert (21.12.2026)
+
+Additives BuildFilter-Profil annotated-v1 bewahrt Typmarker und Sprachdirektiven vor µVary/Compiler. Öffentliche String-/Stream-Ausgabe bleibt erhalten; Standardprofil unverändert. Direkter und µVary-ClassArtifact-Verbraucher geprüft. Der P0-Vertrag ist damit für annotierten Text verbessert, aber noch nicht vollständig: strukturierte Segmente, Provenienz und Source Maps benötigen weiterhin eine separate Umsetzung. Native Abnahme dieses Integrationspfads am 21.12.2026 bestanden: npm run verify:filter-native, je 14 bitgleiche Binär64-Beobachtungen für JS/C#/C++20 unter Windows x64. Andere Toolchains/Engines bleiben offen; Details in der Kompatibilitätsdokumentation.
