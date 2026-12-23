@@ -1,49 +1,78 @@
 {
-    "name": "gulp-mu-js2cs",
-    "version": "0.2.0",
-    "description": "Convert annotated JavaScript methods and composed classes to C# and standard C++20.",
-    "repository": {
-        "type": "git",
-        "url": "git+https://github.com/mamekudz/microJS2CS.git"
-    },
-    "homepage": "https://github.com/mamekudz/microJS2CS#readme",
-    "type": "module",
-    "exports": "./src/index.mjs",
-    "files": [
-        "src",
-        "RELEASES.json",
-        "docs/*.pdf",
-        "docs/*.docx",
-        "docs/compiler/*.md"
-    ],
-    "scripts": {
-        "test": "node --test",
-        "verify:examples": "node dev/verify-examples.mjs",
-        "verify:ir": "node dev/verify-ir.mjs",
-        "verify:vary": "node dev/verify-vary.mjs",
-        "verify:filter-native": "node dev/verify-filter-native.mjs",
-        "verify:originals": "node dev/verify-originals.mjs",
-        "verify:package": "node dev/verify-package.mjs",
-        "prepublishOnly": "npm test",
-        "docs": "node dev/readme.mjs",
-        "docs:planning": "node dev/planning-docs.mjs",
-        "docs:manual": "gulp docs:manual",
-        "demo": "gulp demo:build",
-        "backup:nas": "gulp backup:nas"
-    },
-    "engines": {
-        "node": ">=20"
-    },
-    "devDependencies": {
-        "gulp": "5.0.1",
-        "gulp-mu-gulp-api": "0.3.12",
-        "gulp-mu-vary": "0.2.0"
-    },
-    "microgulp": {
-        "ready": true,
-        "gulpfile": "gulpfile.mjs"
-    },
-    "dependencies": {
-        "acorn": "8.19.2"
-    }
+  "name": "gulp-mu-js2cs",
+  "version": "0.4.1",
+  "keywords": [
+    "javascript",
+    "csharp",
+    "cpp20",
+    "transpiler",
+    "code-generation",
+    "type-annotations",
+    "comment-driven",
+    "multi-target",
+    "shared-logic",
+    "rust",
+    "webassembly",
+    "wasm"
+  ],
+  "description": "Comment-driven JavaScript translation to C# and C++20, with pure scalar Rust and WebAssembly targets, explicit types and executable shared logic.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mamekudz/microJS2CS.git"
+  },
+  "homepage": "https://github.com/mamekudz/microJS2CS#readme",
+  "type": "module",
+  "exports": "./src/index.mjs",
+  "files": [
+    "src",
+    "RELEASES.json",
+    "docs/*.pdf",
+    "docs/*.docx",
+    "docs/compiler/*.md",
+    "COMPATIBILITY.json",
+    "RELEASE-NOTES.md",
+    "release-tools",
+    "release-evidence"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "verify:examples": "node dev/verify-examples.mjs",
+    "verify:ir": "node dev/verify-ir.mjs",
+    "verify:vary": "node dev/verify-vary.mjs",
+    "verify:filter-native": "node dev/verify-filter-native.mjs",
+    "verify:originals": "node dev/verify-originals.mjs",
+    "verify:package": "node dev/verify-package.mjs",
+    "prepublishOnly": "npm test && npm run check:release",
+    "docs": "node dev/readme.mjs",
+    "docs:planning": "node dev/planning-docs.mjs",
+    "docs:manual": "gulp docs:manual",
+    "demo": "gulp demo:build",
+    "backup:nas": "gulp backup:nas",
+    "verify:numeric-native": "node dev/verify-numeric-native.mjs",
+    "verify:rust-wasm": "node dev/verify-rust-wasm.mjs",
+    "check:release": "node release-tools/check-package.mjs",
+    "prepack": "npm run check:release"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "gulp": "5.0.1",
+    "gulp-mu-gulp-api": "0.3.12",
+    "gulp-mu-vary": "0.2.0"
+  },
+  "microgulp": {
+    "ready": true,
+    "gulpfile": "gulpfile.mjs"
+  },
+  "dependencies": {
+    "acorn": "8.19.2"
+  },
+  "license": "MIT",
+  "releaseMetadata": {
+    "schemaVersion": 1,
+    "notes": "RELEASES.json",
+    "compatibility": "COMPATIBILITY.json",
+    "guide": "RELEASE-NOTES.md"
+  }
 }

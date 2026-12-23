@@ -1,29 +1,77 @@
 {
-    "releases": [
-        {
-            "main": 0,
-            "minor": 2,
-            "revision": 0,
-            "date": "2026-12-21 17:40",
-            "beta": false,
-            "info": [
-                "Add annotated source and composed class conversion for C# and standard C++20<context=\"release info\"/>",
-                "Add bundled runtime helpers and a checked shared IR for pure scalar methods<context=\"release info\"/>",
-                "Align target selection and verify generated code against JavaScript reference results<context=\"release info\"/>",
-                "Document supported compiler subsets, migration boundaries and examples<context=\"release info\"/>"
-            ]
-        },
-        {
-            "main": 0,
-            "minor": 1,
-            "revision": 0,
-            "date": "2026-11-26 17:53",
-            "beta": false,
-            "info": [
-                "First public release of the annotated JavaScript to C# method converter<context=\"release info\"/>",
-                "CS metadata for method return and variable types<context=\"release info\"/>",
-                "Bilingual npm user manual with worked JavaScript and C# examples<context=\"release info\"/>"
-            ]
-        }
-    ]
+  "releases": [
+    {
+      "main": 0,
+      "minor": 4,
+      "revision": 1,
+      "date": "2026-12-22 19:38",
+      "beta": false,
+      "info": [
+        "Include the release history and tested package combinations in the npm archive.<context=\"release info\"/>",
+        "Check archive contents before packaging and publication.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
+      "minor": 4,
+      "revision": 0,
+      "date": "2026-12-22 08:59",
+      "beta": false,
+      "info": [
+        "Add Rust and WebAssembly targets for verified pure Number64/Boolean methods through ConvertMethodSource.<context=\"release info\"/>",
+        "Generate self-contained Rust source and a scalar WebAssembly export ABI, with native and compiled Wasm comparisons against JavaScript.<context=\"release info\"/>",
+        "Reject unsupported class artifacts, effects and native blocks explicitly; retain existing C#/C++ APIs.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
+      "minor": 3,
+      "revision": 1,
+      "date": "2026-12-21 17:59",
+      "beta": false,
+      "info": [
+        "Add task-oriented package documentation with an executable JavaScript-to-C#/C++20 example and explicit platform evidence.<context=\"release info\"/>",
+        "Preserve nested assignment grouping and Number arithmetic before explicit 32-bit coercion; support unsigned right shift.<context=\"release info\"/>",
+        "Correct remainder, min, max and sign semantics; extend the pure IR with floor, ceil, trunc, abs, sign, min and max.<context=\"release info\"/>",
+        "Add native JavaScript comparison tests including three million sfc32 outputs and checked int storage.<context=\"release info\"/>",
+        "License the package and bundled compatibility runtimes under MIT; retain the six public exports.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
+      "minor": 3,
+      "revision": 0,
+      "date": "2026-12-21 17:01",
+      "beta": false,
+      "info": [
+        "Accept structured source artifacts and expose method-level source provenance<context=\"release info\"/>",
+        "Remove proven redundant native fallbacks and annotate unused C++ parameters<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
+      "minor": 2,
+      "revision": 0,
+      "date": "2026-12-21 16:40",
+      "beta": false,
+      "info": [
+        "Add annotated source and composed class conversion for C# and standard C++20<context=\"release info\"/>",
+        "Add bundled runtime helpers and a checked shared IR for pure scalar methods<context=\"release info\"/>",
+        "Align target selection and verify generated code against JavaScript reference results<context=\"release info\"/>",
+        "Document supported compiler subsets, migration boundaries and examples<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
+      "minor": 1,
+      "revision": 0,
+      "date": "2026-11-26 17:53",
+      "beta": false,
+      "info": [
+        "First public release of the annotated JavaScript to C# method converter<context=\"release info\"/>",
+        "CS metadata for method return and variable types<context=\"release info\"/>",
+        "Bilingual npm user manual with worked JavaScript and C# examples<context=\"release info\"/>"
+      ]
+    }
+  ]
 }

@@ -8,6 +8,6 @@
     "Demo<context=\"µGroup\"/>": "Demo",
     "Documentation<context=\"µGroup\"/>": "Dokumentation",
     "Git<context=\"µGroup\"/>": "Git",
-    "Backup<context=\"µGroup\"/>": "Sicherung",
+    "Maintenance<context=\"µGroup\"/>": "Wartung",
     "Commit message<context=\"parameter label\"/>": "Commit-Nachricht"
 }

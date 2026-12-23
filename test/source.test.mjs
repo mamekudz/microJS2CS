@@ -8,9 +8,9 @@ test("keeps shared assignments, callbacks, calls and empty statements", () => {
         this.callback=this.OnChanged;
         this.SetCharge(Settings.charge/RATE);;
     }`);
-    assert.match(result, /this.mass = \(Settings.mass \+ this.InventoryMass\(\)\);/);
+    assert.match(result, /this.mass = \(\(double\)\(Settings.mass\) \+ \(double\)\(this.InventoryMass\(\)\)\);/);
     assert.match(result, /this.callback = this.OnChanged;/);
-    assert.match(result, /this.SetCharge\(\(\(double\)\(Settings.charge\) \/ RATE\)\);\n;/);
+    assert.match(result, /this.SetCharge\(\(\(double\)\(Settings.charge\) \/ \(double\)\(RATE\)\)\);\n;/);
 });
 
 test("preserves native C# when all directive tags are selected", () => {

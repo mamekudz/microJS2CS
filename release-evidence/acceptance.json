@@ -1,0 +1,46 @@
+{
+  "native": {
+    "status": "passed",
+    "node": "v22.19.0",
+    "dotnet": "10.0.405",
+    "msvc": "19.38.33145",
+    "platform": "win32",
+    "architecture": "x64",
+    "cppFlags": "/std:c++20 /EHsc /fp:strict /W4 /WX /we4702",
+    "observationsPerTarget": 21,
+    "targets": [
+      "JavaScript",
+      "C#",
+      "C++20"
+    ]
+  },
+  "structured": "passed",
+  "gulpCli": "passed",
+  "testedAt": "2026-12-22T20:29:32.215829+01:00",
+  "artifacts": {
+    "gulp-mu-js2cs@0.4.0": {
+      "sha256": "c496a5f3001d32cfaf22eeba7bbc574d7294a005fc4bc5abd03e2d4d96f0fcee",
+      "source": "npm archive; byte equality verified on 2026-12-22T09:51:13.965Z"
+    },
+    "gulp-mu-vary@0.3.1": {
+      "sha256": "e4186cd43e37548ce64ee320c25d1166f3d66b6fb311f538e06c54c88e8729f6",
+      "source": "npm archive; byte equality verified on 2026-12-22T09:51:13.965Z"
+    },
+    "gulp-mu-build-filter@2.1.1": {
+      "sha256": "d53aa0c92e337bb03369a05b04c4865843355fc6d403462843665b10662e058b",
+      "source": "npm archive; byte equality verified on 2026-12-22T09:51:13.965Z"
+    },
+    "gulp-mu-js-cleanup@1.3.1": {
+      "sha256": "a2acb3f934a693c62afa39a3576087f05600c5abf3939c5beee9530d01584832",
+      "source": "npm archive; byte equality verified on 2026-12-22T09:51:13.965Z"
+    },
+    "gulp-mu-gulp-api@0.9.1": {
+      "sha256": "7a3c1f3866fb53004356ff9b28ccdabe45567724d678755d1b28298240973b9a",
+      "source": "npm archive; byte equality verified on 2026-12-22T09:51:13.965Z"
+    },
+    "gulp-mu-sync@0.2.0": {
+      "sha256": "6d3f96c10d395a4f9466001ed7203c5835c701f571c3207dcdd4c4698a3117bc",
+      "source": "npm archive; byte equality verified on 2026-12-22T09:51:13.965Z"
+    }
+  }
+}

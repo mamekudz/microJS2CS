@@ -1,5 +1,6 @@
 #pragma once
 #include <cmath>
+#include <initializer_list>
 #include <cstdint>
 #include <limits>
 #include <stdexcept>
@@ -13,6 +14,35 @@ namespace mu_js {
         if (integer < 0.0) integer += 4294967296.0;
         if (integer >= 2147483648.0) integer -= 4294967296.0;
         return static_cast<std::int32_t>(integer);
+    }
+    inline std::int32_t checked_int32(double value) {
+        if (!std::isfinite(value) || value < -2147483648.0 || value > 2147483647.0 || std::trunc(value) != value) throw std::range_error("Annotated int requires an exact int32 value");
+        return static_cast<std::int32_t>(value);
+    }
+    inline double unsigned_shift(std::initializer_list<double> values) {
+        auto it = values.begin();
+        const auto left = static_cast<std::uint32_t>(to_int32(*it++));
+        const auto right = static_cast<std::uint32_t>(to_int32(*it));
+        return static_cast<double>(left >> (right & 31));
+    }
+    inline double sign(double value) {
+        return std::isnan(value) || value == 0.0 ? value : value < 0.0 ? -1.0 : 1.0;
+    }
+    inline double max(std::initializer_list<double> values) {
+        double result = -std::numeric_limits<double>::infinity();
+        for (double value : values) {
+            if (std::isnan(value)) return value;
+            if (value > result || (value == 0.0 && result == 0.0 && !std::signbit(value))) result = value;
+        }
+        return result;
+    }
+    inline double min(std::initializer_list<double> values) {
+        double result = std::numeric_limits<double>::infinity();
+        for (double value : values) {
+            if (std::isnan(value)) return value;
+            if (value < result || (value == 0.0 && result == 0.0 && std::signbit(value))) result = value;
+        }
+        return result;
     }
     // JavaScript ties go towards positive infinity; preserve negative zero.
     inline double round(double value) {

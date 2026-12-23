@@ -71,3 +71,11 @@ build/ir-cpp/verify
 ```
 
 Je Ziel wurden 539 Vergleiche bestanden: sieben Funktionen, 13 Grenzfälle und 64 deterministisch erzeugte Werte. Zahlen werden bitgenau einschließlich negativem Null verglichen; NaN wird als NaN geprüft, ohne Payload-Zusage. Zusätzlich bestehen die bisherigen C#-Beispiele und µVary-Klassentests in C# und C++20. Der lokale Originalkorpus mit 17 Modellen und 425 Methoden kompiliert mit 0 Fehlern und 104 Warnungen; das ist keine Ausführung des vollständigen Spiels.
+
+## Erweiterung im lokalen Stand 0.3.1
+
+Zusätzlich sind floor, ceil, trunc, abs und sign mit einem Number64-Argument sowie min/max mit beliebig vielen Number64-Argumenten als geprüfte Intrinsics implementiert. min/max mit null Argumenten liefern die JavaScript-Identitäten. Mutationen und Bitoperationen bleiben im Kompatibilitätspfad. Native Grenzfallprüfung beider Pfade: [Numerik-Abnahme](numeric-semantics.de-DE.md).
+
+## Rust/WebAssembly 0.4.0
+
+Skalare Number64/Boolean-Methoden sind über target rust/wasm implementiert. Je 1.619 native Rust-/Wasm-Beobachtungen stimmen mit JavaScript überein; vier zusätzliche Wasm-Bool-ABI-Prüfungen bestanden. Klassen, Effekte, Schleifen, Strings und native Blöcke bleiben offen. WebAssembly tatsächlich in Node ausgeführt, nicht im Browser. Details: [Rust/Wasm-Abnahme](rust-wasm.de-DE.md).
