@@ -1,12 +1,88 @@
+> This README describes 0.4.1. For a supplied local archive, use `npm install --save-dev ./gulp-mu-js2cs-0.4.1.tgz`. Registry installation requires that version to be published.
+
 ## Deutsch
 
-µJS2CS 0.2.0 erzeugt C# aus annotierten JavaScript-Funktionen. Installiere das Paket mit Node.js ab Version 20:
+Verwende einen unterstützten Teil vorhandener JavaScript-Logik aus dem Browser auch in .NET oder einer nativen C++20-Anwendung. µJS2CS erwartet **annotierten JavaScript-Methodentext** oder ein zusammengesetztes Klassenartefakt und liefert **C#- oder C++20-Quelltext**. Die gemeinsame Berechnung bleibt einmal gepflegt; Anwendung, Zieltypen und externe Dienste stellt das Zielprojekt. Eine vollständige JavaScript-Laufzeit wird nicht nachgebildet.
+
+## Eine JavaScript-Quelle. Explizite Steuerung. C# und C++20.
+
+**Comment-Driven Multi-Target Transpilation** beschreibt die Idee hinter µJS2CS: Gemeinsame Logik bleibt als JavaScript ausführbar; Kommentare steuern ihre Übersetzung nach C# und C++20. Eine Annotation wie `/*#double*/` ist eine Anweisung an den Generator. JavaScript ignoriert den Kommentar und führt dieselbe Funktion weiterhin aus.
+
+- **Eine ausführbare Referenz behalten.** Gemeinsame Berechnungen in JavaScript entwickeln und debuggen, dann die erzeugten nativen Implementierungen mit dieser Quelle vergleichen.
+- **Zielentscheidungen sichtbar machen.** Native Typen und unterstützte Methodenabbildungen direkt bei der Logik festlegen; ausgewählte native C#- oder C++-Blöcke ergänzen, wenn eine Plattform eine eigene Implementierung benötigt.
+- **Variable Objekte für mehrere Ziele erzeugen.** Modellkomposition mit µVary, Buildvarianten mit µBuildFilter und Methoden-/Klassenerzeugung mit µJS2CS in einer automatisierten Node.js- oder Gulp-Pipeline verbinden.
+- **Coding-Agenten eine gemeinsame Arbeitsgrundlage geben.** Eine KI kann gemeinsame Logik, explizite Annotationen und Zielausnahmen zusammen bearbeiten. Native Tests machen Änderungen sprachübergreifend prüfbar. Das kann doppelte Pflege reduzieren; ein gemessener Produktivitätsvorteil wird daraus nicht abgeleitet.
+
+C#- und C++20-Erzeugung sind für den dokumentierten Teilumfang bereits implementiert. Rust und WebAssembly sind in 0.4.0 für den reinen Number64/Boolean-Teilumfang implementiert; siehe [Umfang, ABI und ausführbares Beispiel](docs/compiler/rust-wasm.de-DE.md). Native Blöcke unterstützt der Konverter selbst; der optionale BuildFilter ergänzt Buildauswahl und erhält die Annotationen bei der Vorverarbeitung.
+
+## Aufgabe, Plattformen und Nachweis
+
+| Ebene | Umfang | Nachweis / Grenze |
+| --- | --- | --- |
+| Build-Host | Node.js 20+, ohne IDE nutzbar | Frische Paketbeispiele unter Windows x64; kein neuer macOS-/Linux-Hostlauf |
+| Ein-/Ausgabe | Annotiertes JavaScript → C#-/C++20-Methoden und Klassen | npm 0.3.0; Typmarker vor der Konvertierung erhalten |
+| Ausführung | JS-Vergleich mit .NET 10 und MSVC C++20 `/fp:strict` | Native Regressionen; lokal in 0.3.1 zusätzlich 3 × 1.000.000 sfc32-Ausgaben mit .NET, MSVC und GCC/UBSan; siehe [Abnahme](docs/compiler/numeric-semantics.de-DE.md) |
+| Engines / weitere Ziele | Unity, Unreal, Android, iOS, Konsolen, Rust, Wasm | Kein vollständiger Engine-/Mobile-Port belegt; Rust/Wasm-Skalarmethoden separat geprüft |
+
+## Automatische Übersetzung: Schnellstart
 
 ```sh
-npm install --save-dev gulp-mu-js2cs@0.2.0
+npm install --save-dev gulp-mu-js2cs@0.4.1
 ```
 
-µJS2CS ist ein allgemeiner JS-nach-C#-Konverter; Unity ist ein Anwendungsfall. Version 0.1.0 exportiert einzelne Methoden mit einem begrenzten gemeinsamen Sprachumfang.
+```javascript
+// quickstart.mjs - run with node quickstart.mjs
+import { ConvertMethodSource } from 'gulp-mu-js2cs';
+
+function Root(/*#double*/value)/*#double*/ {
+    return Math.sqrt(value);
+}
+console.log(Root(9)); // JavaScript: 3
+console.log(ConvertMethodSource('Root', Root.toString()));
+console.log(ConvertMethodSource('Root', Root.toString(), { target: 'cpp' }));
+```
+
+```csharp
+public double Root(double value) {
+return System.Math.Sqrt(value);
+}
+```
+
+```cpp
+double Root(double value) {
+return std::sqrt(value);
+}
+```
+
+Die Zielmethoden entstehen automatisch, ohne selbst geschriebene native Blöcke. C# benötigt eine umgebende Klasse, C++ hier `<cmath>`. Beide nativen Aufrufe sollen für 9 den Wert 3 liefern; Erzeugung allein ist kein Kompilierungsnachweis. Die später beschriebenen nativen `ONLY`-/`NEVER`-Blöcke sind ein gesonderter Ausweg mit selbst zu prüfendem Verhalten.
+
+Für eine Methode genügt dieses Paket. `gulp-mu-build-filter@2.1.1` liefert bei Buildvarianten erhaltenen Text (`annotated-v1`) oder ein `structured-v1`-Quellartefakt an `ConvertMethodSource`. `gulp-mu-vary@0.3.1` liefert für vererbte Modelle ein `ClassArtifact` an `ConvertClass`. Die strukturierte Herkunft ist methodengenau, keine tokenexakte Ziel-Source-Map. Kommentare erst nach den Annotationen auswertenden Stufen bereinigen.
+
+## Verwandte Ansätze und der Schwerpunkt von µJS2CS
+
+Typisierung durch Kommentare und die Übersetzung von JavaScript haben etablierte Vorläufer. Entscheidend ist, was die Kommentare steuern und welche Ergebnisse das Werkzeug erzeugt:
+
+| Ansatz | Dokumentierter Schwerpunkt |
+| --- | --- |
+| [Buildless TypeScript](https://github.com/theScottyJam/BuildlessTypeScript) | TypeScript-Syntax in Kommentaren bei unmittelbar ausführbarem JavaScript |
+| [JSDoc](https://jsdoc.app/tags-type) | Typbeschreibungen in JavaScript-Dokumentationskommentaren |
+| [Closure Compiler](https://developers.google.com/closure/compiler) | JavaScript-Analyse, Typprüfung und optimierte JavaScript-Ausgabe |
+| [js2cpp](https://github.com/fabiosantoscode/js2cpp) | Experimentelle JavaScript-nach-C++-Konvertierung mit Typinferenz durch Tern |
+| [ts2c](https://github.com/andrei-markeev/ts2c) | JavaScript-/TypeScript-nach-C-Konvertierung |
+| [NectarJS / estree-cpp](https://github.com/NectarJS/estree-cpp/blob/master/README.md) | C++-Erzeugung aus einem ECMAScript-AST mit dynamischem Werte-Wrapper |
+| [asm.js](https://developer.mozilla.org/en-US/docs/Games/Tools/asm.js) | Eingeschränkter, optimierbarer JavaScript-Teilumfang mit typisierten Zahlenoperationen |
+| **µJS2CS** | **Ausführbares JavaScript, explizite Konvertierungsannotation, ausgewählte native Blöcke und C#-/C++20-Erzeugung in einem Arbeitsablauf** |
+
+µJS2CS verbindet diese Fähigkeiten für gemeinsame Anwendungs- und Spiellogik mit einer ausführbaren JavaScript-Referenz und nativen Vergleichstests. Das ist die Positionierung des Projekts, keine Behauptung belegter weltweiter Einzigartigkeit oder vollständiger Kompatibilität mit den anderen Werkzeugen.
+
+
+µJS2CS erzeugt C# aus annotierten JavaScript-Funktionen. Installiere das Paket mit Node.js ab Version 20:
+
+```sh
+npm install --save-dev gulp-mu-js2cs@0.4.1
+```
+
+µJS2CS konvertiert einen unterstützten annotierten JavaScript-Teilumfang; eine Unity-Anbindung benötigt ein eigenes Zielprojekt und eigene Prüfungen. Version 0.1.0 exportiert einzelne Methoden mit einem begrenzten gemeinsamen Sprachumfang.
 
 `ConvertMethod(name, funktion)` liefert den C#-Quelltext einer öffentlichen Instanzmethode. Übergib eine gewöhnliche Funktion vor der Minifizierung. Parameter benötigen einen Typmarker wie `/*#int*/_value`. Der Rückgabetyp steht hinter der Parameterliste und ist standardmäßig `void`. Verwende für C# gültige Namen und Typen. Einfache Typnamen, qualifizierte Typen und Arrays werden unterstützt.
 
@@ -89,3 +165,23 @@ const cpp = ConvertMethodSource("Half", Half.toString(), { target: "cpp" });
 ```
 
 `npm run verify:ir` erzeugt C#- und C++20-Prüfprogramme mit 539 Vergleichen je Ziel gegen die ursprünglichen JavaScript-Funktionen. Ausführung: `dotnet run --project build/ir-cs`; die C++-Buildbefehle stehen in der IR-Dokumentation. Komplexere Methoden behalten zunächst ihren bestehenden Konvertierungspfad. Diese begrenzte IR ist Bestandteil von Version 0.2.0.
+
+## 0.3.1 - release notes
+
+- Add task-oriented package documentation with an executable JavaScript-to-C#/C++20 example and explicit platform evidence.
+- Fix nested assignment grouping, Number arithmetic, unsigned right shift, remainder and Math edge cases. Extend the pure IR with floor/ceil/trunc/abs/sign/min/max.
+- Verify three million sfc32 outputs against JavaScript with compiled C#, MSVC C++20 and GCC C++20 (UBSan). See [numeric acceptance](docs/compiler/numeric-semantics.de-DE.md).
+- MIT license; the six public exports and text API remain unchanged.
+
+
+## License
+
+MIT, copyright (c) 2026 Meinolf Amekudzi. See [LICENSE](LICENSE).
+
+## 0.4.0 - Rust / WebAssembly
+
+`ConvertMethodSource(name, source, { target: "rust" })` liefert eine native Rust-Funktion. `{ target: "wasm" }` liefert Rust-Quelltext mit einer skalaren WebAssembly-Exporthülle; rustc erzeugt daraus ein echtes `.wasm`-Modul. Beide Ziele akzeptieren den reinen Number64/Boolean-IR-Teilumfang. Klassen, Mutationen und native Blöcke sind noch nicht unterstützt. [Befehle, ABI und Abnahme](docs/compiler/rust-wasm.de-DE.md): je 1.619 Vergleiche mit JavaScript sowie vier zusätzliche boolesche Wasm-ABI-Prüfungen bestanden. WebAssembly wurde in Node ausgeführt; eine Browserabnahme wird nicht behauptet.
+
+## Release-Metadaten und geprüfte Kombinationen
+
+[Release-Notizen](RELEASES.json) und [Migrationshinweise](RELEASE-NOTES.md), [exakt geprüfte Versionskombinationen](COMPATIBILITY.json) und [Wächter-/Paketierungsvertrag](RELEASE-NOTES.md). Die Laufzeit-APIs bleiben unverändert.

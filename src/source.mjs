@@ -1,7 +1,10 @@
+import { ValidateSourceArtifact } from "./source-artifact.mjs";
+import { CppParameterAttribute } from "./backends/cpp-parameters.mjs";
 import { parse } from "acorn";
 import { CppType } from "./cpp-types.mjs";
 import { BuildPureIR } from "./ir/pure.mjs";
 import { EmitPureCs, EmitPureCpp } from "./backends/pure.mjs";
+import { EmitPureRust } from "./backends/rust.mjs";
 
 export function Fail(_code, _detail = "") {
     const message = typeof String.prototype.i18xTrans === "function"
@@ -60,14 +63,29 @@ export function SelectSource(_source, _variants = ["UCS"]) {
 
 /** Compile inert annotated function text; engine symbols are supplied by the containing class. */
 export function ConvertMethodSource(_name, _source, _context = {}) {
+    if (typeof _source === "string") return _ConvertMethodSource(_name, _source, _context);
+    const artifact = ValidateSourceArtifact(_source);
+    try {
+        const generatedText = _ConvertMethodSource(_name, artifact.text, _context);
+        if (_context.sourceMap) _context.sourceMap.push({ method: _name, sourceId: artifact.sourceId, precision: "method", generatedStart: 0, generatedEnd: generatedText.length, generatedText, inputMappings: artifact.mappings.map(m => ({ ...m })) });
+        return generatedText;
+    } catch (error) {
+        error.origin = { sourceId: artifact.sourceId, precision: "method", ranges: artifact.mappings.map(m => ({ start: m.originalStart, end: m.originalEnd, line: m.line, column: m.column })) };
+        throw error;
+    }
+}
+function _ConvertMethodSource(_name, _source, _context = {}) {
     Name(_name);
     if (typeof _source !== "string" || _source.length > 4_000_000) Fail("INVALID_SOURCE");
     if (_source.includes("####C####")) Fail("FILTERED_SOURCE", "Use the annotated source before the build filter.");
     const cpp = _context.target === "cpp";
-    if (_context.target && !["cs", "cpp"].includes(_context.target)) Fail("UNSUPPORTED_TARGET", _context.target);
+    const rust = ["rust", "wasm"].includes(_context.target);
+    if (_context.target && !["cs", "cpp", "rust", "wasm"].includes(_context.target)) Fail("UNSUPPORTED_TARGET", _context.target);
+    // Native variants need a separate Rust parser/contract; never silently discard them.
+    if (rust && /^\s*\/\*@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:/m.test(_source)) Fail("UNSUPPORTED_TARGET_SUBSET", "Native blocks are outside the Rust/WebAssembly scalar profile.");
     const TargetType = type => cpp ? CppType(type, _context) : Type(type);
     if (cpp && /@ONLY_(?:ANY|ALL)_OF:[^\n]*(?:UCS|CS)/.test(_source) && !/@ONLY_(?:ANY|ALL)_OF:[^\n]*CPP/.test(_source)) Fail("MISSING_CPP_VARIANT");
-    const selected = SelectSource(_source, _context.variants ?? (cpp ? ["CPP"] : ["UCS"]));
+    const selected = SelectSource(_source, _context.variants ?? (rust ? (_context.target === "wasm" ? ["RUST", "WASM"] : ["RUST"]) : cpp ? ["CPP"] : ["UCS"]));
     const source = "(" + selected.source + "\n)";
     const comments = [];
     let node;
@@ -111,8 +129,9 @@ export function ConvertMethodSource(_name, _source, _context = {}) {
     // Explicit cast annotations and native blocks remain on the compatibility path.
     if (!selected.raw.size && !comments.some(c => c.value.startsWith("#(")) && !Object.keys(metadata.casts).length) {
         const ir = BuildPureIR(node, { name: _name, parameters, result, localType: id => metadata.types[id.name] ?? Before(id), fail: Fail });
-        if (ir) return (cpp ? EmitPureCpp : EmitPureCs)(ir, _context.static);
+        if (ir) return rust ? EmitPureRust(ir, _context.target === "wasm") : (cpp ? EmitPureCpp : EmitPureCs)(ir, _context.static);
     }
+    if (rust) Fail("UNSUPPORTED_TARGET_SUBSET", "Rust/WebAssembly currently require a pure Number64/Boolean method.");
     const MemberName = n => n.computed ? (n.property.type === "Literal" ? n.property.value : null) : n.property.name;
     const GetType = n => {
         if (!n) return "";
@@ -137,10 +156,13 @@ export function ConvertMethodSource(_name, _source, _context = {}) {
         const partOfAccess = (parent?.type === "MemberExpression" && parent.object === n) || (parent?.type === "CallExpression" && parent.callee === n);
         const Cast = text => annotation?.startsWith("(") && !partOfAccess ? annotation + "(" + text + ")" : text;
         switch (n.type) {
-        case "Identifier": return n.name === "undefined" ? (cpp ? "nullptr" : "null") : Name(n.name);
+        case "Identifier":
+            if (!types.has(n.name) && ["NaN", "Infinity"].includes(n.name)) return cpp ? "std::numeric_limits<double>::" + (n.name === "NaN" ? "quiet_NaN()" : "infinity()") : "double." + (n.name === "NaN" ? "NaN" : "PositiveInfinity");
+            return n.name === "undefined" ? (cpp ? "nullptr" : "null") : Name(n.name);
         case "ThisExpression": return "this";
         case "Literal":
             if (n.regex || typeof n.value === "bigint") Fail("UNSUPPORTED_LITERAL");
+            if (typeof n.value === "number" && ["double", "float"].includes(expected)) return String(n.value) + (Number.isInteger(n.value) && !/[eE]/.test(String(n.value)) ? ".0" : "") + (expected === "float" ? "f" : "");
             return typeof n.value === "string" ? StringLiteral(n.value) : n.value === null ? (cpp ? "nullptr" : "null") : source.slice(n.start, n.end);
         case "MemberExpression": {
             const name = MemberName(n), receiver = Expr(n.object), type = GetType(n.object);
@@ -178,8 +200,9 @@ export function ConvertMethodSource(_name, _source, _context = {}) {
             if (n.callee.type === "MemberExpression") {
                 const member = n.callee, name = MemberName(member), object = Expr(member.object);
                 const marker = source.slice(member.object.end, member.property.start).match(/\/\*#(.*?)\*\//)?.[1];
-                const math = { sqrt: "Sqrt", abs: "Abs", min: "Min", max: "Max", floor: "Floor", ceil: "Ceiling", sin: "Sin", cos: "Cos", tan: "Tan", pow: "Pow", sign: "Sign" };
-                if (object === "Math" && name === "round") callee = cpp ? "mu_js::round" : "MuJs.Runtime.Round";
+                const math = { sqrt: "Sqrt", abs: "Abs", min: "Min", max: "Max", floor: "Floor", ceil: "Ceiling", trunc: "Truncate", sin: "Sin", cos: "Cos", tan: "Tan", pow: "Pow", sign: "Sign" };
+                if (object === "Math" && ["min", "max"].includes(name)) return (cpp ? "mu_js::" + name + "({" : "MuJs.Runtime." + math[name] + "(") + n.arguments.map(a => "(double)(" + Expr(a) + ")").join(", ") + (cpp ? "})" : ")");
+                if (object === "Math" && ["round", "sign"].includes(name)) callee = cpp ? "mu_js::" + name : "MuJs.Runtime." + (name === "round" ? "Round" : "Sign");
                 else if (object === "Math" && math[name]) callee = cpp ? "std::" + name : "System.Math." + math[name];
                 else if (object === "Math") Fail("UNSUPPORTED_MATH", name);
                 const mapped = { List: { push: "Add", indexOf: "IndexOf", removeAt: "RemoveAt" }, Queue: { push: "Enqueue", shift: "Dequeue" }, Stack: { push: "Push", pop: "Pop" } }[marker]?.[name];
@@ -191,7 +214,7 @@ export function ConvertMethodSource(_name, _source, _context = {}) {
                     } else callee = object + "." + mapped;
                 }
             }
-            return Cast((callee ?? Expr(n.callee, "", "call")) + "(" + n.arguments.map(a => Expr(a)).join(", ") + ")");
+            return Cast((callee ?? Expr(n.callee, "", "call")) + "(" + n.arguments.map(a => Expr(a, callee?.startsWith("std::") || callee?.startsWith("System.Math.") || callee?.startsWith("MuJs.Runtime.") || callee?.startsWith("mu_js::") ? "double" : "")).join(", ") + ")");
         }
         case "NewExpression": {
             if (n.callee.name === "Array") {
@@ -203,26 +226,34 @@ export function ConvertMethodSource(_name, _source, _context = {}) {
         }
         case "BinaryExpression": case "LogicalExpression": {
             const op = ({ "===": "==", "!==": "!=" })[n.operator] ?? n.operator;
-            if (["in", "instanceof", "**", ">>>"].includes(op)) Fail("UNSUPPORTED_OPERATOR", op);
+            if (["in", "instanceof", "**"].includes(op)) Fail("UNSUPPORTED_OPERATOR", op);
+            if (op === ">>>") return (cpp ? "mu_js::unsigned_shift({" : "MuJs.Runtime.UnsignedShift(") + "(double)(" + Expr(n.left) + "), (double)(" + Expr(n.right) + ")" + (cpp ? "})" : ")");
             if (["|", "&", "^", "<<", ">>"].includes(op)) {
                 const convert = cpp ? "mu_js::to_int32" : "MuJs.Runtime.ToInt32";
                 if (cpp && op === "<<") return "static_cast<std::int32_t>(static_cast<std::uint32_t>(" + convert + "(" + Expr(n.left) + ")) << (" + convert + "(" + Expr(n.right) + ") & 31))";
                 const right = convert + "(" + Expr(n.right) + ")";
                 return "(" + convert + "(" + Expr(n.left) + ") " + op + " " + (cpp && op === ">>" ? "(" + right + " & 31)" : right) + ")";
             }
-            // JS division is floating point even when both annotated operands are integers.
-            return "(" + (op === "/" ? "(double)(" + Expr(n.left) + ")" : Expr(n.left)) + " " + op + " " + Expr(n.right) + ")";
+            // Perform Number arithmetic before explicit bitwise coercion or storage.
+            if (["+", "-", "*", "/", "%"].includes(op) && !(op === "+" && [GetType(n.left), GetType(n.right)].includes("string"))) {
+                const left = "(double)(" + Expr(n.left) + ")", right = "(double)(" + Expr(n.right) + ")";
+                const text = cpp && op === "%" ? "std::fmod(" + left + ", " + right + ")" : "(" + left + " " + op + " " + right + ")";
+                return expected === "int" ? (cpp ? "mu_js::checked_int32(" : "MuJs.Runtime.CheckedInt32(") + text + ")" : text;
+            }
+            return "(" + Expr(n.left) + " " + op + " " + Expr(n.right) + ")";
         }
         case "AssignmentExpression": {
             const marker = Before(n.right);
             if (["Dictionaryclear", "Listclear", "Queueclear", "Stackclear"].includes(marker)) return Expr(n.left) + (cpp ? ".clear()" : ".Clear()");
-            return Expr(n.left) + " " + n.operator + " " + Expr(n.right, GetType(n.left));
+            const text = Expr(n.left) + " " + n.operator + " " + Expr(n.right, GetType(n.left));
+            return parent?.type === "ExpressionStatement" || parent?.type === "ForStatement" ? text : "(" + text + ")";
         }
         case "UpdateExpression": return n.prefix ? n.operator + Expr(n.argument) : Expr(n.argument) + n.operator;
         case "UnaryExpression":
             if (n.operator === "delete" && ["Dictionary", "DictionaryArray"].includes(annotation) && n.argument.type === "MemberExpression") return Expr(n.argument.object) + (cpp ? ".erase(" : ".Remove(") + Expr(n.argument.property) + ")";
             if (!["!", "~", "+", "-"].includes(n.operator)) Fail("UNSUPPORTED_OPERATOR", n.operator);
-            return n.operator + "(" + Expr(n.argument) + ")";
+            if (n.operator === "~") return "~(" + (cpp ? "mu_js::to_int32(" : "MuJs.Runtime.ToInt32(") + Expr(n.argument) + "))";
+            return n.operator + "(" + Expr(n.argument, ["+", "-"].includes(n.operator) && expected !== "int" ? "double" : expected) + ")";
         case "ConditionalExpression": return "(" + Expr(n.test) + " ? " + Expr(n.consequent, expected) + " : " + Expr(n.alternate, expected) + ")";
         case "ArrayExpression": {
             const type = (annotation || expected).replace(/^new /, "");
@@ -244,7 +275,19 @@ export function ConvertMethodSource(_name, _source, _context = {}) {
         }
     };
     const StringLiteral = value => cpp ? "std::u16string({" + value.split("").map(c => "char16_t(" + c.charCodeAt(0) + ")").join(", ") + "})" : JSON.stringify(value);
-    const Statements = nodes => nodes.map(n => Statement(n)).join("\n");
+    // Deliberately narrow proof: one native return statement, without strings,
+    // comments, preprocessor directives or compound bodies. Unknown syntax stays.
+    const NativeReturns = n => {
+        if (n?.type !== "ExpressionStatement" || n.expression.type !== "CallExpression") return false;
+        const text = selected.raw.get(n.expression.callee.name);
+        if (typeof text !== "string" || /\/\/|\/\*/.test(text)) return false;
+        return /^\s*return(?:\s+[\w\s.+*/%<>=!&|^~?:,()[\]-]+)?;\s*$/.test(text);
+    };
+    const Statements = nodes => nodes.filter((n, i) =>
+        // Only a final shared return is redundant; retain declarations and all
+        // other nodes, and never infer termination from a conditional parent.
+        !(i === nodes.length - 1 && n.type === "ReturnStatement" && NativeReturns(nodes[i - 1]))
+    ).map(n => Statement(n)).join("\n");
     const identifiers = new Map();
     const Count = n => {
         if (!n || typeof n !== "object") return;
@@ -302,6 +345,7 @@ export function ConvertMethodSource(_name, _source, _context = {}) {
         default: Fail("UNSUPPORTED_STATEMENT", n.type);
         }
     };
-    const declaration = parameters.map(p => TargetType(p.type) + " " + p.name + (p.value ? " = " + Expr(p.value, p.type) : "")).join(", ");
-    return (cpp ? "" : "public ") + (_context.static ? "static " : "") + TargetType(result) + " " + _name + "(" + declaration + ") {\n" + Statements(node.body.body) + "\n}";
+    const body = Statements(node.body.body);
+    const declaration = parameters.map(p => (cpp ? CppParameterAttribute(p.name, body) : "") + TargetType(p.type) + " " + p.name + (p.value ? " = " + Expr(p.value, p.type) : "")).join(", ");
+    return (cpp ? "" : "public ") + (_context.static ? "static " : "") + TargetType(result) + " " + _name + "(" + declaration + ") {\n" + body + "\n}";
 }

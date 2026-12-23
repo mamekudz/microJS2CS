@@ -1,6 +1,6 @@
 # Rust-Backend: Konzept und Abnahme
 
-Stand: 21.12.2026. **Geplant; kein Rust-Backend implementiert.** Rust ergänzt später denselben geprüften Sprachumfang. Es definiert keine neue Bedeutung für die gemeinsame JS-Quelle.
+Stand: 21.12.2026. **Skalares Rust-/Wasm-Backend in 0.4.0 implementiert; die weitergehenden Entwürfe unten bleiben geplant.** [Ausführbarer Umfang und Abnahme](rust-wasm.de-DE.md). Rust ergänzt denselben geprüften IR-Teilumfang. Es definiert keine neue Bedeutung für die gemeinsame JS-Quelle.
 
 ## Auswahl der Speicherrepräsentation
 

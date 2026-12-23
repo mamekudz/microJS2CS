@@ -82,3 +82,11 @@ Geplant sind Headless-Adapter pro nativer Laufzeit, Replayvergleich zwischen Tar
 ## Benchmarks
 
 Semantikprüfung kommt vor Geschwindigkeitsmessung. Verglichen werden identische Fälle, Seeds und Resultate; Compile-/Linkzeit, Kaltstart, warme Ausführung, Speicher, Allokationen und Artefaktgröße werden getrennt erfasst. JS-JIT-Warmup wird protokolliert; native Optimierungsflags ebenfalls. Ergebnisse enthalten Hardware, OS, Architektur, Toolchain, Wiederholungen und Streuung. Größen werden als Byte, KB, MB, GB auf Basis 1024 angegeben. Heute liegt kein belastbarer Performancevorsprung gegenüber den untersuchten Wettbewerbern vor.
+
+## Lokale Numerik-Abnahme nach 0.3.0
+
+Zuweisungsklammern, Number-Arithmetik vor Bitkoerzierung, >>>, Restwert und exakte Math-Grenzfälle sind im lokalen 0.3.1-Stand korrigiert. C#, MSVC und GCC/UBSan wurden mit generiertem Code gegen JavaScript ausgeführt, einschließlich 3 × 1.000.000 sfc32-Ausgaben. Dies ist keine vollständige Spiel-/Engine-Abnahme. Clang ist in der verwendeten Ubuntu-Umgebung nicht installiert und wurde nicht geprüft. Details: [Numerik-Abnahme](numeric-semantics.de-DE.md).
+
+## Rust/WebAssembly 0.4.0
+
+Skalare Number64/Boolean-Methoden sind über target rust/wasm implementiert. Je 1.619 native Rust-/Wasm-Beobachtungen stimmen mit JavaScript überein; vier zusätzliche Wasm-Bool-ABI-Prüfungen bestanden. Klassen, Effekte, Schleifen, Strings und native Blöcke bleiben offen. WebAssembly tatsächlich in Node ausgeführt, nicht im Browser. Details: [Rust/Wasm-Abnahme](rust-wasm.de-DE.md).

@@ -122,3 +122,17 @@ Migration: Die bisherige umgekehrte Mengenrichtung ist bewusst korrigiert. ONLY_
 ## P0 · Typbewahrende Textübergabe lokal implementiert (21.12.2026)
 
 Additives BuildFilter-Profil annotated-v1 bewahrt Typmarker und Sprachdirektiven vor µVary/Compiler. Öffentliche String-/Stream-Ausgabe bleibt erhalten; Standardprofil unverändert. Direkter und µVary-ClassArtifact-Verbraucher geprüft. Der P0-Vertrag ist damit für annotierten Text verbessert, aber noch nicht vollständig: strukturierte Segmente, Provenienz und Source Maps benötigen weiterhin eine separate Umsetzung. Native Abnahme dieses Integrationspfads am 21.12.2026 bestanden: npm run verify:filter-native, je 14 bitgleiche Binär64-Beobachtungen für JS/C#/C++20 unter Windows x64. Andere Toolchains/Engines bleiben offen; Details in der Kompatibilitätsdokumentation.
+
+
+21.12.2026 · Lokal behoben: abschließender gemeinsamer Return nach einem eindeutig unbedingten Native-Return. 96 Tests und native JS/C#/C++-Abnahme mit 18 Beobachtungen bestanden; CS0162/unerreichbarer Fallback beseitigt. Unbekannte native Kontrollflüsse bleiben konservativ unverändert. Kein Commit/Push/Release. Details in der Kompatibilitätsdokumentation.
+
+
+21.12.2026 · C++-Parameterwarnungen im nativen Übergabefixture behoben: gezieltes [[maybe_unused]] ohne Signaturänderung, auch im IR-Emitter. 100/100 Regressionstests und 21 JS/C#/C++-Vergleiche bestanden. Native Builds ohne Warnungen; C++ /W4 /WX. Andere Toolchains und vollständige Liveness-Analyse bleiben außerhalb dieser Abnahme.
+
+## Lokale Numerik-Abnahme nach 0.3.0
+
+Zuweisungsklammern, Number-Arithmetik vor Bitkoerzierung, >>>, Restwert und exakte Math-Grenzfälle sind im lokalen 0.3.1-Stand korrigiert. C#, MSVC und GCC/UBSan wurden mit generiertem Code gegen JavaScript ausgeführt, einschließlich 3 × 1.000.000 sfc32-Ausgaben. Dies ist keine vollständige Spiel-/Engine-Abnahme. Clang ist in der verwendeten Ubuntu-Umgebung nicht installiert und wurde nicht geprüft. Details: [Numerik-Abnahme](docs/compiler/numeric-semantics.de-DE.md).
+
+## Rust/WebAssembly 0.4.0
+
+Skalare Number64/Boolean-Methoden sind über target rust/wasm implementiert. Je 1.619 native Rust-/Wasm-Beobachtungen stimmen mit JavaScript überein; vier zusätzliche Wasm-Bool-ABI-Prüfungen bestanden. Klassen, Effekte, Schleifen, Strings und native Blöcke bleiben offen. WebAssembly tatsächlich in Node ausgeführt, nicht im Browser. Details: [Rust/Wasm-Abnahme](docs/compiler/rust-wasm.de-DE.md).

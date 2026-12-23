@@ -80,7 +80,7 @@ Manual.µGroup = 'Documentation<context="µGroup"/>'.i18xRegister();
 
 BackupToNas.displayName = "backup:nas";
 BackupToNas.µDisplayName = 'Back up to NAS<context="µDisplayName"/>'.i18xRegister();
-BackupToNas.µGroup = 'Backup<context="µGroup"/>'.i18xRegister();
+BackupToNas.µGroup = 'Maintenance<context="µGroup"/>'.i18xRegister();
 
 GitStatus.displayName = "git:status";
 GitStatus.µDisplayName = 'Show status<context="µDisplayName"/>'.i18xRegister();

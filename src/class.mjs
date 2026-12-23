@@ -1,9 +1,11 @@
+import { CppParameterAttribute } from "./backends/cpp-parameters.mjs";
 import { parse } from "acorn";
 import { ConvertMethodSource, Fail, Name, Type } from "./source.mjs";
 import { CppType } from "./cpp-types.mjs";
 
 /** Lower a µVary class artifact. Composition and qualified method ownership stay with µVary. */
 export function ConvertClass(_artifact, _options = {}) {
+    if (["rust", "wasm"].includes(_options.target)) Fail("UNSUPPORTED_TARGET_SUBSET", "Rust/WebAssembly class artifacts are not implemented; use pure scalar ConvertMethodSource.");
     const metadata = _artifact?.metadata;
     if (!metadata || typeof _artifact.annotatedSource !== "string") Fail("INVALID_CLASS_ARTIFACT");
     const className = Name(metadata.className);
@@ -113,13 +115,18 @@ export function ConvertClass(_artifact, _options = {}) {
             if (value !== null) initializers.push((cpp ? "this->" : "this.") + name + " = " + value + ";");
         }
     }
-    const parameters = constructor.params.map(p => TargetType(types[p.name]) + " " + Name(p.name));
+    const parameters = constructor.params.map(p => (cpp ? CppParameterAttribute(p.name, initializers.join("\n")) : "") + TargetType(types[p.name]) + " " + Name(p.name));
     lines.push((cpp ? "" : "public ") + className + "(" + parameters.join(", ") + ") {\n" + initializers.join("\n") + "\n}");
     if (cpp) lines.push(className + "(const " + className + "&) = delete;\n" + className + "& operator=(const " + className + "&) = delete;\n" + className + "(" + className + "&&) = delete;\n" + className + "& operator=(" + className + "&&) = delete;");
     for (const [name, method] of methods) {
-        try { lines.push(ConvertMethodSource(name, method.source, { ...context, static: method.static })); }
+        try { lines.push(ConvertMethodSource(name, _artifact.sourceOrigins?.[name] && !_options.targetMethods?.[name] ? _MatchedSource(_artifact.sourceOrigins[name], method.source) : method.source, { ...context, static: method.static })); }
         catch (error) { error.method = name; throw error; }
     }
     lines.push(...cppFields, cpp ? "};" : "}");
     return lines.join("\n");
+}
+
+function _MatchedSource(_artifact, _source) {
+    if (_artifact.text !== _source) Fail("INVALID_SOURCE_ARTIFACT", "Class method source does not match origin.");
+    return _artifact;
 }

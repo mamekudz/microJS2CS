@@ -27,7 +27,7 @@ export function BuildPureIR(_node, _options) {
         case "BinaryExpression": return ["+", "-", "*", "/", "<", "<=", ">", ">=", "===", "!==", "==", "!="].includes(n.operator) && Eligible(n.left) && Eligible(n.right);
         case "LogicalExpression": return ["&&", "||"].includes(n.operator) && Eligible(n.left) && Eligible(n.right);
         case "ConditionalExpression": return Eligible(n.test) && Eligible(n.consequent) && Eligible(n.alternate);
-        case "CallExpression": return !n.optional && n.callee.type === "MemberExpression" && !n.callee.computed && !n.callee.optional && n.callee.object.name === "Math" && ["sqrt", "round"].includes(n.callee.property.name) && n.arguments.length === 1 && Eligible(n.arguments[0]);
+        case "CallExpression": return !n.optional && n.callee.type === "MemberExpression" && !n.callee.computed && !n.callee.optional && n.callee.object.name === "Math" && ["sqrt", "round", "floor", "ceil", "trunc", "abs", "sign", "min", "max"].includes(n.callee.property.name) && (["min", "max"].includes(n.callee.property.name) || n.arguments.length === 1) && n.arguments.every(Eligible);
         default: return false;
         }
     };
@@ -72,9 +72,9 @@ export function BuildPureIR(_node, _options) {
         }
         if (n.type === "CallExpression") {
             if (Lookup(scope, "Math")) throw OUTSIDE;
-            const operand = child(n.arguments[0]);
-            Require(operand.type, "Number64", n);
-            return make("Intrinsic", "Number64", { operation: "number." + n.callee.property.name, operand });
+            const operands = n.arguments.map(child);
+            operands.forEach(operand => Require(operand.type, "Number64", n));
+            return make("Intrinsic", "Number64", { operation: "number." + n.callee.property.name, ...(["min", "max"].includes(n.callee.property.name) ? { operands } : { operand: operands[0] }) });
         }
         if (n.type === "ConditionalExpression") {
             const condition = child(n.test), consequent = child(n.consequent), alternate = child(n.alternate);

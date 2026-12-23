@@ -92,8 +92,30 @@ Geprüfter Pfad: ursprünglicher annotierter Methodentext → öffentlicher Buil
 
 14 Binär64-Beobachtungen je Ziel stimmen bitgenau mit JavaScript überein: vier Methodenresultate für 0, 1, -3 und 2147483647; vier aufeinanderfolgende Mutationen; Zustand beider unabhängigen Instanzen; vier Ergebnisse der expliziten Native-Varianten. Die native Variante dieses Fixtures hat ausdrücklich denselben Verhaltensvertrag wie JS. Dies behauptet keine allgemeine Gleichheit beliebiger Native-Blöcke.
 
-Umgebung: Node 22.19.0, .NET SDK 10.0.405, MSVC 19.38.33145, Windows x64; C# Release, C++ `/std:c++20 /EHsc /fp:strict`. Zwei Läufe bestanden. C# meldet eine CS0162-Warnung: der gemeinsame Fallback hinter dem ausgewählten nativen return ist unerreichbar. Keine Kompilierungsfehler. Compiler-Bestandssuite zusätzlich 82/82 bestanden.
+Umgebung: Node 22.19.0, .NET SDK 10.0.405, MSVC 19.38.33145, Windows x64; C# Release, C++ `/std:c++20 /EHsc /fp:strict`. Zwei Läufe bestanden. Historischer Erstlauf: C# meldete eine CS0162-Warnung; durch die nachfolgend dokumentierte Fallback-Korrektur behoben. Keine Kompilierungsfehler. Compiler-Bestandssuite zusätzlich 82/82 bestanden.
 
 Artefakte unter build/filter-handoff-native: annotated.json, reference.json, generierte Quellen, Buildlogs, cs-results.txt/cpp-results.txt und acceptance.json mit Umgebung und Status. Der Runner setzt den Status vor jedem Versuch auf running und schreibt passed erst nach beiden erfolgreichen Ausführungen und dem vollständigen Vergleich.
 
 Grenzen: keine Unity-/Unreal-/Wasm-/Rust-Abnahme, keine Clang-/GCC-/ARM-Prüfung, keine allgemeine Alias-/Exception-/Float-Randfall-Conformance. Der Zustandsfall prüft zwei getrennte Instanzen, keine geteilte Objektidentität. Strukturierte Segmente/Source Maps bleiben offen. Bestehende parallele IR-Arbeiten und Produkt-APIs unverändert; kein Commit, Push oder Release.
+
+
+## Native Returns und gemeinsamer Fallback (21.12.2026)
+
+ConvertMethodSource entfernt jetzt einen abschließenden gemeinsamen Return nur, wenn der unmittelbar vorangehende ausgewählte Native-Block aus genau einem eindeutig unbedingten Return besteht. Die Erkennung ist bewusst eng: einfache Ausdrücke ohne Strings, Kommentare, Präprozessor oder zusammengesetzte Anweisungen. Unbekannte Formen bleiben unverändert. Kein allgemeiner C#-/C++-Kontrollflussparser und keine allgemeine Dead-Code-Elimination.
+
+Die ursprüngliche JavaScript-Quelle und SelectSource bleiben unverändert. Insbesondere bleiben Fallbacks hinter bedingten nativen Returns, Schleifen, effektbehafteten Aufrufen und außerhalb eines bedingten Elternblocks erhalten. Deklarationen oder andere nachfolgende Anweisungen werden durch diese Korrektur nicht entfernt.
+
+Abnahme: 14 neue Regressionstests (vorher zwei fehlgeschlagen), insgesamt 96/96 bestanden. npm run verify:filter-native erweitert um bedingte Native-Returns mit positivem und negativem Zweig: 18 Binär64-Beobachtungen je C#-/C++-Ziel stimmen mit tatsächlich ausgeführtem JavaScript überein. C# Release mit -warnaserror:CS0162: 0 Fehler/0 Warnungen. MSVC /std:c++20 /EHsc /fp:strict /W4 /we4702: kein unerreichbarer Code; im damaligen Lauf zwei C4100-Warnungen für ungenutzte generierte Parameter (durch die nachfolgend dokumentierte Korrektur behoben). Umgebung unverändert: .NET 10.0.405, MSVC 19.38.33145, Node 22.19.0, Windows x64.
+
+Der neue bedingte JavaScript-Referenzfall wurde zunächst versehentlich als Funktionsfabrik statt als ausgeführte Funktion verglichen; der Vergleich schlug korrekt fehl. Nach Korrektur des Testaufrufs bestanden beide Ziele. Keine Produktänderung zur Anpassung an falsche Erwartungswerte.
+
+
+## Unbenutzte generierte C++-Parameter (21.12.2026)
+
+Die C4100-Warnungen für _landscape und _conf sind lokal behoben. C++-Konstruktoren, der bestehende Methodenpfad und der reine IR-Emitter verwenden einen gemeinsamen internen Helfer: Wenn der Parametername im ausgegebenen Rumpf nicht als Bezeichnertoken vorkommt, erhält seine Deklaration [[maybe_unused]]. Das standardisierte Attribut verändert weder Typ/ABI noch Namen, Reihenfolge, Defaultargumente oder Argumentauswertung. C# bleibt unverändert. Es werden keine Dummy-Aufrufe oder Casts zur Nutzung des Parameters in den Methodenrumpf eingefügt und keine Warnungen global abgeschaltet.
+
+Die Prüfung ist konservativ, keine vollständige Liveness-Analyse. Namensvorkommen in nativen Fragmenten sowie auch in Kommentaren/Strings verhindern die Kennzeichnung; dadurch können in anderen Programmen noch Warnungen verbleiben. Das Attribut selbst wäre auch bei einem benutzten Parameter semantisch unschädlich.
+
+Regression: vier neue Tests, vor Korrektur drei Fehler, anschließend 100/100 Projekttests bestanden. Geprüft sind Konstruktor/Lifecycle, Parameterreihenfolge und Defaults, nur nativ benutzte Parameter sowie der reine IR-Pfad. Erweiterte native Abnahme: 21 Binär64-Beobachtungen je Ziel stimmen mit JavaScript überein, einschließlich Aufrufen mit ausgelassenen und expliziten Defaultargumenten sowie einem unbenutzten IR-Parameter.
+
+C# Release: 0 Fehler/0 Warnungen, CS0162 weiterhin als Fehler. MSVC C++20: /EHsc /fp:strict /W4 /WX /we4702, 0 Fehler/0 Warnungen. Toolchains: .NET 10.0.405, MSVC 19.38.33145, Node 22.19.0, Windows x64. Wiederholung: npm test und npm run verify:filter-native. Logs/Referenzwerte unter build/filter-handoff-native. Andere Compiler/Engines bleiben ungeprüft. Keine öffentliche API-, Paketversions- oder Exportänderung; kein Commit oder Push.

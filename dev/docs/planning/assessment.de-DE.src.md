@@ -45,7 +45,7 @@ Die vorgeschlagene Trennung in Frontend, geprüfte IR, Zielsprachen-Backend und 
 4. **Zielblöcke:** C#-Text ist kein JavaScript-AST. Fehlende CPP-Entsprechungen dürfen weder entfallen noch aus einer unvollständigen Variante geraten werden. Bibliotheksimplementierungen brauchen dieselben Conformance-Fälle wie Compilerregeln.
 5. **Kontext:** Ein WJS-Artefakt kann target-spezifische Felder bereits verworfen haben. Die aktuelle Diagnose `TARGET_FIELD_ARTIFACT_REQUIRED` ist eine echte Integrationsgrenze; langfristig ist ein zielneutraler µVary-Vertrag erforderlich.
 6. **Diagnosen:** Neue Diagnosecodes existieren, aber konsistente Quellpositionen, Ursachenkette, i18x-Kontexte und vollständige Ablehnung semantisch unsicherer Eingaben fehlen noch.
-7. **Veröffentlichung:** Paketlizenz ist im untersuchten Manifest nicht festgelegt. Die frühere MIT-Entscheidung für µVary ist keine automatische Lizenzentscheidung für dieses andere Paket. Lizenz, Runtime-Auslieferung und native Tests gehören vor eine Veröffentlichung geklärt.
+7. **Veröffentlichung:** Der Rechteinhaber hat inzwischen ausdrücklich MIT gewählt; LICENSE und Paketmetadaten sind ergänzt. Die neue Numerik-Abnahme umfasst auch GCC/UBSan; Umfang und Grenzen stehen in [Numerik-Abnahme](numeric-semantics.de-DE.md).
 
 ## Empfohlene Reihenfolge
 
