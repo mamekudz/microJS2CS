@@ -6,6 +6,27 @@ The sole root key is `releases`. Entries use exactly `main`, `minor`, `revision`
 
 ## Migration guidance
 
+### 0.5.0: shared C++ collection handles
+
+- Arrays, lists and dictionaries now use shared-storage handles consistently in parameters, locals, fields, nested elements, returns and callbacks. Copies preserve identity; local rebinding does not replace the caller's variable. Equality compares identity rather than contents.
+- **Generated C++ source/ABI change:** use `mu_js::array<T>`, `mu_js::list<T>` and `mu_js::dictionary<K,V>`. Regenerate and recompile native consumers and copy the matching runtime header. No implicit conversion from STL containers. The JavaScript text API and C# types are unchanged; explicit `cppTypes` overrides retain their caller-defined contract.
+- Null handles and null defaults are supported; `.from({})` creates a fresh non-null empty collection. Non-null collection defaults and parameter redeclarations remain diagnosed. See [migration, limits and acceptance](docs/compiler/collection-references.de-DE.md).
+- All 22 previously failing cases are fixed; the expanded strict native gate passes 52/52 cases in JavaScript, C#, MSVC and GCC/ASan/UBSan. The array, numeric and annotated handoff regressions also pass. Apple Clang and Unity remain unverified.
+- This native source/ABI migration is versioned as 0.5.0. Previous archives remain unchanged. Collection/array regression tests, native verification scripts and their independent fixtures are included in the npm archive.
+
+### 0.4.3: C++ array parameters
+
+- Array parameters now borrow the caller's vector (`std::vector<T>&`), including generated class callbacks. Element mutations persist across calls, matching JavaScript and C# for this supported subset.
+- Explicit `cppTypes` mappings retain precedence. Array fields, locals and return values remain value types.
+- Parameter rebinding and array defaults without an explicit mapping now fail with `UNSUPPORTED_CPP_ARRAY_REBIND` / `UNSUPPORTED_CPP_ARRAY_DEFAULT`; silently substituting C++ reference assignment would change JavaScript behavior. C++ callers must pass live vector lvalues.
+- `npm run verify:array-parameters`: 150,007 observations per target agree with JavaScript under .NET, MSVC and GCC/UBSan. Clang is not installed in the checked WSL environment. See [contract, limits and acceptance](docs/compiler/array-parameters.de-DE.md).
+- Regenerate and recompile C++ consumers when upgrading from 0.4.2.
+
+### 0.4.2
+
+- Runtime API unchanged.
+- Read migration guidance here instead of looking for extra fields in RELEASES.json.
+
 ### 0.4.1
 
 - Packaging and documentation patch; public runtime APIs are unchanged.

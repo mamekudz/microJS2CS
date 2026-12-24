@@ -1,6 +1,6 @@
 {
   "name": "gulp-mu-js2cs",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "keywords": [
     "javascript",
     "csharp",
@@ -32,7 +32,15 @@
     "COMPATIBILITY.json",
     "RELEASE-NOTES.md",
     "release-tools",
-    "release-evidence"
+    "release-evidence",
+    "dev/verify-collection-references.mjs",
+    "dev/verify-array-parameters.mjs",
+    "dev/verify-numeric-native.mjs",
+    "test/collection-references.test.mjs",
+    "test/cpp-array-parameters.test.mjs",
+    "test/fixtures/collection-reference-cases.mjs",
+    "test/fixtures/array-parameter-cases.mjs",
+    "test/fixtures/numeric-cases.mjs"
   ],
   "scripts": {
     "test": "node --test",
@@ -49,6 +57,8 @@
     "demo": "gulp demo:build",
     "backup:nas": "gulp backup:nas",
     "verify:numeric-native": "node dev/verify-numeric-native.mjs",
+    "verify:array-parameters": "node dev/verify-array-parameters.mjs",
+    "verify:collection-references": "node dev/verify-collection-references.mjs",
     "verify:rust-wasm": "node dev/verify-rust-wasm.mjs",
     "check:release": "node release-tools/check-package.mjs",
     "prepack": "npm run check:release"

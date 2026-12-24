@@ -2,6 +2,10 @@
 
 # µJS2CS – Roadmap zum Multi-Target-Compiler
 
+## Ergänzung 24.12.2026: Collection-Identität in 0.5.0 korrigiert
+
+Die [Collectionkorrektur](docs/compiler/collection-references.de-DE.md) behebt alle 22 ursprünglich reproduzierten Abweichungen durch geteilte, per Wert kopierte Handles für Arrays, Listen und Dictionaries. Parameter, lokale Aliase, Rückgaben, Unterarrays und Felder bewahren Identität/Lebensdauer. Das erweiterte Gate `npm run verify:collection-references` besteht mit 52/52 Fällen in JS/C#/MSVC/GCC, darunter Wachstum, Ersetzung und lokale Neubindung. Native C++-Typen/ABI ändern sich; Migration erforderlich. Paketstand 0.5.0. Offen bleiben Apple-/Unity-Abnahme, Performance im Spiel, allgemeine JS-Objekte, Queue/Stack-Identität, Engineobjekt-/Callback-Lifetime, Zyklen und weitere Sequenzierungsfragen.
+
 
 
 Stand: 21.12.2026. Die Phasen sind eine Entwicklungsplanung, keine Zusage bereits verfügbarer Funktionen oder fester Veröffentlichungstermine. C# besteht in begrenztem Umfang, C++20 befindet sich in Entwicklung; Rust, WebAssembly und neue Engineadapter sind geplant. Paketnamen, bestehende Installationen und APIs bleiben erhalten.

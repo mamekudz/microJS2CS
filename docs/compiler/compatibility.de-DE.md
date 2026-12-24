@@ -2,6 +2,8 @@
 
 # Kompatibilitätsmatrix und Entwicklungs-APIs
 
+**Aktualisierung 24.12.2026, Paketstand 0.5.0:** Arrays, Listen und Dictionaries verwenden nun durchgängig geteilte C++-Handles; 52/52 native Identitäts-/Lebensdauerproben bestehen in JS/C#/MSVC/GCC. Das ändert die erzeugten C++-Typen/ABI, nicht die Text-API oder C#-Typen. [Verbindlicher aktueller Collectionvertrag und Migration](collection-references.de-DE.md). Die folgende Matrix beschreibt den historischen 0.2.0-Stand; deren allgemeine offenen Ownership-/Callback-Fragen sind damit nicht vollständig erledigt.
+
 Stand: 21.12.2026. **Dokumentierter Teilumfang von Release 0.2.0.** „Geprüft“ bezeichnet die genannten Fälle, nicht die gesamte jeweilige Sprachkategorie.
 
 | Merkmal | Bisheriges `ConvertMethod` | Neuer C#-Weg | C++20 | Rust / Wasm |

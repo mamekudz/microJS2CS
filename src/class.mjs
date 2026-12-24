@@ -1,7 +1,7 @@
 import { CppParameterAttribute } from "./backends/cpp-parameters.mjs";
 import { parse } from "acorn";
 import { ConvertMethodSource, Fail, Name, Type } from "./source.mjs";
-import { CppType } from "./cpp-types.mjs";
+import { CppType, CppParameterType, CppReferenceCollection } from "./cpp-types.mjs";
 
 /** Lower a µVary class artifact. Composition and qualified method ownership stay with µVary. */
 export function ConvertClass(_artifact, _options = {}) {
@@ -72,6 +72,7 @@ export function ConvertClass(_artifact, _options = {}) {
     const staticMembers = [...new Set([...fields, ...methods].filter(([, value]) => value.static).map(([name]) => name).concat(_artifact.staticBindings ?? []))];
     const context = { ..._options, className, types, staticMembers, instanceMethods: [...methods].filter(([, m]) => !m.static).map(([name]) => name), variants: _options.variants ?? (cpp ? ["CPP"] : ["UCS"]) };
     const TargetType = type => cpp ? CppType(type, context) : Type(type);
+    const ParameterType = type => cpp ? CppParameterType(type, context) : Type(type);
     const ConvertValue = (value, type) => {
         const result = ConvertMethodSource("Value", "function()/*#" + type + "*/{return " + value + ";}", context);
         return result.slice(result.indexOf("\nreturn ") + 8, result.lastIndexOf(";\n}"));
@@ -97,9 +98,10 @@ export function ConvertClass(_artifact, _options = {}) {
         : [...new Set(["System", "System.Collections.Generic", ...(metadata.usings ?? []), ...(_options.usings ?? [])])].map(u => "using " + Type(u) + ";");
     lines.push(cpp ? "class " + className + " {\npublic:" : "public partial class " + className + " {");
     for (const [name, signature] of delegates) {
-        const parameters = signature.parameters.map(p => TargetType(p.type) + " " + Name(p.name) + (p.default ? " = " + (cpp && p.default === "null" ? "nullptr" : p.default) : "")).join(", ");
+        for (const p of signature.parameters) if (cpp && CppReferenceCollection(p.type, context) && p.default && p.default !== "null") Fail("UNSUPPORTED_CPP_COLLECTION_DEFAULT", p.name);
+        const parameters = signature.parameters.map(p => ParameterType(p.type) + " " + Name(p.name) + (p.default ? " = " + (cpp && p.default === "null" ? "nullptr" : p.default) : "")).join(", ");
         if (cpp) {
-            const functionType = "std::function<" + TargetType(signature.returnType) + "(" + signature.parameters.map(p => TargetType(p.type)).join(", ") + ")>";
+            const functionType = "std::function<" + TargetType(signature.returnType) + "(" + signature.parameters.map(p => ParameterType(p.type)).join(", ") + ")>";
             lines.push("struct " + Name(name) + " {\n" + functionType + " target;\n" + name + "() = default;\ntemplate<class F> " + name + "(F f) : target(std::move(f)) {}\ntemplate<class F> " + name + "& operator=(F f) { target = std::move(f); return *this; }\n" + TargetType(signature.returnType) + " operator()(" + parameters + ") const { return target(" + signature.parameters.map(p => p.name).join(", ") + "); }\n};");
         } else lines.push("public delegate " + Type(signature.returnType) + " " + Name(name) + "(" + parameters + ");");
     }
@@ -115,7 +117,7 @@ export function ConvertClass(_artifact, _options = {}) {
             if (value !== null) initializers.push((cpp ? "this->" : "this.") + name + " = " + value + ";");
         }
     }
-    const parameters = constructor.params.map(p => (cpp ? CppParameterAttribute(p.name, initializers.join("\n")) : "") + TargetType(types[p.name]) + " " + Name(p.name));
+    const parameters = constructor.params.map(p => (cpp ? CppParameterAttribute(p.name, initializers.join("\n")) : "") + ParameterType(types[p.name]) + " " + Name(p.name));
     lines.push((cpp ? "" : "public ") + className + "(" + parameters.join(", ") + ") {\n" + initializers.join("\n") + "\n}");
     if (cpp) lines.push(className + "(const " + className + "&) = delete;\n" + className + "& operator=(const " + className + "&) = delete;\n" + className + "(" + className + "&&) = delete;\n" + className + "& operator=(" + className + "&&) = delete;");
     for (const [name, method] of methods) {

@@ -2,6 +2,40 @@
   "releases": [
     {
       "main": 0,
+      "minor": 5,
+      "revision": 0,
+      "date": "2026-12-24 11:25",
+      "beta": false,
+      "info": [
+        "Use shared C++ array, list and dictionary handles to preserve aliases, nested collection lifetime, returns, field references and object identity.<context=\"release info\"/>",
+        "Change generated C++ collection types and ABI; regenerate native callers and use the matching runtime header. JavaScript text APIs and C# types remain unchanged.<context=\"release info\"/>",
+        "Add native identity and lifetime regressions, null and bounds guards, migration documentation and reproducible test fixtures.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
+      "minor": 4,
+      "revision": 3,
+      "date": "2026-12-24 10:52",
+      "beta": false,
+      "info": [
+        "Pass C++ array parameters by reference, including generated class callbacks, while preserving explicit type mappings.<context=\"release info\"/>",
+        "Diagnose unsupported array parameter rebinding and defaults; add JavaScript, C# and C++ native regression coverage.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
+      "minor": 4,
+      "revision": 2,
+      "date": "2026-12-23 08:49",
+      "beta": false,
+      "info": [
+        "Restore the six-field release history format, record dates to the minute and validate every entry in the npm archive.<context=\"release info\"/>",
+        "Move migration guidance to RELEASE-NOTES.md.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
       "minor": 4,
       "revision": 1,
       "date": "2026-12-22 19:38",

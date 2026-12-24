@@ -1,10 +1,14 @@
-> This README describes 0.4.1. For a supplied local archive, use `npm install --save-dev ./gulp-mu-js2cs-0.4.1.tgz`. Registry installation requires that version to be published.
+> This README describes 0.5.0. For a supplied local archive, use `npm install --save-dev ./gulp-mu-js2cs-0.5.0.tgz`. Registry installation requires that version to be published.
 
 # µJS2CS
 
 Reuse a supported part of your browser JavaScript logic in .NET or a native C++20 application. µJS2CS takes **annotated JavaScript method text** (or a composed class artifact) and returns **C# or C++20 source**. Keep the shared calculation in JavaScript; supply the containing application, target types and external services yourself. This is a bounded converter, not a complete JavaScript runtime.
 
 ## One JavaScript source. Explicit control. C# and C++20.
+
+Released 0.4.3 fixed C++ array-parameter copies using vector references. The **0.5.0 follow-up** now uses shared collection handles consistently, including lists, dictionaries, nested arrays, aliases, fields and return values. Parameter rebinding and null defaults are supported. See [array contract](docs/compiler/array-parameters.de-DE.md).
+
+All 22 failures from the collection-identity audit are fixed in 0.5.0; 52 native identity/lifetime cases pass against JavaScript in C#, MSVC and GCC. **Generated C++ types and ABI change** to `mu_js::array<T>`, `mu_js::list<T>` and `mu_js::dictionary<K,V>`; regenerate native callers and use the matching runtime header. Text APIs and C# types remain unchanged. [Migration, executable example, limits and evidence](docs/compiler/collection-references.de-DE.md). Apple/Unity acceptance remains open.
 
 **Comment-Driven Multi-Target Transpilation** is the idea behind µJS2CS: keep shared logic executable as JavaScript and use comments to guide its translation into C# and C++20. An annotation such as `/*#double*/` is an instruction to the generator. JavaScript ignores the comment and continues to run the same function.
 
@@ -27,7 +31,7 @@ C# and C++20 generation are implemented today for the documented subset. Rust an
 ## Automatic translation quickstart
 
 ```sh
-npm install --save-dev gulp-mu-js2cs@0.4.1
+npm install --save-dev gulp-mu-js2cs@0.4.2
 ```
 
 ```javascript
@@ -81,7 +85,7 @@ Comment-based typing and JavaScript translation each have established precedents
 µJS2CS generates C# from annotated JavaScript functions. Install with Node.js 20 or later:
 
 ```sh
-npm install --save-dev gulp-mu-js2cs@0.4.1
+npm install --save-dev gulp-mu-js2cs@0.4.2
 ```
 
 µJS2CS converts a supported annotated JavaScript subset; Unity integration requires its own application and tests. Version 0.1.0 exports individual methods with a limited shared language subset.
@@ -190,13 +194,17 @@ See [release notes](RELEASES.json) and [migration guidance](RELEASE-NOTES.md), [
 
 ---
 
-> This README describes 0.4.1. For a supplied local archive, use `npm install --save-dev ./gulp-mu-js2cs-0.4.1.tgz`. Registry installation requires that version to be published.
+> This README describes 0.5.0. For a supplied local archive, use `npm install --save-dev ./gulp-mu-js2cs-0.5.0.tgz`. Registry installation requires that version to be published.
 
 ## Deutsch
 
 Verwende einen unterstützten Teil vorhandener JavaScript-Logik aus dem Browser auch in .NET oder einer nativen C++20-Anwendung. µJS2CS erwartet **annotierten JavaScript-Methodentext** oder ein zusammengesetztes Klassenartefakt und liefert **C#- oder C++20-Quelltext**. Die gemeinsame Berechnung bleibt einmal gepflegt; Anwendung, Zieltypen und externe Dienste stellt das Zielprojekt. Eine vollständige JavaScript-Laufzeit wird nicht nachgebildet.
 
 ## Eine JavaScript-Quelle. Explizite Steuerung. C# und C++20.
+
+Release 0.4.3 korrigierte C++-Arrayparameterkopien durch Vektorreferenzen. Die **Weiterentwicklung in 0.5.0** verwendet nun durchgängig gemeinsame Collection-Handles, einschließlich Listen, Dictionaries, Unterarrays, Aliasen, Feldern und Rückgaben. Parameterneubindung und null-Defaults sind unterstützt. Siehe [Arrayvertrag](docs/compiler/array-parameters.de-DE.md).
+
+Alle 22 Befunde der Collectionprüfung sind in 0.5.0 behoben; 52 native Identitäts-/Lebensdauerfälle bestehen gegen JavaScript in C#, MSVC und GCC. **Erzeugte C++-Typen und ABI ändern sich** auf `mu_js::array<T>`, `mu_js::list<T>` und `mu_js::dictionary<K,V>`; native Aufrufer neu erzeugen/kompilieren und die passende Runtime verwenden. Text-APIs und C#-Typen bleiben erhalten. [Migration, Beispiel, Grenzen und Nachweise](docs/compiler/collection-references.de-DE.md). Die Apple-/Unity-Abnahme steht weiterhin aus.
 
 **Comment-Driven Multi-Target Transpilation** beschreibt die Idee hinter µJS2CS: Gemeinsame Logik bleibt als JavaScript ausführbar; Kommentare steuern ihre Übersetzung nach C# und C++20. Eine Annotation wie `/*#double*/` ist eine Anweisung an den Generator. JavaScript ignoriert den Kommentar und führt dieselbe Funktion weiterhin aus.
 
@@ -219,7 +227,7 @@ C#- und C++20-Erzeugung sind für den dokumentierten Teilumfang bereits implemen
 ## Automatische Übersetzung: Schnellstart
 
 ```sh
-npm install --save-dev gulp-mu-js2cs@0.4.1
+npm install --save-dev gulp-mu-js2cs@0.4.2
 ```
 
 ```javascript
@@ -271,7 +279,7 @@ Typisierung durch Kommentare und die Übersetzung von JavaScript haben etabliert
 µJS2CS erzeugt C# aus annotierten JavaScript-Funktionen. Installiere das Paket mit Node.js ab Version 20:
 
 ```sh
-npm install --save-dev gulp-mu-js2cs@0.4.1
+npm install --save-dev gulp-mu-js2cs@0.4.2
 ```
 
 µJS2CS konvertiert einen unterstützten annotierten JavaScript-Teilumfang; eine Unity-Anbindung benötigt ein eigenes Zielprojekt und eigene Prüfungen. Version 0.1.0 exportiert einzelne Methoden mit einem begrenzten gemeinsamen Sprachumfang.

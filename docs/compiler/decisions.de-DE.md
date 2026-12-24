@@ -24,6 +24,8 @@ Stand: 21.12.2026. Quelle für die Produktvorgaben ist der Nutzerauftrag desselb
 
 **Beschlossenes Rust-Ziel, Strategie vorgeschlagen.** Kein standardmäßiges `unsafe`; kein pauschales `Rc<RefCell<_>>`. Zuerst direkte Werte/Borrowing/Box bei Nachweis, danach gezielte geteilte Repräsentationen, Arena oder optionale GC. Unbekannte Lebensdauer ist kein Anlass, eine native Referenz einfach anzunehmen. C++ benötigt dieselbe grundlegende Alias-/Lifetime-Information.
 
+**C++-Teilentscheidung, 24.12.2026, implementiert in 0.5.0:** Für annotierte Arrays/List/Dictionary wird ohne Aliasbeweis keine STL-Wertkopie mehr gewählt. Geteilte Collection-Handles erhalten die beobachtbare JS-Identität und die Lebensdauer von Untercollections; Rebinding betrifft nur das kopierte Handle. Grundlage sind 22 reproduzierte Fehler und jetzt 52 bestandene native Fälle. Der Vertrag ersetzt keine allgemeine Ownership-Analyse, Engineobjektverwaltung oder GC. C++-Signaturen/ABI ändern sich; Rust bleibt unberührt. [Vertrag und Grenzen](collection-references.de-DE.md).
+
 ## ADR-006 – Numerikprofile statt unbelegter Determinismuszusage
 
 **Vorgeschlagen.** JS-kompatible Semantik, bitgenauer Replay-Kern und tolerierte Math-Operationen werden getrennt zugesagt. Binär64 ist Ausgangspunkt, Festkomma optional. Fast-Math, FMA, Subnormals, PRNG und Scheduler werden als Profilbestandteile dokumentiert. Kein Profil gilt durch Kompilierbarkeit allein als bestanden.

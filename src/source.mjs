@@ -1,7 +1,7 @@
 import { ValidateSourceArtifact } from "./source-artifact.mjs";
 import { CppParameterAttribute } from "./backends/cpp-parameters.mjs";
 import { parse } from "acorn";
-import { CppType } from "./cpp-types.mjs";
+import { CppType, CppParameterType, CppReferenceCollection } from "./cpp-types.mjs";
 import { BuildPureIR } from "./ir/pure.mjs";
 import { EmitPureCs, EmitPureCpp } from "./backends/pure.mjs";
 import { EmitPureRust } from "./backends/rust.mjs";
@@ -126,6 +126,8 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
         types.set(id.name, type);
         return { name: Name(id.name), type, value: p.type === "AssignmentPattern" ? p.right : null };
     });
+    // Null defaults are portable; allocating defaults need a separate C# contract.
+    for (const p of parameters) if (cpp && CppReferenceCollection(p.type, _context) && p.value && !(p.value.type === "Literal" && p.value.value === null)) Fail("UNSUPPORTED_CPP_COLLECTION_DEFAULT", p.name);
     // Explicit cast annotations and native blocks remain on the compatibility path.
     if (!selected.raw.size && !comments.some(c => c.value.startsWith("#(")) && !Object.keys(metadata.casts).length) {
         const ir = BuildPureIR(node, { name: _name, parameters, result, localType: id => metadata.types[id.name] ?? Before(id), fail: Fail });
@@ -243,12 +245,15 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
             return "(" + Expr(n.left) + " " + op + " " + Expr(n.right) + ")";
         }
         case "AssignmentExpression": {
+            if (cpp && n.operator !== "=" && CppReferenceCollection(GetType(n.left), _context)) Fail("UNSUPPORTED_COLLECTION_OPERATOR", n.operator);
             const marker = Before(n.right);
             if (["Dictionaryclear", "Listclear", "Queueclear", "Stackclear"].includes(marker)) return Expr(n.left) + (cpp ? ".clear()" : ".Clear()");
             const text = Expr(n.left) + " " + n.operator + " " + Expr(n.right, GetType(n.left));
             return parent?.type === "ExpressionStatement" || parent?.type === "ForStatement" ? text : "(" + text + ")";
         }
-        case "UpdateExpression": return n.prefix ? n.operator + Expr(n.argument) : Expr(n.argument) + n.operator;
+        case "UpdateExpression":
+            if (cpp && CppReferenceCollection(GetType(n.argument), _context)) Fail("UNSUPPORTED_COLLECTION_OPERATOR", n.operator);
+            return n.prefix ? n.operator + Expr(n.argument) : Expr(n.argument) + n.operator;
         case "UnaryExpression":
             if (n.operator === "delete" && ["Dictionary", "DictionaryArray"].includes(annotation) && n.argument.type === "MemberExpression") return Expr(n.argument.object) + (cpp ? ".erase(" : ".Remove(") + Expr(n.argument.property) + ")";
             if (!["!", "~", "+", "-"].includes(n.operator)) Fail("UNSUPPORTED_OPERATOR", n.operator);
@@ -259,17 +264,19 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
             const type = (annotation || expected).replace(/^new /, "");
             const list = /^List<(.*)>$/.exec(type ?? "");
             if (!type?.endsWith("[]") && !list) Fail("MISSING_ARRAY_TYPE");
-            return (cpp ? "" : "new ") + TargetType(type) + " { " + n.elements.map(e => { if (!e) Fail("SPARSE_ARRAY"); return Expr(e, list?.[1] ?? type.slice(0, -2)); }).join(", ") + " }";
+            const values = n.elements.map(e => { if (!e) Fail("SPARSE_ARRAY"); return Expr(e, list?.[1] ?? type.slice(0, -2)); }).join(", ");
+            return cpp && CppReferenceCollection(type, _context) ? TargetType(type) + "::from({ " + values + " })" : (cpp ? "" : "new ") + TargetType(type) + " { " + values + " }";
         }
         case "ObjectExpression": {
             const type = annotation || expected, match = /^Dictionary<([^,]+),(.+)>$/.exec(type ?? "");
             if (!match) Fail("MISSING_OBJECT_TYPE", type);
-            return (cpp ? "" : "new ") + TargetType(type) + " { " + n.properties.map(p => {
+            const values = n.properties.map(p => {
                 if (p.type !== "Property" || p.computed || p.method || p.kind !== "init") Fail("UNSUPPORTED_PROPERTY");
                 const key = p.key.name ?? String(p.key.value);
                 if (match[1] !== "string" && !/^-?\d+$/.test(key)) Fail("INVALID_DICTIONARY_KEY");
                 return "{ " + (match[1] === "string" ? StringLiteral(key) : key) + ", " + Expr(p.value, match[2]) + " }";
-            }).join(", ") + " }";
+            }).join(", ");
+            return cpp && CppReferenceCollection(type, _context) ? TargetType(type) + "::from({ " + values + " })" : (cpp ? "" : "new ") + TargetType(type) + " { " + values + " }";
         }
         default: Fail("UNSUPPORTED_EXPRESSION", n.type);
         }
@@ -301,6 +308,7 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
     const Declaration = n => n.declarations.filter(d => d.init || identifiers.get(d.id.name) > 1 || metadata.types[d.id.name] || Before(d.id)).map(d => {
         if (d.id.type !== "Identifier") Fail("UNSUPPORTED_DECLARATION");
         const type = Type(metadata.types[d.id.name] ?? Before(d.id));
+        if (cpp && CppReferenceCollection(type, _context) && parameters.some(p => p.name === d.id.name)) Fail("UNSUPPORTED_COLLECTION_REDECLARATION", d.id.name);
         types.set(d.id.name, type);
         return TargetType(type) + " " + Name(d.id.name) + (d.init ? " = " + Expr(d.init, type) : "");
     });
@@ -346,6 +354,6 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
         }
     };
     const body = Statements(node.body.body);
-    const declaration = parameters.map(p => (cpp ? CppParameterAttribute(p.name, body) : "") + TargetType(p.type) + " " + p.name + (p.value ? " = " + Expr(p.value, p.type) : "")).join(", ");
+    const declaration = parameters.map(p => (cpp ? CppParameterAttribute(p.name, body) + CppParameterType(p.type, _context) : TargetType(p.type)) + " " + p.name + (p.value ? " = " + Expr(p.value, p.type) : "")).join(", ");
     return (cpp ? "" : "public ") + (_context.static ? "static " : "") + TargetType(result) + " " + _name + "(" + declaration + ") {\n" + body + "\n}";
 }

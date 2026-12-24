@@ -6,8 +6,66 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include <map>
+#include <memory>
+#include <utility>
+#include <cstddef>
 
 namespace mu_js {
+    // Handles are passed by value. Copies share storage; assignment rebinds
+    // only the handle. Nested handles retain their storage across outer growth.
+    struct array_tag {};
+    struct list_tag {};
+    template<class T, class Tag> class sequence {
+        using storage_type = std::vector<T>;
+        std::shared_ptr<storage_type> storage;
+        storage_type& require() const {
+            if (!storage) throw std::runtime_error("Null collection access");
+            return *storage;
+        }
+    public:
+        sequence() = default;
+        sequence(std::nullptr_t) noexcept {}
+        sequence(std::initializer_list<T> values) : storage(std::make_shared<storage_type>(values)) {}
+        explicit sequence(std::size_t count) : storage(std::make_shared<storage_type>(count)) {}
+        static sequence from(std::initializer_list<T> values) { return sequence(values); }
+        typename storage_type::reference operator[](std::size_t index) const { return require().at(index); }
+        std::size_t size() const { return require().size(); }
+        void push_back(T value) const { require().push_back(std::move(value)); }
+        void clear() const { require().clear(); }
+        auto begin() const { return require().begin(); }
+        auto end() const { return require().end(); }
+        explicit operator bool() const noexcept { return bool(storage); }
+        friend bool operator==(const sequence& a, const sequence& b) noexcept { return a.storage == b.storage; }
+        friend bool operator!=(const sequence& a, const sequence& b) noexcept { return !(a == b); }
+    };
+    template<class T> using array = sequence<T, array_tag>;
+    template<class T> using list = sequence<T, list_tag>;
+
+    template<class K, class V> class dictionary {
+        using storage_type = std::map<K, V>;
+        std::shared_ptr<storage_type> storage;
+        storage_type& require() const {
+            if (!storage) throw std::runtime_error("Null collection access");
+            return *storage;
+        }
+    public:
+        dictionary() = default;
+        dictionary(std::nullptr_t) noexcept {}
+        dictionary(std::initializer_list<typename storage_type::value_type> values) : storage(std::make_shared<storage_type>(values)) {}
+        static dictionary from(std::initializer_list<typename storage_type::value_type> values) { return dictionary(values); }
+        V& operator[](const K& key) const { return require()[key]; }
+        bool contains(const K& key) const { return require().contains(key); }
+        std::size_t size() const { return require().size(); }
+        void clear() const { require().clear(); }
+        std::size_t erase(const K& key) const { return require().erase(key); }
+        auto begin() const { return require().begin(); }
+        auto end() const { return require().end(); }
+        explicit operator bool() const noexcept { return bool(storage); }
+        friend bool operator==(const dictionary& a, const dictionary& b) noexcept { return a.storage == b.storage; }
+        friend bool operator!=(const dictionary& a, const dictionary& b) noexcept { return !(a == b); }
+    };
+
     inline std::int32_t to_int32(double value) {
         if (!std::isfinite(value) || value == 0.0) return 0;
         double integer = std::fmod(std::trunc(value), 4294967296.0);
