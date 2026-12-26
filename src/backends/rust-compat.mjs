@@ -1,0 +1,227 @@
+// Checked reference-value lowering for the existing annotated compatibility API.
+// Collection clones copy handles, never the underlying storage.
+export function EmitRustCompatibility(node, options) {
+    const {name,source,before,metadata,parameters,result,fail,context,raw}=options;
+    const wasm=context.target==='wasm';
+    let serial=0,label=0;
+    let localPrefix='mu_local_';while(source.includes(localPrefix))localPrefix+='x_';
+    const parents=new WeakMap();
+    const parentTree=n=>{for(const value of Object.values(n)){for(const child of Array.isArray(value)?value:[value])if(child?.type){parents.set(child,n);parentTree(child);}}};
+    parentTree(node);
+    const scopes=[new Map()], variables=[];
+    const quote=s=>JSON.stringify(s);
+    const text=s=>'mu_js::text(&['+Array.from({length:s.length},(_,i)=>s.charCodeAt(i)+'u16').join(',')+'])';
+    const resolveType=kind=>context.rustTypes?.[kind]??kind;
+    const typeOf=id=>resolveType(metadata.types[id.name]??before(id)??'double');
+    const declare=(id,kind,type,scope=scopes.at(-1))=>{
+        if(scope.has(id.name)){if(kind==='var'&&['var','parameter'].includes(scope.get(id.name).kind))return scope.get(id.name);fail('RUST_DUPLICATE_BINDING',id.name);}
+        const value={name:localPrefix+serial++,type,kind,ready:kind==='var'||kind==='parameter'};scope.set(id.name,value);variables.push(value);return value;
+    };
+    const lookup=name=>{for(let i=scopes.length-1;i>=0;i--)if(scopes[i].has(name))return scopes[i].get(name);return null;};
+    const checked=(value,type)=>'mu_js::convert('+value+', '+quote(resolveType(type))+')';
+    const read=n=>{const v=lookup(n.name);if(!v)return null;if(!v.ready)fail('IR_UNINITIALIZED_BINDING',n.name);return v;};
+    const memberName=n=>n.computed?n.property.value:n.property.name;
+    const owner=n=>(n.object.type==='ThisExpression' && context.staticMembers?.includes(memberName(n)) && !context.rustStaticInitialization)?'mu_'+context.className+'_statics()':expr(n.object);
+    const key=n=>n.computed?expr(n.property):text(n.property.name);
+    const type=n=>{
+        if(n.type==='Identifier')return lookup(n.name)?.type??metadata.types[n.name]??'';
+        if(n.type==='MemberExpression'){
+            const direct=metadata.types[memberName(n)];if(direct)return direct;
+            if(n.computed){const parent=type(n.object);if(parent.endsWith('[,]'))return parent.slice(0,-3)+'[]';if(parent.endsWith('[]'))return parent.slice(0,-2);const generic=/^(List|Dictionary|Queue|Stack)<(.*)>$/.exec(parent);if(generic)return SplitTypes(generic[2]).at(-1);}
+        }
+        return '';
+    };
+    const params=parameters.map((p,i)=>declare(node.params[i].type==='AssignmentPattern'?node.params[i].left:node.params[i],'parameter',resolveType(p.type),scopes[0]));
+    const collect=n=>{
+        if(!n||typeof n!=='object')return;
+        if(['FunctionExpression','ArrowFunctionExpression','FunctionDeclaration'].includes(n.type))return;
+        if(n.type==='VariableDeclaration'&&n.kind==='var')for(const d of n.declarations){if(d.id.type!=='Identifier')fail('UNSUPPORTED_DECLARATION');declare(d.id,'var',typeOf(d.id),scopes[0]);}
+        for(const v of Object.values(n)){if(Array.isArray(v))v.forEach(collect);else if(v&&typeof v==='object')collect(v);}
+    };
+    collect(node.body);
+    const location=n=>{
+        if(n.type==='Identifier'){
+            const v=read(n);if(!v)fail('RUST_UNBOUND_NAME',n.name);if(v.kind==='const')fail('IR_CONST_ASSIGNMENT',n.name);
+            return {setup:'',old:v.name+'.clone()',put:x=>v.name+' = '+checked(x,v.type)};
+        }
+        if(n.type==='MemberExpression'){
+            if((metadata.types[memberName(n)]??'').startsWith('const '))fail('IR_CONST_ASSIGNMENT',memberName(n));
+            const owner='mu_receiver_'+serial++,index='mu_index_'+serial++;
+            const receiver=(n.object.type==='ThisExpression' && context.staticMembers?.includes(memberName(n)) && !context.rustStaticInitialization)?'mu_'+context.className+'_statics()':expr(n.object);
+            return {setup:'let '+owner+' = '+receiver+'; let '+index+' = '+key(n)+'; ',old:owner+'.get(&'+index+')',put:x=>owner+'.set('+index+'.clone(), '+checked(x,type(n)||'value')+')'};
+        }
+        fail('UNSUPPORTED_ASSIGNMENT_TARGET');
+    };
+    const args=n=>'vec!['+n.map(a=>expr(a)).join(', ')+']';
+    const expr=(n,expected='')=>{
+        const marker=n&&before(n);
+        const value=expression(n,resolveType(expected));
+        const parent=n&&parents.get(n);
+        const access=(parent?.type==='MemberExpression'&&parent.object===n)||(parent?.type==='CallExpression'&&parent.callee===n);
+        return marker?.startsWith('(')&&!access?'mu_js::cast('+value+', '+quote(marker.slice(1,-1))+')':value;
+    };
+    const expression=(n,expected='')=>{
+        if(!n)return 'mu_js::Value::Undefined';
+        switch(n.type){
+        case 'Literal':
+            if(n.regex||typeof n.value==='bigint')fail('UNSUPPORTED_LITERAL');
+            return n.value===null?'mu_js::Value::Null':typeof n.value==='string'?text(n.value):typeof n.value==='boolean'?'mu_js::Value::Bool('+n.value+')':'mu_js::number('+(Number.isFinite(n.value)?String(n.value)+'_f64':'f64::INFINITY')+')';
+        case 'Identifier':{
+            const local=read(n);if(local)return local.name+'.clone()';
+            if(n.name==='undefined')return 'mu_js::Value::Undefined';
+            if(n.name==='NaN'||n.name==='Infinity')return 'mu_js::number(f64::'+(n.name==='NaN'?'NAN':'INFINITY')+')';
+            if(n.name===context.className)return context.rustStaticInitialization?'mu_this.clone()':'mu_'+context.className+'_statics()';
+            if(context.rustGlobals?.[n.name])return context.rustGlobals[n.name];
+            if(context.staticTypes?.includes(n.name))return 'mu_'+n.name+'_statics()';
+            if(metadata.types[n.name])return context.rustGlobals?.[n.name]??n.name+'.clone()';
+            fail('RUST_UNBOUND_NAME',n.name);break;
+        }
+        case 'ThisExpression':return 'mu_this.clone()';
+        case 'ArrayExpression':{
+            const kind=resolveType(before(n)??expected).replace(/^new /,'');if(!kind || !/\[\]$|^(List|Queue|Stack)</.test(kind))fail('MISSING_ARRAY_TYPE');
+            const elem=kind.endsWith('[]')?kind.slice(0,-2):kind.slice(kind.indexOf('<')+1,-1);
+            return 'mu_js::sequence('+quote(kind)+', vec!['+n.elements.map(e=>{if(!e)fail('SPARSE_ARRAY');return expr(e,elem);}).join(', ')+'])';
+        }
+        case 'ObjectExpression':{
+            const kind=resolveType(before(n)??expected);if(!kind.startsWith('Dictionary<'))fail('MISSING_OBJECT_TYPE');
+            const parts=SplitTypes(kind.slice(11,-1));
+            return 'mu_js::dictionary('+quote(kind)+', vec!['+n.properties.map(p=>{if(p.type!=='Property'||p.computed||p.method||p.kind!=='init')fail('UNSUPPORTED_PROPERTY');const k=p.key.name??String(p.key.value);if(parts[0]!=='string'&&!/^-?\d+$/.test(k))fail('INVALID_DICTIONARY_KEY');return '('+(parts[0]==='string'?text(k):'mu_js::number('+Number(k)+'_f64)')+', '+expr(p.value,parts[1])+')';}).join(',')+'])';
+        }
+        case 'MemberExpression':{
+            const field=memberName(n);
+            if(n.object.name==='Math'&&field==='PI')return 'mu_js::number(std::f64::consts::PI)';
+            if(field==='length'&&!n.computed){if(n.object.type==='CallExpression'&&n.object.callee.object?.name==='Object'&&memberName(n.object.callee)==='keys')return expr(n.object.arguments[0])+'.length()';return expr(n.object)+'.length()';}
+            return owner(n)+'.get(&'+key(n)+')';
+        }
+        case 'BinaryExpression':
+            if(!['+','-','*','/','%','<','<=','>','>=','==','===','!=','!==','&','|','^','<<','>>','>>>'].includes(n.operator))fail('UNSUPPORTED_OPERATOR',n.operator);
+            return '{ let mu_left = '+expr(n.left)+'; let mu_right = '+expr(n.right)+'; mu_js::binary('+quote(n.operator)+', mu_left, mu_right) }';
+        case 'LogicalExpression':
+            if(!['&&','||'].includes(n.operator))fail('UNSUPPORTED_OPERATOR',n.operator);
+            return '{ let mu_left = '+expr(n.left)+'; if '+(n.operator==='&&'?'':'!')+'mu_left.boolean() { '+expr(n.right)+' } else { mu_left } }';
+        case 'ConditionalExpression':return 'if '+expr(n.test)+'.boolean() { '+expr(n.consequent,expected)+' } else { '+expr(n.alternate,expected)+' }';
+        case 'UnaryExpression':
+            if(n.operator==='delete'&&n.argument.type==='MemberExpression')return expr(n.argument.object)+'.remove(&'+key(n.argument)+')';
+            if(!['!','~','+','-'].includes(n.operator))fail('UNSUPPORTED_OPERATOR',n.operator);
+            return 'mu_js::unary('+quote(n.operator)+', '+expr(n.argument)+')';
+        case 'AssignmentExpression':case 'UpdateExpression':{
+            const left=n.left??n.argument;
+            const loc=location(left),op=n.operator;
+            if(!['=','+=','-=','*=','/=','%=','&=','|=','^=','<<=','>>=','>>>=','++','--'].includes(op))fail('UNSUPPORTED_OPERATOR',op);
+            const marker=n.right&&before(n.right);
+            if(['Dictionaryclear','Listclear','Queueclear','Stackclear'].includes(marker))return '{ '+loc.setup+loc.old+'.clear(); mu_js::Value::Undefined }';
+            const value=n.right?expr(n.right,type(left)):'mu_js::number(1.0)';
+            const binary=op==='++'?'+':op==='--'?'-':op.slice(0,-1);
+            return '{ '+loc.setup+(op==='='?'':'let mu_old = '+loc.old+'; ')+'let mu_new = '+(op==='='?value:'mu_js::binary('+quote(binary)+', mu_old.clone(), '+value+')')+'; '+loc.put('mu_new.clone()')+'; '+(n.type==='UpdateExpression'&&!n.prefix?'mu_old':'mu_new')+' }';
+        }
+        case 'CallExpression':{
+            if(n.callee.type==='Identifier'){
+                if(raw?.has(n.callee.name))fail('NATIVE_EXPRESSION');
+                if(['eval','Function'].includes(n.callee.name))fail('UNSUPPORTED_CALL');
+                const local=lookup(n.callee.name);
+                if(local)return expr(n.callee)+'.call('+args(n.arguments)+')';
+                if(n.callee.name==='isFinite')return 'mu_js::Value::Bool('+expr(n.arguments[0])+'.number().is_finite())';
+                return (context.rustFunctions?.[n.callee.name]??'mu_'+n.callee.name+'_value')+'(mu_js::Value::Undefined, '+args(n.arguments)+')';
+            }
+            if(n.callee.type==='MemberExpression'){
+                const m=n.callee,field=memberName(m);
+                if(m.object.name==='Math'){
+                    if(!['sqrt','round','abs','floor','ceil','trunc','sin','cos','tan','pow','sign','min','max','clz32'].includes(field))fail('UNSUPPORTED_MATH',field);
+                    if(!['min','max'].includes(field)&&n.arguments.length!==(field==='pow'?2:1))fail('UNSUPPORTED_MATH_ARITY',field);
+                    return 'mu_js::math('+quote(field)+', '+args(n.arguments)+')';
+                }
+                const receiver=owner(m);
+                if(field==='hasOwnProperty')return 'mu_js::Value::Bool('+receiver+'.contains(&'+expr(n.arguments[0])+'))';
+                if(field==='push')return receiver+'.push('+expr(n.arguments[0],(type(m.object)||'').slice((type(m.object)||'').indexOf('<')+1,-1))+')';
+                if(field==='pop'||field==='shift')return receiver+'.pop('+(field==='shift')+')';
+                if(field==='indexOf')return receiver+'.index_of(&'+expr(n.arguments[0])+')';
+                if(field==='removeAt')return '{ '+receiver+'.remove_at(&'+expr(n.arguments[0])+'); mu_js::Value::Undefined }';
+                return receiver+'.get(&'+key(m)+').call('+args(n.arguments)+')';
+            }
+            fail('UNSUPPORTED_CALL');break;
+        }
+        case 'NewExpression':
+            if(n.callee.name==='Array'){
+                const kind=resolveType(before(n)??expected);
+                if(!kind.endsWith('[]')||n.arguments.length!==1)fail('MISSING_ARRAY_TYPE');
+                return 'mu_js::allocate('+quote(kind)+', '+expr(n.arguments[0])+')';
+            }
+            return (context.rustConstructors?.[n.callee.name]??'mu_'+n.callee.name+'_new_value')+'('+args(n.arguments)+')';
+        default:fail('UNSUPPORTED_EXPRESSION',n.type);
+        }
+    };
+    const controls=[];
+    const statements=nodes=>nodes.map(statement).join('\n');
+    const native=text=>{
+        const bindings=new Map();for(const scope of scopes)for(const [name,v] of scope)if(v.ready)bindings.set(name,v);
+        const names=[...bindings].filter(([name])=>!['self','Self','super','crate'].includes(name));
+        return '{\n'+names.map(([name,v])=>'let '+(v.kind==='const'?'':'mut ')+'r#'+name+' = '+v.name+'.clone();').join('\n')+'\n'+text+'\n'+names.filter(([,v])=>v.kind!=='const').map(([name,v])=>v.name+' = '+checked('r#'+name,v.type)+';').join('\n')+'\n}';
+    };
+    const predeclare=nodes=>{
+        const locals=[];
+        for(const n of nodes)if(n.type==='VariableDeclaration'&&n.kind!=='var')for(const d of n.declarations){if(d.id.type!=='Identifier')fail('UNSUPPORTED_DECLARATION');locals.push(declare(d.id,n.kind,typeOf(d.id)));}
+        return locals.map(v=>'let mut '+v.name+' = mu_js::Value::Undefined;').join('\n');
+    };
+    const block=nodes=>{
+        scopes.push(new Map());
+        const declarations=predeclare(nodes);
+        const body=statements(nodes);scopes.pop();
+        return '{\n'+declarations+'\n'+body+'\n}';
+    };
+    const statement=n=>{
+        switch(n.type){
+        case 'BlockStatement':return block(n.body);
+        case 'EmptyStatement':return ';';
+        case 'VariableDeclaration':return n.declarations.map(d=>{const v=lookup(d.id.name);if(!v)fail('RUST_UNBOUND_NAME',d.id.name);const value=d.init?expr(d.init,v.type):'mu_js::Value::Undefined';v.ready=true;return d.init?v.name+' = '+checked(value,v.type)+';':'';}).join('\n');
+        case 'ExpressionStatement':
+            if(n.expression.type==='CallExpression'&&raw?.has(n.expression.callee.name))return native(raw.get(n.expression.callee.name));
+            return 'let _ = '+expr(n.expression)+';';
+        case 'ReturnStatement':return 'return '+(n.argument?checked(expr(n.argument,result),result):'mu_js::Value::Undefined')+';';
+        case 'IfStatement':return 'if '+expr(n.test)+'.boolean() { '+statement(n.consequent)+' }'+(n.alternate?' else { '+statement(n.alternate)+' }':'');
+        case 'ForStatement':case 'WhileStatement':case 'DoWhileStatement':{
+            const id=label++;scopes.push(new Map());let pre='';
+            if(n.init?.type==='VariableDeclaration'&&n.init.kind!=='var')for(const d of n.init.declarations){const v=declare(d.id,n.init.kind,typeOf(d.id));pre+='let mut '+v.name+' = mu_js::Value::Undefined;\n';}
+            if(n.init)pre+=n.init.type==='VariableDeclaration'?statement(n.init):'let _ = '+expr(n.init)+';';
+            controls.push({id,loop:true});const body=statement(n.body);controls.pop();
+            const condition=n.test?expr(n.test)+'.boolean()':'true',update=n.update?'let _ = '+expr(n.update)+';':'';scopes.pop();
+            return '{ '+pre+"\n'mu_loop_"+id+': loop { '+(n.type==='DoWhileStatement'?'':'if !('+condition+') { break; }')+"\n'mu_body_"+id+': { '+body+' }\n'+update+(n.type==='DoWhileStatement'?'if !('+condition+') { break; }':'')+' }}';
+        }
+        case 'ForInStatement':{
+            if(n.left.type!=='Identifier')fail('UNSUPPORTED_FOR_IN');const id=label++,loc=location(n.left),dict='mu_dict_'+serial++;
+            controls.push({id,loop:true});const body=statement(n.body);controls.pop();
+            return '{ let '+dict+' = '+expr(n.right)+"; 'mu_loop_"+id+': for mu_key in '+dict+'.keys() { if !'+dict+'.contains(&mu_key) {continue;} '+loc.put('mu_key')+"; 'mu_body_"+id+': { '+body+' } }}';
+        }
+        case 'BreakStatement':case 'ContinueStatement':{
+            if(n.label)fail('UNSUPPORTED_LABEL');const c=n.type==='BreakStatement'?controls.at(-1):controls.findLast(c=>c.loop);if(!c)fail('IR_LOOP_CONTROL');return "break 'mu_"+(n.type==='BreakStatement'?'loop_':'body_')+c.id+';';
+        }
+        case 'SwitchStatement':{
+            scopes.push(new Map());const declarations=predeclare(n.cases.flatMap(c=>c.consequent));
+            const id=label++;controls.push({id,loop:false});let tests='',fallback=-1;
+            for(let i=0;i<n.cases.length;i++){const c=n.cases[i];if(c.test)tests+='if mu_start == usize::MAX && mu_switch.same(&'+expr(c.test)+') {mu_start='+i+';}\n';else fallback=i;}
+            const bodies=n.cases.map((c,i)=>'if mu_start <= '+i+' { '+statements(c.consequent)+' }').join('\n');controls.pop();
+            const discriminant=expr(n.discriminant);scopes.pop();
+            return '{ '+declarations+' let mu_switch = '+discriminant+'; let mut mu_start = usize::MAX; '+tests+(fallback<0?'':'if mu_start == usize::MAX {mu_start='+fallback+';}')+" 'mu_loop_"+id+': loop { '+bodies+' break; }}';
+        }
+        case 'ThrowStatement':return '{ let _ = '+(n.argument.type==='NewExpression'&&['Error','Exception'].includes(n.argument.callee.name)?args(n.argument.arguments):expr(n.argument))+'; panic!("Translated JavaScript throw"); }';
+        default:fail('UNSUPPORTED_STATEMENT',n.type);
+        }
+    };
+    const body=block(node.body.body);
+    const initial=params.map((v,i)=>'let mut '+v.name+' = '+checked('mu_args.get('+i+').filter(|v| !matches!(v,mu_js::Value::Undefined)).cloned().unwrap_or_else(|| '+(parameters[i].value?expr(parameters[i].value,v.type):'mu_js::Value::Undefined')+')',v.type)+';').join('\n');
+    const vars=variables.filter(v=>v.kind==='var').map(v=>'let mut '+v.name+' = mu_js::Value::Undefined;').join('\n');
+    const inner=context.rustValueName??'mu_'+name+'_value';
+    const lint='#[allow(non_snake_case, unused_variables, unused_mut, unused_assignments, unused_labels, unreachable_code, unused_parens)]';
+    let out=lint+'\npub fn '+inner+'(mu_this: mu_js::Value, mu_args: Vec<mu_js::Value>) -> mu_js::Value {\n'+initial+'\n'+vars+'\n'+body+'\n'+(result==='void'?'mu_js::Value::Undefined':'panic!("Missing return")')+'\n}';
+    if(context.rustInternal)return out;
+    const declarations=parameters.map((p,i)=>'mu_arg_'+i+': '+AbiType(resolveType(p.type),wasm));
+    const values=parameters.map((p,i)=>FromAbi('mu_arg_'+i,resolveType(p.type),wasm));
+    const exportName=context.rustExportName??name;
+    if(context.rustReceiver)declarations.unshift('mu_receiver: '+(wasm?'u32':'mu_js::Value'));
+    const receiver=context.rustReceiver?(wasm?'mu_js::handle(mu_receiver)':'mu_receiver'):'mu_js::Value::Undefined';
+    out+='\n'+(wasm?'#[cfg(target_arch="wasm32")]\n#[unsafe(export_name = "mu_'+exportName+'")]\n':'')+lint+'\npub '+(wasm?'extern "C" ':'')+'fn mu_'+exportName+'('+declarations.join(', ')+') -> '+AbiType(resolveType(result),wasm)+' { '+ToAbi(inner+'('+receiver+', vec!['+values.join(', ')+'])',resolveType(result),wasm)+' }';
+    return out;
+}
+export function SplitTypes(text){const out=[];let depth=0,start=0;for(let i=0;i<text.length;i++){if(text[i]==='<')depth++;if(text[i]==='>')depth--;if(text[i]===','&&depth===0){out.push(text.slice(start,i).trim());start=i+1;}}out.push(text.slice(start).trim());return out;}
+export function AbiType(type,wasm){return ({void:'()',double:'f64',float:'f32',int:'i32',uint:'u32',long:'i64',ulong:'u64',bool:wasm?'i32':'bool'})[type]??(wasm?'u32':'mu_js::Value');}
+export function FromAbi(value,type,wasm){return type==='bool'?'mu_js::Value::Bool('+value+(wasm?' != 0':'')+')':['double','float','int','uint','long','ulong'].includes(type)?'mu_js::number('+value+' as f64)':wasm?'mu_js::handle('+value+')':value;}
+export function ToAbi(value,type,wasm){return type==='void'?'{ let _ = '+value+'; }':type==='bool'?(wasm?'i32::from('+value+'.boolean())':value+'.boolean()'):['double','float','int','uint','long','ulong'].includes(type)?'mu_js::convert('+value+', '+JSON.stringify(type)+').number() as '+AbiType(type,wasm):wasm?'mu_js::retain('+value+')':value;}

@@ -2,6 +2,62 @@
 
 # Rust und WebAssembly: implementierter skalarer Teilumfang
 
+**Aktueller Stand in 0.6.0:** Methoden, Klassen, Collections und Wasm-Handle-ABI sind implementiert und nativ geprüft. [Verbindlicher aktueller Umfang und Abnahme](rust-compatibility.de-DE.md). Die folgenden datierten Abschnitte beschreiben frühere Implementierungs- bzw. Planungsstände; deren Einschränkung auf Skalare gilt nicht mehr für den lokalen Stand.
+
+## Lokale Erweiterung nach 0.5.3: Zustand, Schleifen und sfc32
+
+Noch nicht veröffentlicht. `target: "rust"` und `target: "wasm"` unterstützen nun
+lokale Zuweisungen (`=`, `+=`, `-=`, `*=`, `/=`, `%=`), Prä-/Postinkremente und
+-dekremente sowie `&`, `|`, `^`, `~`, `<<`, `>>`, `>>>` und ihre Zuweisungsformen.
+Unterstützt sind `for`, `while`, `do...while` und unbeschriftetes `break`/`continue`.
+Bei `continue` in einer for-Schleife läuft das Update weiterhin; bei do/while wird
+die Bedingung danach geprüft. Boolesche Kurzschlüsse und bedingte Ausdrücke werten
+nur den tatsächlich gewählten Zweig aus. Operanden werden von links nach rechts
+ausgewertet; zusammengesetzte Zuweisungen sichern den alten Wert vor der RHS.
+
+Der skalare Vertrag bleibt Number64/Boolean mit initialisierten `let`/`const`.
+Zuweisungen gelten nur für gebundene Parameter/lokale Variablen; const-Schreiben
+und Zugriff vor Initialisierung werden diagnostiziert. Kein `var`/Hoisting, kein
+int-Speichervertrag, keine Array-/Property-Ziele, keine beschrifteten Sprünge,
+keine Closures, externen Emit-Callbacks oder dauerhaften Modulzustände. Eine
+Rückgabe nach Schleifen bleibt erforderlich; allgemeine Terminierung wird nicht
+bewiesen. JavaScript-Number-Arithmetik bleibt f64. ToInt32 behandelt ±0, NaN,
+Unendlich, Brüche und große Werte nach JS-Modulo; Shiftweiten werden mit 31
+maskiert. `>>>` liefert den vorzeichenlosen Wert als f64, `<<` nutzt wrapping_shl.
+
+Die Erweiterung ist ausdrücklich nur für Rust/Wasm in der gebundenen IR aktiviert
+(Version 2, lokale Zustandsänderungen). C#/C++ behalten ihre bisherigen Pfade.
+Keine AST-Textdurchreichung in den Rust-Emitter. ABI/öffentliche Exporte bleiben
+unverändert. Rust-mut wird anhand der Schreibzugriffe gewählt. Für zulässigen
+JS-Code unterdrückt der Generator gezielt Lints zu unbenutzten Namen/Labels,
+überschriebenen Initialwerten, nach Entfernung unerreichbarer Statements übrigem
+mut und unerreichbaren Schleifenenden; andere Warnungen bleiben Buildfehler.
+
+Die ausführbare Fixture `test/fixtures/rust-state-cases.mjs` enthält sfc32 als
+annotierte skalare Funktion: vier Zustandswerte, Schrittanzahl und Auswahl des
+Rückgabewerts. Das ist eine Prüfhülle für den bestehenden skalaren ABI, keine neue
+API für geteilte Generatorobjekte. Der Harness liest Ergebnis und vier Folgezustände
+über dieselbe übersetzte Funktion. Zusätzlich prüfen Mehrschrittaufrufe die Schleife
+im übersetzten Kern. Der JavaScript-Stromvergleich verwendet den bestehenden
+sfc32-Referenzlauf mit drei Saaten und je einer Million Ausgaben. Es wird kein
+separat von Hand geschriebener Rust-Zufallsgenerator geprüft.
+
+Die folgenden Angaben zu 0.4.0 beschreiben den veröffentlichten Ausgangsumfang;
+die dortigen Einschränkungen bei Schleifen/Zuweisungen/Bitoperationen gelten für
+diese neue lokale Erweiterung nicht mehr. Klassen/Arrays und Plattformgrenzen
+bleiben bestehen.
+
+**Abnahme vom 26.12.2026:** `npm run verify:rust-wasm` besteht mit je **3.017.822
+Beobachtungen** für natives Rust und ein echtes Wasm-Modul: 17.822 skalare Fälle
+plus 3 × 1.000.000 sfc32-Ausgaben. Binär64-Vergleich einschließlich ±0, NaN-Payloads
+kanonisiert. Vier zusätzliche Wasm-Aufrufe prüfen den booleschen ABI. Geprüft mit
+rustc 1.100.1, Edition 2024, Optimierung 2 und `-Dwarnings` (gezielte Generator-Lints
+wie oben ausgenommen), Windows x64 und Node 22.19.0 WebAssembly. Wasm hat keine
+Host-Imports. Gesamte Testsuite: 431 Tests bestanden. Protokolle unter
+`build/rust-wasm/acceptance.json`, `build/rust-state-native.log` und
+`build/rust-state-all-tests.log`. Keine Browser-, Apple-, Unity-/IL2CPP-, Spiel-
+oder Performanceabnahme. Kein Publish, Commit oder Push; npm 0.5.3 unverändert.
+
 Ab dem lokalen Veröffentlichungskandidaten **0.4.0** akzeptiert die bestehende Text-API `ConvertMethodSource` zusätzlich `target: "rust"` und `target: "wasm"`. Die sechs öffentlichen Exporte bleiben erhalten. Beide Ziele verwenden dieselbe geprüfte Number64/Boolean-IR wie C# und C++.
 
 ## Erzeugen, kompilieren und ausführen

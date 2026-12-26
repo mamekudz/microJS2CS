@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ConvertMethodSource, ConvertClass } from 'gulp-mu-js2cs';
+import { methods, sfc } from './fixtures/rust-state-cases.mjs';
 
 for (const target of ['rust', 'wasm']) {
     test(`${target}: generate pure scalars with the existing text API`, () => {
@@ -10,18 +11,25 @@ for (const target of ['rust', 'wasm']) {
         if (target === 'wasm') assert.match(output, /export_name = "mu_Root"/);
         else assert.doesNotMatch(output, /unsafe/);
     });
-    test(`${target}: unsupported effects and classes fail explicitly`, () => {
+    test(`${target}: collections, integers and var use the compatibility runtime`, () => {
         for (const source of [
-            'function(/*#double*/x)/*#double*/{return x++;}',
+            'function(/*#double[]*/x)/*#double*/{return x[0]++;}',
             'function(/*#int*/x)/*#int*/{return x;}',
             'function(/*#double*/x)/*#double*/{return this.Adjust(x);}',
-            'function(/*#double*/x)/*#double*/{var /*#double*/y=x;return y;}',
-            'function(/*#double*/x)/*#double*/{\n/*@ONLY_ANY_OF:CS\nreturn x;\n//@END*/\nreturn x;}'
-        ]) assert.throws(() => ConvertMethodSource('Run', source, { target }), { code: 'UNSUPPORTED_TARGET_SUBSET' });
-        assert.throws(() => ConvertClass({}, { target }), { code: 'UNSUPPORTED_TARGET_SUBSET' });
+            'function(/*#double*/x)/*#double*/{var /*#double*/y=x;return y;}'
+        ]) assert.match(ConvertMethodSource('Run',source,{target}),/mu_js::Value/);
+        assert.throws(() => ConvertClass({}, { target }), { code: 'INVALID_CLASS_ARTIFACT' });
+        assert.throws(() => ConvertMethodSource('Run','function(/*#double*/x)/*#double*/{\n/*@ONLY_ANY_OF:CS\nreturn x;\n//@END*/\nreturn x;}',{target}),{code:'MISSING_RUST_VARIANT'});
     });
     test(`${target}: semantic IR errors remain errors`, () => {
         assert.throws(() => ConvertMethodSource('Run', 'function(/*#double*/x)/*#double*/{return true;}', { target }), { code: 'IR_TYPE_MISMATCH' });
+    });
+    test(`${target}: local mutation, loops and sfc32 translate`, () => {
+        for(const [name,source] of Object.entries({...methods,Sfc:sfc})) assert.match(ConvertMethodSource(name,source,{target}),/pub .*fn mu_/);
+        assert.match(ConvertMethodSource('Shift',methods.Shift,{target}),/as u32.*& 31/);
+        assert.throws(()=>ConvertMethodSource('Const','function()/*#double*/{const /*#double*/x=1;x++;return x;}',{target}),{code:'IR_CONST_ASSIGNMENT'});
+        assert.throws(()=>ConvertMethodSource('TDZ','function()/*#double*/{let /*#double*/x=(x=1);return x;}',{target}),{code:'IR_UNINITIALIZED_BINDING'});
+        assert.throws(()=>ConvertMethodSource('Scope','function()/*#double*/{for(let /*#double*/i=0;i<1;i++){}return i;}',{target}),{code:'RUST_UNBOUND_NAME'});
     });
     test(`${target}: structured input retains method provenance`, () => {
         const text = 'function()/*#double*/{return 2.5;}';

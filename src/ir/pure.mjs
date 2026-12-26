@@ -13,18 +13,26 @@ function _Freeze(_value) {
 /** Null means outside this migration slice, never a failed semantic check. */
 export function BuildPureIR(_node, _options) {
     const { name, parameters, result, localType, fail } = _options;
+    const mutable = !!_options.mutable;
     if (!TYPE[result] || parameters.some(p => !TYPE[p.type] || p.value) || _node.id?.name === "Math") return null;
     // Eligibility is checked before binding: unsupported syntax keeps the old path.
     const Eligible = n => {
         switch (n.type) {
+        case "EmptyStatement": return mutable;
+        case "ExpressionStatement": return mutable && Eligible(n.expression);
+        case "WhileStatement": case "DoWhileStatement": return mutable && Eligible(n.test) && Eligible(n.body);
+        case "ForStatement": return mutable && (!n.init || Eligible(n.init)) && (!n.test || Eligible(n.test)) && (!n.update || Eligible(n.update)) && Eligible(n.body);
+        case "BreakStatement": case "ContinueStatement": return mutable && !n.label;
+        case "AssignmentExpression": return mutable && n.left.type === "Identifier" && ["=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>=", ">>>="].includes(n.operator) && Eligible(n.right);
+        case "UpdateExpression": return mutable && n.argument.type === "Identifier" && ["++", "--"].includes(n.operator);
         case "BlockStatement": return n.body.every(Eligible);
         case "ReturnStatement": return !!n.argument && Eligible(n.argument);
         case "IfStatement": return Eligible(n.test) && Eligible(n.consequent) && (!n.alternate || Eligible(n.alternate));
         case "VariableDeclaration": return ["let", "const"].includes(n.kind) && n.declarations.every(d => d.id.type === "Identifier" && TYPE[localType(d.id)] && d.init && Eligible(d.init));
         case "Identifier": return true;
         case "Literal": return typeof n.value === "number" || typeof n.value === "boolean";
-        case "UnaryExpression": return ["+", "-", "!"].includes(n.operator) && Eligible(n.argument);
-        case "BinaryExpression": return ["+", "-", "*", "/", "<", "<=", ">", ">=", "===", "!==", "==", "!="].includes(n.operator) && Eligible(n.left) && Eligible(n.right);
+        case "UnaryExpression": return (["+", "-", "!"].includes(n.operator) || mutable && n.operator === "~") && Eligible(n.argument);
+        case "BinaryExpression": return (["+", "-", "*", "/", "<", "<=", ">", ">=", "===", "!==", "==", "!="].includes(n.operator) || mutable && ["%", "&", "|", "^", "<<", ">>", ">>>"].includes(n.operator)) && Eligible(n.left) && Eligible(n.right);
         case "LogicalExpression": return ["&&", "||"].includes(n.operator) && Eligible(n.left) && Eligible(n.right);
         case "ConditionalExpression": return Eligible(n.test) && Eligible(n.consequent) && Eligible(n.alternate);
         case "CallExpression": return !n.optional && n.callee.type === "MemberExpression" && !n.callee.computed && !n.callee.optional && n.callee.object.name === "Math" && ["sqrt", "round", "floor", "ceil", "trunc", "abs", "sign", "min", "max"].includes(n.callee.property.name) && (["min", "max"].includes(n.callee.property.name) || n.arguments.length === 1) && n.arguments.every(Eligible);
@@ -56,8 +64,19 @@ export function BuildPureIR(_node, _options) {
         if (actual !== expected) fail("IR_TYPE_MISMATCH", `${n.type} at ${n.start - 1}: expected ${expected}, got ${actual}`);
     };
     const Expr = (n, scope, initialized) => {
-        const make = (kind, type, fields) => ({ kind, type, effect: "pure", span: Span(n), ...fields });
+        const make = (kind, type, fields) => ({ kind, type, effect: mutable ? "local-state" : "pure", span: Span(n), ...fields });
         const child = c => Expr(c, scope, initialized);
+        if (n.type === "AssignmentExpression" || n.type === "UpdateExpression") {
+            const id = n.left ?? n.argument, symbol = Lookup(scope, id.name);
+            if (!symbol) throw OUTSIDE;
+            if (!initialized.has(symbol.id)) fail("IR_UNINITIALIZED_BINDING", id.name);
+            if (symbol.kind === "const") fail("IR_CONST_ASSIGNMENT", id.name);
+            const value = n.right ? child(n.right) : make("Constant", "Number64", { value: "1" });
+            Require(value.type, symbol.type, n);
+            if (n.operator !== "=") Require(symbol.type, "Number64", n);
+            symbol.mutable = true;
+            return { ...make("Assign", symbol.type, { symbol: symbol.id, operator: n.operator, value, prefix: n.prefix ?? true }), effect: "write" };
+        }
         if (n.type === "Literal") return make("Constant", typeof n.value === "boolean" ? "Boolean" : "Number64", { value: String(n.value) });
         if (n.type === "Identifier") {
             const symbol = Lookup(scope, n.name);
@@ -108,7 +127,30 @@ export function BuildPureIR(_node, _options) {
         });
         return { kind: "Block", scope: scope.id, span: Span(n), statements, returns };
     };
+    let loopDepth = 0;
     const Statement = (n, scope, ready) => {
+        if (n.type === "EmptyStatement") return { nodes: [], returns: false };
+        if (n.type === "ExpressionStatement") return { nodes: [{ kind: "Evaluate", value: Expr(n.expression, scope, ready), span: Span(n) }], returns: false };
+        if (["BreakStatement", "ContinueStatement"].includes(n.type)) {
+            if (!loopDepth) fail("IR_LOOP_CONTROL", n.type);
+            return { nodes: [{ kind: n.type === "BreakStatement" ? "Break" : "Continue", span: Span(n) }], returns: false };
+        }
+        if (["WhileStatement", "DoWhileStatement", "ForStatement"].includes(n.type)) {
+            const loopScope = n.type === "ForStatement" ? NewScope(scope) : scope;
+            const loopReady = new Set(ready);
+            let init = [];
+            if (n.init?.type === "VariableDeclaration") {
+                for (const d of n.init.declarations) Declare(loopScope, d.id, TYPE[localType(d.id)], n.init.kind);
+                init = Statement(n.init, loopScope, loopReady).nodes;
+            } else if (n.init) init = [{ kind: "Evaluate", value: Expr(n.init, loopScope, loopReady), span: Span(n.init) }];
+            const condition = n.test ? Expr(n.test, loopScope, loopReady) : { kind: "Constant", type: "Boolean", effect: "pure", value: "true", span: Span(n) };
+            Require(condition.type, "Boolean", n.test ?? n);
+            const update = n.update ? Expr(n.update, loopScope, loopReady) : null;
+            loopDepth++;
+            const body = Statement(n.body, loopScope, loopReady).nodes;
+            loopDepth--;
+            return { nodes: [{ kind: "Loop", mode: n.type, init, condition, update, body, span: Span(n) }], returns: false };
+        }
         if (n.type === "BlockStatement") {
             const block = Block(n, scope, ready);
             return { nodes: [block], returns: block.returns };
@@ -133,7 +175,7 @@ export function BuildPureIR(_node, _options) {
     try {
         const body = Block(_node.body, root, initialized, true);
         if (!body.returns) fail("IR_MISSING_RETURN", name);
-        return _Freeze({ kind: "Function", version: 1, name, result: TYPE[result], parameters: params, symbols, scopes: scopes.map(s => ({ id: s.id, parent: s.parent })), body, effect: "pure", span: Span(_node) });
+        return _Freeze({ kind: "Function", version: mutable ? 2 : 1, name, result: TYPE[result], parameters: params, symbols, scopes: scopes.map(s => ({ id: s.id, parent: s.parent })), body, effect: mutable ? "local-state" : "pure", span: Span(_node) });
     } catch (error) {
         if (error === OUTSIDE) return null;
         throw error;

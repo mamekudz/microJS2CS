@@ -24,7 +24,7 @@ Dies gilt ebenso für Klassenmethoden, Konstruktoren und generierte Callback-Sig
 
 Normale Parameterneuzuweisungen sowie null-Defaults sind jetzt unterstützt. Die frühere Diagnose `UNSUPPORTED_CPP_ARRAY_REBIND` entfällt für normale Neubindungen. Nicht-null-Collectiondefaults erhalten `UNSUPPORTED_CPP_COLLECTION_DEFAULT`; eine initialisierende var-Wiederdeklaration des Parameters bleibt außerhalb des Profils. Eigene Native-Blöcke und C++-Aufrufer müssen an die neuen Typen angepasst werden. Eine automatische Konvertierung alter Vektoren in Handles findet nicht statt.
 
-Keine vollständige JS-Arrayruntime: Sparse Arrays, automatische Indexverlängerung, undefined, beliebige Properties und allgemeine Coercion bleiben offen. Rust/Wasm bleiben beim bestehenden skalaren Profil. Weitere Grenzen, insbesondere Engineobjekte und Iteratoren, beschreibt der Collectionvertrag.
+Keine vollständige JS-Arrayruntime: Sparse Arrays, automatische Indexverlängerung, undefined, beliebige Properties und allgemeine Coercion bleiben offen. Rust/Wasm übernehmen lokal nun den Referenzvertrag; siehe [aktuellen Umfang](rust-compatibility.de-DE.md). Weitere Grenzen, insbesondere Engineobjekte und Iteratoren, beschreibt der Collectionvertrag.
 
 ## Abnahme
 

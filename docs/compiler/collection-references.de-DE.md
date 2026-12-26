@@ -64,7 +64,7 @@ Explizite `cppTypes`-Zuordnungen behalten Vorrang. Ein Mapping auf `std::vector<
 - Dictionarytests verwenden vorhandene Schlüssel bzw. explizite Schreibzugriffe mit Ganzzahl-/Stringschlüsseln. Sortierreihenfolge der Map und implizites Anlegen fehlender Schlüssel beim nativen Indexzugriff sind nicht allgemeine JS-Objektsemantik.
 - Queue/Stack bleiben bei ihrer bisherigen STL-Abbildung und gehören nicht zu dieser Referenzkorrektur.
 - Gemeinsamer Besitz gilt für Collectionstorage. Rohe Engineobjekt-Zeiger, Callback-Lebensdauer, zyklische Heapstrukturen und Thread-Sicherheit werden nicht allgemein gelöst; kein Tracing-GC. Eigene native Referenzen/Iteratoren auf äußere Containerelemente können bei Strukturänderungen weiterhin ungültig werden. Stabile Unterarrayaliase sind **Handlekopien**, keine C++-Referenzen auf einen Vektorslot.
-- Allokationen und Referenzzählung verursachen Aufwand. Eine Performanceabnahme im vollständigen Spiel steht aus. Rust/Wasm bleiben beim bestehenden skalaren Profil.
+- Allokationen und Referenzzählung verursachen Aufwand. Eine Performanceabnahme im vollständigen Spiel steht aus. Rust/Wasm übernehmen lokal nun den Referenzvertrag; siehe [aktuellen Umfang](rust-compatibility.de-DE.md).
 
 ## Native Regressionen und Ergebnis
 

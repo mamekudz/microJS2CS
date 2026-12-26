@@ -1,10 +1,44 @@
-# Release notes and tested version combinations
+### 0.6.0 — Rust and WebAssembly classes and collections
+
+This version adds the annotated method/class compatibility path, shared collections, UTF-16 strings, bound callbacks, µVary dispatch and checked Wasm handles. Existing C#/C++ interfaces remain unchanged. `RustRuntimeSource` is additive. See [scope, migration and native acceptance](docs/compiler/rust-compatibility.de-DE.md). npm 0.5.3 does not contain these changes. Regenerate Rust/Wasm consumers and use the matching runtime.
+
+## Release notes and tested version combinations
 
 ## Release history
 
 The sole root key is `releases`. Entries use exactly `main`, `minor`, `revision`, `date`, `beta`, `info` in that order. Versions descend without duplicates. The first version matches package.json. Dates are mandatory GMT minutes (`YYYY-MM-DD HH:mm`). Every English note ends in `<context="release info"/>`. Check npm for publication status.
 
+## 0.6.0 release acceptance
+
+The clean release checkout passes 371 tests. Native Rust and actual Node WebAssembly pass all six acceptance gates, including six million sfc32 outputs per target across scalar and shared-array state. C#/.NET, MSVC and GCC/UBSan each match 3,005,849 numerical observations. Native examples, 539 scalar IR cases per C#/C++ target, composition, 52 collection-reference cases and array-parameter checks also pass. Archive-consumer acceptance uses the same published-source entry points. Clang, Apple/Unity, browser and performance acceptance remain outside these results.
+
+The release review also fixes arithmetic arguments passed to known own-class methods: annotated parameter types now reach the C#/C++ expression emitter, preserving the existing checked int boundary. Foreign methods are unaffected.
+
 ## Migration guidance
+
+### 0.6.0: Rust/WebAssembly local state
+
+- Extend the scalar Rust/Wasm path with for/while/do loops, unlabelled break/continue, identifier assignments/updates and JavaScript 32-bit bitwise operators. Preserve operand order, old values, masked shift counts and unsigned right-shift results.
+- Keep the existing scalar ABI: double/bool parameters and initialized let/const locals. No var/hoisting, arrays, class state, captured closures or general host calls. The sfc32 comparison uses an annotated scalar kernel, not an automatically translated generator closure.
+- Validation: 431 tests; 3,017,822 results each in native Rust and actual Node WebAssembly, including three million sfc32 outputs; four additional Boolean ABI checks. rustc 1.100.1, Edition 2024, opt-level=2, -Dwarnings with documented generated-code lint allowances. Browser/Apple/Unity and performance not measured. These scalar results preceded the complete 0.6.0 compatibility acceptance.
+
+### 0.5.3: compound bitwise assignments and computed indices
+
+- Correct `&=`, `|=` and `^=` for typed double/int identifiers, preserving the old left value, single RHS evaluation and expression result. Unsupported property/array destinations are diagnosed with `UNSUPPORTED_BITWISE_ASSIGNMENT_TARGET`.
+- Checked int32 conversion at known array/list index boundaries fixes computed C# indices and avoids implicit C++ double-to-size_t conversion. Nested arrays and C# rectangular arrays are covered; dictionary keys stay unchanged. Fractional, non-finite and out-of-int32 indices are rejected, not truncated. This is a typed numeric-index contract, not arbitrary JavaScript property semantics.
+- Validation: 428 tests; 3,005,849 observations per .NET/MSVC/GCC target, GCC with UBSan; additional local application corpus 187,231 per target. Apple/Unity/Clang and performance remain unverified. Release candidate 0.5.3; consult npm for availability. Earlier 0.5.2 archives are unchanged.
+
+### 0.5.2: compound shift assignments
+
+- Correct `<<=`, `>>=` and `>>>=` for explicitly typed `double` and `int` identifiers in `ConvertMethodSource`/`ConvertClass`. Read the previous left value before evaluating the right operand exactly once; preserve the assignment expression result and JavaScript 32-bit coercion/count masking. Checked `int` storage still rejects an unsigned result outside its range.
+- Reject array/property/indexer destinations and other storage types with `UNSUPPORTED_SHIFT_ASSIGNMENT_TARGET`; their native reference and side-effect contract is not yet implemented. This does not extend the historical `ConvertMethod` parser or Rust/WebAssembly subset.
+- Release candidate 0.5.2; consult npm for availability. Existing 0.5.1 archives are unchanged. C# uses an immediately invoked capturing delegate; C++ uses a lambda. No performance guarantee is implied.
+- Validation: 185 direct tests; 425 tests in the existing workspace's full npm test run. Native numeric gate: 3,005,248 observations each in .NET, MSVC and GCC/UBSan. Additional local math corpus: 78,400 observations each, with original compound-shift syntax retained. No Apple/Unity/Clang or whole-game acceptance.
+
+### 0.5.1: guarded numeric conversion fast path
+
+- Speed up C++20 ToInt32 conversions within the guarded ±2^53 range; retain the existing fallback for non-finite and larger values. No API or ABI change.
+- Add 4,166 conversion vectors, covering every binary64 exponent, signed values and conversion boundaries. The expanded native gate passes 3,004,905 observations per target in C#, MSVC and GCC/UBSan; the array gate passes another 150,007 per target. Apple Clang and Unity remain unverified. These changes require 0.5.1; the 0.5.0 archive remains unchanged.
 
 ### 0.5.0: shared C++ collection handles
 

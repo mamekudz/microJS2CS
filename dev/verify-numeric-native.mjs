@@ -8,7 +8,7 @@ import { methods, calls, seeds, sfc } from '../test/fixtures/numeric-cases.mjs';
 const output = resolve('build/numeric-native');
 mkdirSync(output, { recursive: true });
 const count = 1_000_000;
-const expected = Buffer.alloc((calls.length + seeds.length * count + 1) * 8);
+const expected = Buffer.alloc((calls.length + seeds.length * count + 2) * 8);
 let offset = 0;
 const Emit = value => {
     if (Number.isNaN(value)) expected.writeBigUInt64LE(0x7ff8000000000000n, offset);
@@ -19,14 +19,17 @@ for (const [name, args] of calls) Emit(Function('return (' + methods[name] + ')'
 const reference = Function('Emit', 'return (' + sfc + ')')(Emit);
 for (const seed of seeds) reference(...seed, count);
 Emit(1); // The native annotated-int boundary must reject an unrepresentable result.
+Emit(1); // An unsigned compound shift must not silently wrap checked int storage.
 writeFileSync(join(output, 'javascript.bin'), expected);
 copyFileSync(CsRuntimeSource, join(output, 'MuJsRuntime.cs'));
 copyFileSync(CppRuntimeHeader, join(output, 'mu_js_runtime.hpp'));
-const Literal = (value, cpp) => Number.isNaN(value) ? (cpp ? 'std::numeric_limits<double>::quiet_NaN()' : 'double.NaN') : !Number.isFinite(value) ? (value < 0 ? '-' : '') + (cpp ? 'std::numeric_limits<double>::infinity()' : 'double.PositiveInfinity') : Object.is(value, -0) ? '-0.0' : String(value);
+const Literal = (value, cpp) => Number.isNaN(value) ? (cpp ? 'std::numeric_limits<double>::quiet_NaN()' : 'double.NaN') : !Number.isFinite(value) ? (value < 0 ? '-' : '') + (cpp ? 'std::numeric_limits<double>::infinity()' : 'double.PositiveInfinity') : Object.is(value, -0) ? '-0.0' : Math.abs(value) >= 2 ** 53 ? value.toExponential(17) : String(value);
 const overflow = 'function(/*#int*/a)/*#int*/{return a+1;}';
+const shiftOverflow = 'function(/*#int*/a)/*#int*/{return a>>>=0;}';
 for (const cpp of [false, true]) {
     const options = { target: cpp ? 'cpp' : 'cs', static: true };
-    const generated = Object.entries({ ...methods, Sfc: sfc, Overflow: overflow }).map(([name, source]) => ConvertMethodSource(name, source, options)).join('\n');
+    let generated = Object.entries({ ...methods, Sfc: sfc, Overflow: overflow, ShiftOverflow: shiftOverflow }).map(([name, source]) => ConvertMethodSource(name, source, options)).join('\n');
+    if (!cpp) generated += '\n' + ConvertMethodSource('RectangularIndex', 'function(/*#double[,]*/a,/*#int*/i)/*#double*/{return a[i-1][i+1];}', options);
     const body = calls.map(([name, args]) => `Emit(${name}(${args.map(v => Literal(v, cpp)).join(', ')}));`).join('\n') + '\n' + seeds.map(seed => `Sfc(${seed.join(', ')}, ${count});`).join('\n');
     if (cpp) writeFileSync(join(output, 'main.cpp'), `#include "mu_js_runtime.hpp"
 #include <bit>
@@ -43,15 +46,23 @@ _setmode(_fileno(stdout), _O_BINARY);
 #endif
 ${body}
 try { (void)Overflow(2147483647); Emit(0); } catch(const std::range_error&) { Emit(1); }
+try { (void)ShiftOverflow(-1); Emit(0); } catch(const std::range_error&) { Emit(1); }
 }
 `);
-    else writeFileSync(join(output, 'Program.cs'), `using System; using System.IO;
+    else writeFileSync(join(output, 'Program.cs'), `using System; using System.IO; using System.Collections.Generic;
 class Program {
 static readonly BinaryWriter Writer = new BinaryWriter(Console.OpenStandardOutput());
 static void Emit(double value) { Writer.Write(double.IsNaN(value) ? 0x7ff8000000000000UL : BitConverter.DoubleToUInt64Bits(value)); }
 ${generated}
 static void Main(){ ${body}
+foreach (double invalid in new double[]{0.5,-0.5,double.NaN,double.PositiveInfinity,double.NegativeInfinity,2147483648.0,4294967296.0}) {
+    bool rejected=false;
+    try { ArrayDoubleIndex(invalid); } catch(OverflowException) { rejected=true; }
+    if(!rejected) throw new Exception("Invalid numeric array index accepted");
+}
+if(RectangularIndex(new double[,]{{11,22,33},{44,55,66}},1)!=33) throw new Exception("Rectangular index mismatch");
 try { Overflow(2147483647); Emit(0); } catch(OverflowException) { Emit(1); }
+try { ShiftOverflow(-1); Emit(0); } catch(OverflowException) { Emit(1); }
 Writer.Flush();
 }}
 `);

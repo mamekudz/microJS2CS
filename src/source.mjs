@@ -5,6 +5,7 @@ import { CppType, CppParameterType, CppReferenceCollection } from "./cpp-types.m
 import { BuildPureIR } from "./ir/pure.mjs";
 import { EmitPureCs, EmitPureCpp } from "./backends/pure.mjs";
 import { EmitPureRust } from "./backends/rust.mjs";
+import { EmitRustCompatibility } from "./backends/rust-compat.mjs";
 
 export function Fail(_code, _detail = "") {
     const message = typeof String.prototype.i18xTrans === "function"
@@ -48,7 +49,7 @@ export function SelectSource(_source, _variants = ["UCS"]) {
             const tags = tag[4].split(",").map(s => s.trim());
             const match = tag[3] === "ANY" ? tags.some(t => _variants.includes(t)) : tags.every(t => _variants.includes(t));
             active = tag[2] === "ONLY" ? match : !match;
-            native = tags.some(t => ["CS", "UCS", "CPP"].includes(t)) && !tags.some(t => ["JS", "WJS"].includes(t));
+            native = tags.some(t => ["CS", "UCS", "CPP", "RUST", "WASM"].includes(t)) && !tags.some(t => ["JS", "WJS"].includes(t));
         } else if (/^\s*\/\/@END(?:\*\/)?\s*$/.test(line)) {
             if (!block || (line.trim().endsWith("*/") !== (block === "/*"))) Fail("INVALID_END");
             Flush(); block = null; active = true; native = false;
@@ -81,8 +82,7 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
     const cpp = _context.target === "cpp";
     const rust = ["rust", "wasm"].includes(_context.target);
     if (_context.target && !["cs", "cpp", "rust", "wasm"].includes(_context.target)) Fail("UNSUPPORTED_TARGET", _context.target);
-    // Native variants need a separate Rust parser/contract; never silently discard them.
-    if (rust && /^\s*\/\*@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:/m.test(_source)) Fail("UNSUPPORTED_TARGET_SUBSET", "Native blocks are outside the Rust/WebAssembly scalar profile.");
+    if (rust && /^\s*\/\*@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*(?:UCS|CS|CPP)/m.test(_source) && !/@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*(?:RUST|WASM)/.test(_source)) Fail("MISSING_RUST_VARIANT");
     const TargetType = type => cpp ? CppType(type, _context) : Type(type);
     if (cpp && /@ONLY_(?:ANY|ALL)_OF:[^\n]*(?:UCS|CS)/.test(_source) && !/@ONLY_(?:ANY|ALL)_OF:[^\n]*CPP/.test(_source)) Fail("MISSING_CPP_VARIANT");
     const selected = SelectSource(_source, _context.variants ?? (rust ? (_context.target === "wasm" ? ["RUST", "WASM"] : ["RUST"]) : cpp ? ["CPP"] : ["UCS"]));
@@ -129,11 +129,11 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
     // Null defaults are portable; allocating defaults need a separate C# contract.
     for (const p of parameters) if (cpp && CppReferenceCollection(p.type, _context) && p.value && !(p.value.type === "Literal" && p.value.value === null)) Fail("UNSUPPORTED_CPP_COLLECTION_DEFAULT", p.name);
     // Explicit cast annotations and native blocks remain on the compatibility path.
-    if (!selected.raw.size && !comments.some(c => c.value.startsWith("#(")) && !Object.keys(metadata.casts).length) {
-        const ir = BuildPureIR(node, { name: _name, parameters, result, localType: id => metadata.types[id.name] ?? Before(id), fail: Fail });
+    if (!_context.rustInternal && !_context.rustCompatibility && !selected.raw.size && !comments.some(c => c.value.startsWith("#(")) && !Object.keys(metadata.casts).length) {
+        const ir = BuildPureIR(node, { name: _name, parameters, result, localType: id => metadata.types[id.name] ?? Before(id), fail: Fail, mutable: rust });
         if (ir) return rust ? EmitPureRust(ir, _context.target === "wasm") : (cpp ? EmitPureCpp : EmitPureCs)(ir, _context.static);
     }
-    if (rust) Fail("UNSUPPORTED_TARGET_SUBSET", "Rust/WebAssembly currently require a pure Number64/Boolean method.");
+    if (rust) return EmitRustCompatibility(node, { name: _name, source, before: Before, metadata, parameters, result, fail: Fail, context: _context, raw: selected.raw });
     const MemberName = n => n.computed ? (n.property.type === "Literal" ? n.property.value : null) : n.property.name;
     const GetType = n => {
         if (!n) return "";
@@ -150,6 +150,31 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
             return "";
         }
         return "";
+    };
+    let temporaryId = 0;
+    const Temporary = () => {
+        let name;
+        do { name = "muShiftTemporary" + temporaryId++; } while (source.includes(name));
+        return name;
+    };
+    const Shift = (op, left, right) => {
+        if (op === ">>>") return (cpp ? "mu_js::unsigned_shift({" : "MuJs.Runtime.UnsignedShift(") + "(double)(" + left + "), (double)(" + right + ")" + (cpp ? "})" : ")");
+        const convert = cpp ? "mu_js::to_int32" : "MuJs.Runtime.ToInt32";
+        const count = "(" + convert + "(" + right + ") & 31)";
+        if (cpp && op === "<<") return "static_cast<std::int32_t>(static_cast<std::uint32_t>(" + convert + "(" + left + ")) << " + count + ")";
+        return "(" + convert + "(" + left + ") " + op + " " + count + ")";
+    };
+    const Bitwise = (op, left, right) => {
+        const convert = cpp ? "mu_js::to_int32" : "MuJs.Runtime.ToInt32";
+        return "(" + convert + "(" + left + ") " + op + " " + convert + "(" + right + "))";
+    };
+    // Number arithmetic remains double; only the native indexing boundary narrows.
+    // Never truncate fractional keys or apply this rule to dictionary keys.
+    const Index = n => {
+        const text = Expr(n);
+        if (n.type === "Literal" && Number.isInteger(n.value) && n.value >= 0 && n.value <= 2147483647) return text;
+        if (n.type === "Identifier" && GetType(n) === "int") return text;
+        return (cpp ? "mu_js::checked_int32(" : "MuJs.Runtime.CheckedInt32(") + text + ")";
     };
     const Expr = (n, expected = "", usage = "") => {
         if (!n) return "";
@@ -168,7 +193,7 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
             return typeof n.value === "string" ? StringLiteral(n.value) : n.value === null ? (cpp ? "nullptr" : "null") : source.slice(n.start, n.end);
         case "MemberExpression": {
             const name = MemberName(n), receiver = Expr(n.object), type = GetType(n.object);
-            if (!cpp && n.computed && n.object.type === "MemberExpression" && n.object.computed && GetType(n.object.object).endsWith("[,]")) return Expr(n.object.object) + "[" + Expr(n.object.property) + ", " + Expr(n.property) + "]";
+            if (!cpp && n.computed && n.object.type === "MemberExpression" && n.object.computed && GetType(n.object.object).endsWith("[,]")) return Expr(n.object.object) + "[" + Index(n.object.property) + ", " + Index(n.property) + "]";
             if (name === "length") {
                 const keys = n.object;
                 if (keys.type === "CallExpression" && keys.callee.type === "MemberExpression" && keys.callee.object.name === "Object" && MemberName(keys.callee) === "keys" && keys.arguments.length === 1 && (annotation === "Dictionary" || GetType(keys.arguments[0]).startsWith("Dictionary<"))) return Expr(keys.arguments[0]) + (cpp ? ".size()" : ".Count");
@@ -193,7 +218,7 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
                 if (usage !== "call" && pointer && _context.instanceMethods?.includes(name)) return "[object = " + receiver + "](auto&&... args) -> decltype(auto) { return object->" + name + "(std::forward<decltype(args)>(args)...); }";
                 return Cast(receiver + separator + Name(name));
             }
-            return Cast(n.computed ? receiver + "[" + Expr(n.property) + "]" : receiver + "." + Name(name));
+            return Cast(n.computed ? receiver + "[" + (type.endsWith("[]") || type.startsWith("List<") ? Index(n.property) : Expr(n.property)) + "]" : receiver + "." + Name(name));
         }
         case "CallExpression": {
             if (["eval", "Function"].includes(n.callee.name)) Fail("UNSUPPORTED_CALL", n.callee.name);
@@ -216,7 +241,11 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
                     } else callee = object + "." + mapped;
                 }
             }
-            return Cast((callee ?? Expr(n.callee, "", "call")) + "(" + n.arguments.map(a => Expr(a, callee?.startsWith("std::") || callee?.startsWith("System.Math.") || callee?.startsWith("MuJs.Runtime.") || callee?.startsWith("mu_js::") ? "double" : "")).join(", ") + ")");
+            // Only use signatures of this class, never a similarly named foreign method.
+            const ownMethod = n.callee.type === "MemberExpression" && !n.callee.computed &&
+                (n.callee.object.type === "ThisExpression" || n.callee.object.name === _context.className);
+            const signature = ownMethod ? _context.methodSignatures?.[MemberName(n.callee)] : null;
+            return Cast((callee ?? Expr(n.callee, "", "call")) + "(" + n.arguments.map((a, i) => Expr(a, callee?.startsWith("std::") || callee?.startsWith("System.Math.") || callee?.startsWith("MuJs.Runtime.") || callee?.startsWith("mu_js::") ? "double" : signature?.parameters[i]?.type ?? "")).join(", ") + ")");
         }
         case "NewExpression": {
             if (n.callee.name === "Array") {
@@ -229,13 +258,8 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
         case "BinaryExpression": case "LogicalExpression": {
             const op = ({ "===": "==", "!==": "!=" })[n.operator] ?? n.operator;
             if (["in", "instanceof", "**"].includes(op)) Fail("UNSUPPORTED_OPERATOR", op);
-            if (op === ">>>") return (cpp ? "mu_js::unsigned_shift({" : "MuJs.Runtime.UnsignedShift(") + "(double)(" + Expr(n.left) + "), (double)(" + Expr(n.right) + ")" + (cpp ? "})" : ")");
-            if (["|", "&", "^", "<<", ">>"].includes(op)) {
-                const convert = cpp ? "mu_js::to_int32" : "MuJs.Runtime.ToInt32";
-                if (cpp && op === "<<") return "static_cast<std::int32_t>(static_cast<std::uint32_t>(" + convert + "(" + Expr(n.left) + ")) << (" + convert + "(" + Expr(n.right) + ") & 31))";
-                const right = convert + "(" + Expr(n.right) + ")";
-                return "(" + convert + "(" + Expr(n.left) + ") " + op + " " + (cpp && op === ">>" ? "(" + right + " & 31)" : right) + ")";
-            }
+            if (["<<", ">>", ">>>"].includes(op)) return Shift(op, Expr(n.left), Expr(n.right));
+            if (["|", "&", "^"].includes(op)) return Bitwise(op, Expr(n.left), Expr(n.right));
             // Perform Number arithmetic before explicit bitwise coercion or storage.
             if (["+", "-", "*", "/", "%"].includes(op) && !(op === "+" && [GetType(n.left), GetType(n.right)].includes("string"))) {
                 const left = "(double)(" + Expr(n.left) + ")", right = "(double)(" + Expr(n.right) + ")";
@@ -245,6 +269,20 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
             return "(" + Expr(n.left) + " " + op + " " + Expr(n.right) + ")";
         }
         case "AssignmentExpression": {
+            if (["<<=", ">>=", ">>>=", "&=", "|=", "^="].includes(n.operator)) {
+                const type = GetType(n.left);
+                const bitwise = ["&=", "|=", "^="].includes(n.operator);
+                // Properties/indexers can invoke user code or invalidate a saved
+                // native reference. Reject until their reference contract exists.
+                if (n.left.type !== "Identifier" || !["double", "int"].includes(type)) Fail(bitwise ? "UNSUPPORTED_BITWISE_ASSIGNMENT_TARGET" : "UNSUPPORTED_SHIFT_ASSIGNMENT_TARGET", source.slice(n.left.start, n.left.end));
+                const old = Temporary(), right = Temporary();
+                let value = (bitwise ? Bitwise : Shift)(n.operator.slice(0, -1), old, right);
+                if (type === "int") value = (cpp ? "mu_js::checked_int32(" : "MuJs.Runtime.CheckedInt32(") + value + ")";
+                // JS reads the old value before evaluating the RHS, including
+                // when the RHS reassigns this same variable. Evaluate it once.
+                const body = "double " + old + " = " + Expr(n.left) + "; double " + right + " = " + Expr(n.right) + "; return " + Expr(n.left) + " = " + value + ";";
+                return cpp ? "([&]() -> " + TargetType(type) + " { " + body + " }())" : "((System.Func<" + type + ">)(() => { " + body + " }))()";
+            }
             if (cpp && n.operator !== "=" && CppReferenceCollection(GetType(n.left), _context)) Fail("UNSUPPORTED_COLLECTION_OPERATOR", n.operator);
             const marker = Before(n.right);
             if (["Dictionaryclear", "Listclear", "Queueclear", "Stackclear"].includes(marker)) return Expr(n.left) + (cpp ? ".clear()" : ".Clear()");

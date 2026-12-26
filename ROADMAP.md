@@ -2,6 +2,19 @@
 
 # µJS2CS – Roadmap zum Multi-Target-Compiler
 
+## Ergänzung 26.12.2026: Rust/Wasm mit Klassen und Collections
+
+Lokal nach 0.5.3 implementiert: gemeinsamer annotierter Methoden-/Klassenumfang,
+Referenzcollections, µVary-Komposition und gebundene Callbacks, Wasm-Handle-ABI,
+UTF-16 und native Rust-Zielblöcke. Je sechs Millionen sfc32-Ausgaben in zwei
+Zustandsformen, kompletter Numerikkorpus und Collection-/Klassengates bestanden.
+Der skalare IR-Pfad bleibt erhalten; Klassen verwenden einen getrennten gebundenen
+Kompatibilitätspfad. Nicht veröffentlicht. Offen bleiben allgemeine Ownership-
+Optimierung/GC, vollständige ECMAScript-Semantik und Browser-/Engine-/Geräteabnahme.
+[Verbindlicher aktueller Vertrag](docs/compiler/rust-compatibility.de-DE.md).
+Die älteren Phasen unten sind historische Planung, keine Gegenbehauptung zum
+hier dokumentierten Implementierungsstand.
+
 ## Ergänzung 24.12.2026: Collection-Identität in 0.5.0 korrigiert
 
 Die [Collectionkorrektur](docs/compiler/collection-references.de-DE.md) behebt alle 22 ursprünglich reproduzierten Abweichungen durch geteilte, per Wert kopierte Handles für Arrays, Listen und Dictionaries. Parameter, lokale Aliase, Rückgaben, Unterarrays und Felder bewahren Identität/Lebensdauer. Das erweiterte Gate `npm run verify:collection-references` besteht mit 52/52 Fällen in JS/C#/MSVC/GCC, darunter Wachstum, Ersetzung und lokale Neubindung. Native C++-Typen/ABI ändern sich; Migration erforderlich. Paketstand 0.5.0. Offen bleiben Apple-/Unity-Abnahme, Performance im Spiel, allgemeine JS-Objekte, Queue/Stack-Identität, Engineobjekt-/Callback-Lifetime, Zyklen und weitere Sequenzierungsfragen.

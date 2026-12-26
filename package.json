@@ -1,6 +1,6 @@
 {
   "name": "gulp-mu-js2cs",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "keywords": [
     "javascript",
     "csharp",
@@ -15,7 +15,7 @@
     "webassembly",
     "wasm"
   ],
-  "description": "Comment-driven JavaScript translation to C# and C++20, with pure scalar Rust and WebAssembly targets, explicit types and executable shared logic.",
+  "description": "Comment-driven JavaScript translation to C#, C++20, Rust and WebAssembly, with annotated methods, composed classes and shared collections.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mamekudz/microJS2CS.git"
@@ -40,7 +40,22 @@
     "test/cpp-array-parameters.test.mjs",
     "test/fixtures/collection-reference-cases.mjs",
     "test/fixtures/array-parameter-cases.mjs",
-    "test/fixtures/numeric-cases.mjs"
+    "test/fixtures/numeric-cases.mjs",
+    "test/numeric-semantics.test.mjs",
+    "dev/verify-rust-all.mjs",
+    "dev/verify-rust-wasm.mjs",
+    "dev/verify-rust-collections.mjs",
+    "dev/verify-rust-classes.mjs",
+    "dev/verify-rust-compat.mjs",
+    "dev/verify-rust-numeric.mjs",
+    "dev/verify-rust-interop.mjs",
+    "test/rust-wasm.test.mjs",
+    "test/rust-compat.test.mjs",
+    "test/fixtures/rust-state-cases.mjs",
+    "test/fixtures/rust-class-cases.mjs",
+    "test/fixtures/rust-compat-cases.mjs",
+    "test/fixtures/rust-class-artifact.json",
+    "test/class-argument-types.test.mjs"
   ],
   "scripts": {
     "test": "node --test",
@@ -61,7 +76,8 @@
     "verify:collection-references": "node dev/verify-collection-references.mjs",
     "verify:rust-wasm": "node dev/verify-rust-wasm.mjs",
     "check:release": "node release-tools/check-package.mjs",
-    "prepack": "npm run check:release"
+    "prepack": "npm run check:release",
+    "verify:rust-all": "node dev/verify-rust-all.mjs"
   },
   "engines": {
     "node": ">=20"

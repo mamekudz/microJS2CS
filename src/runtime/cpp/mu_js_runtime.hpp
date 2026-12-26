@@ -67,6 +67,10 @@ namespace mu_js {
     };
 
     inline std::int32_t to_int32(double value) {
+        // The range check excludes NaN/infinity and makes the int64 cast safe.
+        // C++20 integer narrowing is modulo 2^32; the first cast truncates toward zero.
+        if (value > -9007199254740992.0 && value < 9007199254740992.0)
+            return static_cast<std::int32_t>(static_cast<std::int64_t>(value));
         if (!std::isfinite(value) || value == 0.0) return 0;
         double integer = std::fmod(std::trunc(value), 4294967296.0);
         if (integer < 0.0) integer += 4294967296.0;

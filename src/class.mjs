@@ -2,10 +2,11 @@ import { CppParameterAttribute } from "./backends/cpp-parameters.mjs";
 import { parse } from "acorn";
 import { ConvertMethodSource, Fail, Name, Type } from "./source.mjs";
 import { CppType, CppParameterType, CppReferenceCollection } from "./cpp-types.mjs";
+import { EmitRustClass } from "./backends/rust-class.mjs";
 
 /** Lower a µVary class artifact. Composition and qualified method ownership stay with µVary. */
 export function ConvertClass(_artifact, _options = {}) {
-    if (["rust", "wasm"].includes(_options.target)) Fail("UNSUPPORTED_TARGET_SUBSET", "Rust/WebAssembly class artifacts are not implemented; use pure scalar ConvertMethodSource.");
+    const rust = ["rust", "wasm"].includes(_options.target);
     const metadata = _artifact?.metadata;
     if (!metadata || typeof _artifact.annotatedSource !== "string") Fail("INVALID_CLASS_ARTIFACT");
     const className = Name(metadata.className);
@@ -70,7 +71,7 @@ export function ConvertClass(_artifact, _options = {}) {
         }
     }
     const staticMembers = [...new Set([...fields, ...methods].filter(([, value]) => value.static).map(([name]) => name).concat(_artifact.staticBindings ?? []))];
-    const context = { ..._options, className, types, staticMembers, instanceMethods: [...methods].filter(([, m]) => !m.static).map(([name]) => name), variants: _options.variants ?? (cpp ? ["CPP"] : ["UCS"]) };
+    const context = { ..._options, className, types, methodSignatures: metadata.signatures, staticMembers, instanceMethods: [...methods].filter(([, m]) => !m.static).map(([name]) => name), variants: _options.variants ?? (cpp ? ["CPP"] : ["UCS"]) };
     const TargetType = type => cpp ? CppType(type, context) : Type(type);
     const ParameterType = type => cpp ? CppParameterType(type, context) : Type(type);
     const ConvertValue = (value, type) => {
@@ -94,6 +95,11 @@ export function ConvertClass(_artifact, _options = {}) {
             fields.set(name, { static: false, value: null });
         }
     }
+    if(rust) return EmitRustClass({className,constructor,fields,methods,types,context:{...context,variants:_options.variants??(_options.target==='wasm'?['RUST','WASM']:['RUST'])},read:Read,
+        convert:(name,source,options)=>{
+            try{return ConvertMethodSource(name,_artifact.sourceOrigins?.[name]&&!_options.targetMethods?.[name]?_MatchedSource(_artifact.sourceOrigins[name],source):source,options);}
+            catch(error){error.method=name;throw error;}
+        },fail:Fail});
     const lines = cpp ? ["#pragma once", '#include "mu_js_runtime.hpp"', ...["algorithm", "cmath", "cstdint", "deque", "functional", "map", "string", "utility", "vector"].map(h => "#include <" + h + ">")]
         : [...new Set(["System", "System.Collections.Generic", ...(metadata.usings ?? []), ...(_options.usings ?? [])])].map(u => "using " + Type(u) + ";");
     lines.push(cpp ? "class " + className + " {\npublic:" : "public partial class " + className + " {");

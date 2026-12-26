@@ -1,4 +1,11 @@
+**Aktueller Stand in 0.6.0:** Methoden, Klassen, Collections und Wasm-Handle-ABI sind implementiert und nativ geprüft. [Verbindlicher aktueller Umfang und Abnahme](rust-compatibility.de-DE.md). Die folgenden datierten Abschnitte beschreiben frühere Implementierungs- bzw. Planungsstände; deren Einschränkung auf Skalare gilt nicht mehr für den lokalen Stand.
+
 # Rust-Backend: Konzept und Abnahme
+
+Ergänzung 26.12.2026: Die lokale Erweiterung nach 0.5.3 unterstützt jetzt skalare
+Schleifen, Zuweisungen und JS-Bitoperationen. Annotierter sfc32-Kern mit 3 × 1 Mio.
+Ausgaben je Rust/Wasm gegen JS geprüft. Arrays, Klassen, Ownership für Objektgraphen
+und die weitergehenden Entwürfe unten bleiben offen. [Aktueller Vertrag](rust-wasm.de-DE.md).
 
 Stand: 21.12.2026. **Skalares Rust-/Wasm-Backend in 0.4.0 implementiert; die weitergehenden Entwürfe unten bleiben geplant.** [Ausführbarer Umfang und Abnahme](rust-wasm.de-DE.md). Rust ergänzt denselben geprüften IR-Teilumfang. Es definiert keine neue Bedeutung für die gemeinsame JS-Quelle.
 

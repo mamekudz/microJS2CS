@@ -2,6 +2,54 @@
   "releases": [
     {
       "main": 0,
+      "minor": 6,
+      "revision": 0,
+      "date": "2026-12-26 18:37",
+      "beta": false,
+      "info": [
+        "Extend Rust and WebAssembly conversion with annotated classes, shared collections, UTF-16 strings, bound callbacks and checked host handles.<context=\"release info\"/>",
+        "Preserve the scalar Rust path and existing C# and C++ interfaces; add the RustRuntimeSource export and native archive acceptance tests.<context=\"release info\"/>",
+        "Correct README character encoding and include the English release history; document migration, ownership and platform limits.<context=\"release info\"/>",
+        "Apply declared parameter types to arithmetic arguments of known class methods in C# and C++; preserve checked integer conversion.<context=\"release info\"/>",
+        "Compile the isolated archive-consumer C# smoke test with an explicit source list, excluding installed package fixtures.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
+      "minor": 5,
+      "revision": 3,
+      "date": "2026-12-25 14:00",
+      "beta": false,
+      "info": [
+        "Preserve JavaScript coercion and single evaluation for compound bitwise assignments on typed numeric identifiers.<context=\"release info\"/>",
+        "Check computed numeric array and list indices at native access boundaries while preserving dictionary keys.<context=\"release info\"/>",
+        "Verify native bitwise and index regressions against JavaScript, including nested arrays and invalid numeric indices.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
+      "minor": 5,
+      "revision": 2,
+      "date": "2026-12-25 13:02",
+      "beta": false,
+      "info": [
+        "Preserve JavaScript coercion, evaluation order and expression values for compound shifts on typed numeric identifiers.<context=\"release info\"/>",
+        "Reject unsupported compound-shift destinations and verify native numeric regressions against JavaScript.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
+      "minor": 5,
+      "revision": 1,
+      "date": "2026-12-24 12:05",
+      "beta": false,
+      "info": [
+        "Speed up guarded C++20 ToInt32 conversions while retaining the fallback for large and non-finite values.<context=\"release info\"/>",
+        "Add binary64 conversion boundary coverage and verify native numeric and array results against JavaScript.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
       "minor": 5,
       "revision": 0,
       "date": "2026-12-24 11:25",

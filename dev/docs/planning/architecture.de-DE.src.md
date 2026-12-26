@@ -1,5 +1,7 @@
 # Gemeinsame Compiler-Architektur
 
+**Aktueller Stand in 0.6.0:** Methoden, Klassen, Collections und Wasm-Handle-ABI sind implementiert und nativ geprüft. [Verbindlicher aktueller Umfang und Abnahme](rust-compatibility.de-DE.md). Die folgenden datierten Abschnitte beschreiben frühere Implementierungs- bzw. Planungsstände; deren Einschränkung auf Skalare gilt nicht mehr für den lokalen Stand.
+
 Stand: 21.12.2026. Die Gesamtarchitektur bleibt ein **Entwurf**. Auf den anschließenden Nutzerauftrag ist jetzt ein erster interner IR-Schritt für reine skalare Methoden implementiert, ohne Änderung der öffentlichen API. Der genaue Teilumfang und seine Grenzen stehen in [Gemeinsame IR, Schritt 1](ir.de-DE.md). Andere Methoden behalten den bestehenden Konvertierungspfad; eine vollständige Migration wird hier nicht behauptet.
 
 ## Verarbeitungskette und Verantwortlichkeiten

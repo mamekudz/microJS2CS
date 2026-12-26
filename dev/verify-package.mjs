@@ -19,7 +19,7 @@ assert.equal(installed.version, version);
 await writeFile(join(directory, "smoke.mjs"), `import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import * as api from "gulp-mu-js2cs";
-assert.deepEqual(Object.keys(api), ["ConvertClass", "ConvertMethod", "ConvertMethodSource", "CppRuntimeHeader", "CsRuntimeSource", "SelectSource"]);
+assert.deepEqual(Object.keys(api), ["ConvertClass", "ConvertMethod", "ConvertMethodSource", "CppRuntimeHeader", "CsRuntimeSource", "RustRuntimeSource", "SelectSource"]);
 function Scale(_value) {
     //@CS:{types:{_value:"double",factor:"double"},returnType:"double"}
     const factor = 2;
@@ -37,8 +37,10 @@ console.log("Installed archive: public ESM import and both metadata spellings pa
 const { readFile } = await import("node:fs/promises");
 assert.match(await readFile(api.CppRuntimeHeader, "utf8"), /namespace mu_js/);
 assert.match(await readFile(api.CsRuntimeSource, "utf8"), /namespace MuJs/);
+assert.match(await readFile(api.RustRuntimeSource, "utf8"), /pub mod mu_js/);
 assert.match(api.ConvertMethodSource("Round", "function(\/*#double*\/_value)\/*#double*\/{return Math.round(_value);}", { target: "cpp" }), /mu_js::round/);
 `);
 execFileSync(process.execPath, ["smoke.mjs"], { cwd: directory, stdio: "inherit", windowsHide: true });
-await writeFile(join(directory, "Packed.csproj"), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>');
-console.log("Compile packed output: dotnet build " + directory);
+await writeFile(join(directory, "Packed.csproj"), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup><Compile Include="Packed.cs" /></ItemGroup></Project>');
+execFileSync("dotnet", ["build", "--nologo"], { cwd: directory, stdio: "inherit", windowsHide: true });
+console.log("Installed archive: generated C# compiled successfully in " + directory);

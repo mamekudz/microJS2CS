@@ -1,4 +1,20 @@
-> This README describes 0.5.0. For a supplied local archive, use `npm install --save-dev ./gulp-mu-js2cs-0.5.0.tgz`. Registry installation requires that version to be published.
+> This README describes 0.6.0. For a supplied local archive, use `npm install --save-dev ./gulp-mu-js2cs-0.6.0.tgz`. Registry installation requires that version to be published.
+
+## Rust und WebAssembly
+
+**Version 0.6.0 übernimmt den annotierten Methoden-/Klassenvertrag einschließlich Collections.** Rust und Wasm unterstützen Schleifen, Zuweisungen, 32-Bit-Operationen, UTF-16-Strings, Arrays/verschachtelte Arrays, Listen, Dictionaries, Queue/Stack sowie µVary-Klassen mit Feldern, statischen Mitgliedern, gebundenen Callbacks und Standardargumenten. Im veröffentlichten npm-Paket 0.5.3 steckt noch der frühere skalare Teilumfang.
+
+`ConvertMethodSource(name, source, {target: 'rust'})` und `{target: 'wasm'}` liefern **Rust-Quelltext**. rustc erzeugt daraus die native Ausgabe bzw. WebAssembly. Auch `ConvertClass` akzeptiert beide Ziele. Für Klassen/Collections die mitgelieferte `RustRuntimeSource` einmal einbinden; zusammengehörige aufrufende Methoden einheitlich mit `rustCompatibility: true` erzeugen. Native Referenzen verwenden geteilte `mu_js::Value`-Handles, Wasm geprüfte u32-Handles mit expliziter Freigabe. Text-API und C#/C++-ABI bleiben erhalten.
+
+Natives Rust und echtes Wasm in Node bestehen jeweils **sechs Millionen sfc32-Ausgaben gegen JavaScript**, verteilt auf skalaren und gemeinsamen Arrayzustand, den vollständigen Numerikkorpus mit 5.847 Fällen, 51 Collectionfälle, Klassen-/Kompositions-/Lebensdauertests und weitere Kontrollfluss-/ABI-Tests. Ausführen mit `npm run verify:rust-all`. [Vollständiger Umfang, Beispiele, Ownership, Fehler und Abnahme](docs/compiler/rust-compatibility.de-DE.md).
+
+Der Konverter bleibt begrenzt: allgemeine Closures, Async, dynamische Prototypen, beliebige zyklische Heaps und automatische Browser-/Engineadapter gehören nicht zum Vertrag. Transzendente Math-Funktionen versprechen keine Bitgleichheit auf jedem Host. Browser-, Apple-/Unity- und Performanceabnahme bleiben offen.
+
+**Version 0.5.3:** Bitzuweisungen (`&=`, `|=`, `^=`) auf typisierten `double`-/`int`-Bezeichnern erhalten JS-Konvertierung und Auswertungsreihenfolge. Berechnete numerische Array-/Listenindizes werden in C# und C++ auf int32 geprüft; Dictionary-Schlüssel bleiben unverändert. Brüche und nichtendliche Indizes werden abgelehnt statt abgeschnitten. Siehe [Numerikvertrag und native Tests](docs/compiler/numeric-semantics.de-DE.md). Das veröffentlichte Paket 0.5.2 enthält diese Änderungen noch nicht.
+
+**Version 0.5.2:** Shift-Zuweisungen (`<<=`, `>>=`, `>>>=`) auf typisierten `double`-/`int`-Bezeichnern erhalten jetzt JS-Zahlenkonvertierung und Auswertungsreihenfolge. Array-/Property-Ziele werden ausdrücklich abgelehnt. Siehe [Numerikvertrag](docs/compiler/numeric-semantics.de-DE.md). Das frühere Archiv 0.5.1 enthält diese Korrektur nicht.
+
+Version 0.5.1 ergänzt einen begrenzten ToInt32-Schnellpfad ohne API-/ABI-Wechsel gegenüber 0.5.0. Native Numerik- und Arrayregressionen bestehen in C#, MSVC und GCC; siehe [Numeriknachweis](docs/compiler/numeric-semantics.de-DE.md).
 
 ## Deutsch
 
@@ -17,7 +33,7 @@ Alle 22 Befunde der Collectionprüfung sind in 0.5.0 behoben; 52 native Identit�
 - **Variable Objekte für mehrere Ziele erzeugen.** Modellkomposition mit µVary, Buildvarianten mit µBuildFilter und Methoden-/Klassenerzeugung mit µJS2CS in einer automatisierten Node.js- oder Gulp-Pipeline verbinden.
 - **Coding-Agenten eine gemeinsame Arbeitsgrundlage geben.** Eine KI kann gemeinsame Logik, explizite Annotationen und Zielausnahmen zusammen bearbeiten. Native Tests machen Änderungen sprachübergreifend prüfbar. Das kann doppelte Pflege reduzieren; ein gemessener Produktivitätsvorteil wird daraus nicht abgeleitet.
 
-C#- und C++20-Erzeugung sind für den dokumentierten Teilumfang bereits implementiert. Rust und WebAssembly sind in 0.4.0 für den reinen Number64/Boolean-Teilumfang implementiert; siehe [Umfang, ABI und ausführbares Beispiel](docs/compiler/rust-wasm.de-DE.md). Native Blöcke unterstützt der Konverter selbst; der optionale BuildFilter ergänzt Buildauswahl und erhält die Annotationen bei der Vorverarbeitung.
+C#- und C++20-Erzeugung sind für den dokumentierten Teilumfang bereits implementiert. Rust und WebAssembly unterstützen lokal zusätzlich die oben beschriebene Klassen-/Collection-Erweiterung; siehe [Umfang, ABI und ausführbares Beispiel](docs/compiler/rust-wasm.de-DE.md). Native Blöcke unterstützt der Konverter selbst; der optionale BuildFilter ergänzt Buildauswahl und erhält die Annotationen bei der Vorverarbeitung.
 
 ## Aufgabe, Plattformen und Nachweis
 
@@ -26,7 +42,7 @@ C#- und C++20-Erzeugung sind für den dokumentierten Teilumfang bereits implemen
 | Build-Host | Node.js 20+, ohne IDE nutzbar | Frische Paketbeispiele unter Windows x64; kein neuer macOS-/Linux-Hostlauf |
 | Ein-/Ausgabe | Annotiertes JavaScript → C#-/C++20-Methoden und Klassen | npm 0.3.0; Typmarker vor der Konvertierung erhalten |
 | Ausführung | JS-Vergleich mit .NET 10 und MSVC C++20 `/fp:strict` | Native Regressionen; lokal in 0.3.1 zusätzlich 3 × 1.000.000 sfc32-Ausgaben mit .NET, MSVC und GCC/UBSan; siehe [Abnahme](docs/compiler/numeric-semantics.de-DE.md) |
-| Engines / weitere Ziele | Unity, Unreal, Android, iOS, Konsolen, Rust, Wasm | Kein vollständiger Engine-/Mobile-Port belegt; Rust/Wasm-Skalarmethoden separat geprüft |
+| Engines / weitere Ziele | Unity, Unreal, Android, iOS, Konsolen, Rust, Wasm | Kein vollständiger Engine-/Mobile-Port belegt; Rust/Wasm-Methoden, Klassen und Collections separat geprüft |
 
 ## Automatische Übersetzung: Schnellstart
 
@@ -151,7 +167,7 @@ Die bearbeitbare Handbuchquelle liegt in `dev/docs/handbook/de-DE.src.docx`. Inh
 
 ## Weiterentwicklung: C++, gemeinsame Architektur und Rust
 
-Version 0.2.0 ergänzt `ConvertMethodSource` und `ConvertClass` für C# und Standard-C++20 sowie kleine mitgelieferte Kompatibilitätsbibliotheken. Erste gemeinsame Klassentests bestehen in beiden Zielsprachen. C++ ist noch in Entwicklung. Eine erste gemeinsame geprüfte IR verarbeitet reine `double`-/`bool`-Methoden für C# und C++20; vollständige JS-Semantik und Ownership-Analyse fehlen weiterhin. Rust und WebAssembly sind geplant. Die bestehenden DOCX-/PDF-Handbücher beschreiben weiterhin die ConvertMethod-Basis aus 0.1.0; die mitgelieferte Dokumentation unter docs/compiler beschreibt die Erweiterungen in 0.2.0.
+Version 0.2.0 ergänzt `ConvertMethodSource` und `ConvertClass` für C# und Standard-C++20 sowie kleine mitgelieferte Kompatibilitätsbibliotheken. Erste gemeinsame Klassentests bestehen in beiden Zielsprachen. C++ ist noch in Entwicklung. Eine erste gemeinsame geprüfte IR verarbeitet reine `double`-/`bool`-Methoden für C# und C++20; vollständige JS-Semantik und Ownership-Analyse fehlen weiterhin. Rust und WebAssembly haben eine skalare und eine Klassen-/Collection-Implementierung; siehe den eigenen Abschnitt oben. Die bestehenden DOCX-/PDF-Handbücher beschreiben weiterhin die ConvertMethod-Basis aus 0.1.0; die mitgelieferte Dokumentation unter docs/compiler beschreibt die Erweiterungen in 0.2.0.
 
 Paketname und bestehende API bleiben erhalten. µJS2Native ist nur eine langfristige Namensoption. Die [Roadmap](https://github.com/mamekudz/microJS2CS/blob/main/ROADMAP.md), [Bestandsaufnahme](https://github.com/mamekudz/microJS2CS/blob/main/docs/compiler/assessment.de-DE.md), [Kompatibilitätsmatrix mit Entwicklungsbeispielen](https://github.com/mamekudz/microJS2CS/blob/main/docs/compiler/compatibility.de-DE.md) und [Wettbewerbsanalyse](https://github.com/mamekudz/microJS2CS/blob/main/docs/compiler/competition.de-DE.md) unterscheiden Implementierung und Planung. `npm run verify:vary` erzeugt die neuen C#-/C++-Prüfprojekte; `npm run docs:planning` aktualisiert die Planungsdokumentation aus ihren deutschen Pflegequellen.
 
@@ -182,7 +198,7 @@ const cpp = ConvertMethodSource("Half", Half.toString(), { target: "cpp" });
 
 MIT, copyright (c) 2026 Meinolf Amekudzi. See [LICENSE](LICENSE).
 
-## 0.4.0 - Rust / WebAssembly
+## 0.4.0 - Rust / WebAssembly (historischer Releaseumfang)
 
 `ConvertMethodSource(name, source, { target: "rust" })` liefert eine native Rust-Funktion. `{ target: "wasm" }` liefert Rust-Quelltext mit einer skalaren WebAssembly-Exporthülle; rustc erzeugt daraus ein echtes `.wasm`-Modul. Beide Ziele akzeptieren den reinen Number64/Boolean-IR-Teilumfang. Klassen, Mutationen und native Blöcke sind noch nicht unterstützt. [Befehle, ABI und Abnahme](docs/compiler/rust-wasm.de-DE.md): je 1.619 Vergleiche mit JavaScript sowie vier zusätzliche boolesche Wasm-ABI-Prüfungen bestanden. WebAssembly wurde in Node ausgeführt; eine Browserabnahme wird nicht behauptet.
 

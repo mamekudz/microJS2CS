@@ -1,0 +1,60 @@
+{
+  "version": "0.6.0",
+  "status": "passed",
+  "environment": {
+    "platform": "win32",
+    "arch": "x64",
+    "node": "v22.19.0"
+  },
+  "unit": {
+    "passed": 371,
+    "failed": 0,
+    "skipped": 0
+  },
+  "rustWasm": {
+    "gates": 6,
+    "scalarObservationsPerTarget": 3017822,
+    "sharedArraySfc32PerTarget": 3000000,
+    "numericCasesPerTarget": 5847,
+    "rejectedNumericBoundariesPerTarget": 9,
+    "collectionCases": 51,
+    "compatibilityCases": 26,
+    "classesCallbacksAndHandles": "passed",
+    "installedArchive": "passed"
+  },
+  "csCpp": {
+    "numericObservationsPerTarget": 3005849,
+    "targets": [
+      "dotnet",
+      "msvc",
+      "gcc-ubsan"
+    ],
+    "collectionReferenceCases": 52,
+    "arrayObservationsPerTarget": 150007,
+    "irCasesPerTarget": 539,
+    "examplesAndComposition": "passed",
+    "handoffObservationsPerTarget": 21,
+    "installedArchiveNumerics": "passed"
+  },
+  "limits": [
+    "Clang not installed in the WSL test environment",
+    "Apple, Unity/IL2CPP, browser and performance acceptance not performed",
+    "Historical game-source acceptance is optional and not part of this release gate"
+  ],
+  "sourceSha256": {
+    "src/backends/cpp-parameters.mjs": "2e0a36e64bb7dc6c342ed015f2a3370828f98786c60a77d990d258d8c87c9347",
+    "src/backends/pure.mjs": "71292df162d49876ea6da961de44ce5284ccf22c6e60d2106b7b43ef8a5609d4",
+    "src/backends/rust-class.mjs": "031f6a2193a1436a8ee5152e2b143bbe58416fbfcc30b72741b4039ffaf1186a",
+    "src/backends/rust-compat.mjs": "87b4654ea61c996e26a286297ece62eaa8b1f1815d8b3680e172e1bed161fd49",
+    "src/backends/rust.mjs": "7b7f9718e9109da460cd4dbc103ce15124b97a088e1c88e8567f00c30cfbece5",
+    "src/class.mjs": "bd503efc1bc655d33c1a2e9d66b5d99265a44e4ee07ede5a031de586f0012e33",
+    "src/cpp-types.mjs": "76d28526bbd3d2977e5e95fe2e8d33f9f1ef741a38d00faaaab51b0866969b76",
+    "src/index.mjs": "67e4861200534ea1c9e8d7baa98e7404eb43fa8b7d67faca82cf941456fe5c8d",
+    "src/ir/pure.mjs": "8ac92cfabd4b8c77fdbfd79b1438f9de5a8a1a4d987fe97d985759ee2a906ceb",
+    "src/runtime/cpp/mu_js_runtime.hpp": "1e12add320b76ab1413300142a43c186f85f2f070a36b2c5c7385f45e71374a0",
+    "src/runtime/cs/MuJsRuntime.cs": "9ce57d9fb024827ed9fb6a43ba3e22b59b49837e3b71ba0b71ed63946e8b4f56",
+    "src/runtime/rust/mu_js_runtime.rs": "44f57c26e6daead6698524cbcbd24254efd90ba9f1f9629e22091f934b1a4bc1",
+    "src/source-artifact.mjs": "691ad07bc372d32ff4d5df22a1345f2908cda409b4738914eea283173fad0d8e",
+    "src/source.mjs": "7fd231dfadcbaefdeb688afb5f0469ff1d60bfdc72e9fba8bd4f76401cc11763"
+  }
+}

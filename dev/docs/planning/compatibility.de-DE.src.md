@@ -1,3 +1,5 @@
+**Aktueller Stand in 0.6.0:** Methoden, Klassen, Collections und Wasm-Handle-ABI sind implementiert und nativ geprüft. [Verbindlicher aktueller Umfang und Abnahme](rust-compatibility.de-DE.md). Die folgenden datierten Abschnitte beschreiben frühere Implementierungs- bzw. Planungsstände; deren Einschränkung auf Skalare gilt nicht mehr für den lokalen Stand.
+
 # Kompatibilitätsmatrix und Entwicklungs-APIs
 
 **Aktualisierung 24.12.2026, Paketstand 0.5.0:** Arrays, Listen und Dictionaries verwenden nun durchgängig geteilte C++-Handles; 52/52 native Identitäts-/Lebensdauerproben bestehen in JS/C#/MSVC/GCC. Das ändert die erzeugten C++-Typen/ABI, nicht die Text-API oder C#-Typen. [Verbindlicher aktueller Collectionvertrag und Migration](collection-references.de-DE.md). Die folgende Matrix beschreibt den historischen 0.2.0-Stand; deren allgemeine offenen Ownership-/Callback-Fragen sind damit nicht vollständig erledigt.

@@ -1,0 +1,919 @@
+{
+  "source": "export default function CreateModelClass(__muEnvironment = {}) {\nfor(const name of [])if(!Object.prototype.hasOwnProperty.call(__muEnvironment,name))throw new Error(\"Missing engine binding: \"+name);\n\n\nfunction OxydObject(_landscape){\n//@UCS:{\"className\":\"OxydObject\",\"types\":{\"OnIntoLife\":\"METH_BOOL\",\"value\":\"int\",\"OnCommand\":\"METH_INT_INT_7\",\"other\":\"int\",\"OnIntoMorph\":\"METH_BOOL\",\"modelId\":\"int\",\"MODELID_MAP\":\"Dictionary<int,int>\",\"MODELID_NAMES\":\"Dictionary<string,int>\",\"MODELID_VERSIONS\":\"Dictionary<int,double>\",\"MODELID_STRVERSIONS\":\"Dictionary<int,string>\",\"MODELID_DEPS\":\"Dictionary<int,int[]>\",\"MODELID_ISUNIQUE\":\"bool[]\",\"STDLAYERS_BY_MODELID\":\"int[]\",\"OXOBJID_NONE\":\"const int\",\"OXOBJID_BASE\":\"const int\",\"OXOBJID_LEFT\":\"const int\",\"OXOBJID_RIGHT\":\"const int\",\"OXOBJID_CONCRETE\":\"const int\",\"intoLifeMeths\":\"METH_BOOL_OXYDOBJECT[]\",\"intoMorphMeths\":\"METH_BOOL_OXYDOBJECT_INT[]\",\"TILESERIES\":\"Dictionary<string,int>\",\"SPRITESERIES\":\"Dictionary<string,int>\",\"CONFIGFORMSPRITESERIES\":\"Dictionary<string,int>\"},\"usings\":[],\"casts\":{}}\nthis[\"OnIntoLife\"]=this.None_OnIntoLife;\nthis[\"value\"]=1;\nthis[\"OnCommand\"]=this.None_OnCommand;\nthis[\"other\"]=3;\nthis[\"OnIntoMorph\"]=this.None_OnIntoMorph;\nthis[\"modelId\"]=0;\n}\nOxydObject.prototype[\"None_OnIntoLife\"]=(function()/*#bool*/{return false;}\n);\nOxydObject[\"None_StaticOnIntoLifeMeth\"]=OxydObject.prototype[\"None_StaticOnIntoLifeMeth\"]=(function None_StaticOnIntoLifeMeth(/*#OxydObject*/_oxydObject)/*#bool*/{\n_oxydObject.OnIntoLife=_oxydObject.None_OnIntoLife;return _oxydObject.OnIntoLife();\n}\n);\nOxydObject.prototype[\"None_OnIntoMorph\"]=(function()/*#bool*/{return false;}\n);\nOxydObject[\"None_StaticOnIntoMorphMeth\"]=OxydObject.prototype[\"None_StaticOnIntoMorphMeth\"]=(function None_StaticOnIntoMorphMeth(/*#OxydObject*/_oxydObject,/*#int*/_toModelId)/*#bool*/{\nif(_oxydObject.None_OnIntoMorph()){_oxydObject.OnIntoMorph=_oxydObject.None_OnIntoMorph;_oxydObject.modelId=_toModelId;return true;};return false;\n}\n);\nOxydObject.prototype[\"Base_OnIntoLife\"]=(function()/*#bool*/{return false;}\n);\nOxydObject[\"Base_StaticOnIntoLifeMeth\"]=OxydObject.prototype[\"Base_StaticOnIntoLifeMeth\"]=(function Base_StaticOnIntoLifeMeth(/*#OxydObject*/_oxydObject)/*#bool*/{\n_oxydObject.OnIntoLife=_oxydObject.Base_OnIntoLife;return _oxydObject.OnIntoLife();\n}\n);\nOxydObject.prototype[\"Base_OnIntoMorph\"]=(function()/*#bool*/{return false;}\n);\nOxydObject[\"Base_StaticOnIntoMorphMeth\"]=OxydObject.prototype[\"Base_StaticOnIntoMorphMeth\"]=(function Base_StaticOnIntoMorphMeth(/*#OxydObject*/_oxydObject,/*#int*/_toModelId)/*#bool*/{\nif(_oxydObject.Base_OnIntoMorph()){_oxydObject.OnIntoMorph=_oxydObject.Base_OnIntoMorph;_oxydObject.modelId=_toModelId;return true;};return false;\n}\n);\nOxydObject.prototype[\"Base_Change\"]=(function(/*#int*/v){this.value=v;}\n);\nOxydObject.prototype[\"Base_OnCommand\"]=(function(/*#int*/v=7)/*#int*/{return v+this.value;}\n);\nOxydObject.prototype[\"Left_OnIntoLife\"]=(function()/*#bool*/{return false;}\n);\nOxydObject[\"Left_StaticOnIntoLifeMeth\"]=OxydObject.prototype[\"Left_StaticOnIntoLifeMeth\"]=(function Left_StaticOnIntoLifeMeth(/*#OxydObject*/_oxydObject)/*#bool*/{\n_oxydObject.OnIntoLife=_oxydObject.Left_OnIntoLife;return _oxydObject.OnIntoLife();\n}\n);\nOxydObject.prototype[\"Left_OnIntoMorph\"]=(function()/*#bool*/{return false;}\n);\nOxydObject[\"Left_StaticOnIntoMorphMeth\"]=OxydObject.prototype[\"Left_StaticOnIntoMorphMeth\"]=(function Left_StaticOnIntoMorphMeth(/*#OxydObject*/_oxydObject,/*#int*/_toModelId)/*#bool*/{\nif(_oxydObject.Left_OnIntoMorph()){_oxydObject.OnIntoMorph=_oxydObject.Left_OnIntoMorph;_oxydObject.modelId=_toModelId;return true;};return false;\n}\n);\nOxydObject.prototype[\"Right_OnIntoLife\"]=(function()/*#bool*/{return false;}\n);\nOxydObject[\"Right_StaticOnIntoLifeMeth\"]=OxydObject.prototype[\"Right_StaticOnIntoLifeMeth\"]=(function Right_StaticOnIntoLifeMeth(/*#OxydObject*/_oxydObject)/*#bool*/{\n_oxydObject.OnIntoLife=_oxydObject.Right_OnIntoLife;return _oxydObject.OnIntoLife();\n}\n);\nOxydObject.prototype[\"Right_OnIntoMorph\"]=(function()/*#bool*/{return false;}\n);\nOxydObject[\"Right_StaticOnIntoMorphMeth\"]=OxydObject.prototype[\"Right_StaticOnIntoMorphMeth\"]=(function Right_StaticOnIntoMorphMeth(/*#OxydObject*/_oxydObject,/*#int*/_toModelId)/*#bool*/{\nif(_oxydObject.Right_OnIntoMorph()){_oxydObject.OnIntoMorph=_oxydObject.Right_OnIntoMorph;_oxydObject.modelId=_toModelId;return true;};return false;\n}\n);\nOxydObject.prototype[\"Concrete_OnIntoLife\"]=(function()/*#bool*/{this.Base_Change(this.other+3);this.OnCommand=this.Base_OnCommand;return true;}\n);\nOxydObject[\"Concrete_StaticOnIntoLifeMeth\"]=OxydObject.prototype[\"Concrete_StaticOnIntoLifeMeth\"]=(function Concrete_StaticOnIntoLifeMeth(/*#OxydObject*/_oxydObject)/*#bool*/{\n_oxydObject.OnIntoLife=_oxydObject.Concrete_OnIntoLife;return _oxydObject.OnIntoLife();\n}\n);\nOxydObject.prototype[\"Concrete_OnIntoMorph\"]=(function()/*#bool*/{return this.value>0;}\n);\nOxydObject[\"Concrete_StaticOnIntoMorphMeth\"]=OxydObject.prototype[\"Concrete_StaticOnIntoMorphMeth\"]=(function Concrete_StaticOnIntoMorphMeth(/*#OxydObject*/_oxydObject,/*#int*/_toModelId)/*#bool*/{\nif(_oxydObject.Concrete_OnIntoMorph()){_oxydObject.OnIntoMorph=_oxydObject.Concrete_OnIntoMorph;_oxydObject.modelId=_toModelId;return true;};return false;\n}\n);\nOxydObject.prototype[\"None_OnCommand\"]=(function None_OnCommand(/*#int*/v)/*#int*/{\nreturn 0;\n}\n);\nOxydObject[\"InitModels\"]=OxydObject.prototype[\"InitModels\"]=(function(){\n\n}\n);\nOxydObject[\"StartModels\"]=OxydObject.prototype[\"StartModels\"]=(function(){\n\n}\n);\nOxydObject[\"ExitModels\"]=OxydObject.prototype[\"ExitModels\"]=(function(){\n\n}\n);\nOxydObject[\"SetUpConfig\"]=OxydObject.prototype[\"SetUpConfig\"]=(function(/*#JObject*/_conf){\n\n}\n);\nOxydObject[\"MODELID_MAP\"]=OxydObject.prototype[\"MODELID_MAP\"]=({\"0\":0,\"1\":1,\"2\":2,\"3\":3,\"4\":4}\n);\nOxydObject[\"MODELID_NAMES\"]=OxydObject.prototype[\"MODELID_NAMES\"]=({\"None\":0,\"Base\":1,\"Left\":2,\"Right\":3,\"Concrete\":4}\n);\nOxydObject[\"MODELID_VERSIONS\"]=OxydObject.prototype[\"MODELID_VERSIONS\"]=({\"0\":0,\"1\":0,\"2\":0,\"3\":0,\"4\":0}\n);\nOxydObject[\"MODELID_STRVERSIONS\"]=OxydObject.prototype[\"MODELID_STRVERSIONS\"]=({\"0\":\"0\",\"1\":\"0\",\"2\":\"0\",\"3\":\"0\",\"4\":\"0\"}\n);\nOxydObject[\"MODELID_DEPS\"]=OxydObject.prototype[\"MODELID_DEPS\"]=({\"0\":[],\"1\":[],\"2\":[1],\"3\":[1],\"4\":[2,1,3]}\n);\nOxydObject[\"MODELID_ISUNIQUE\"]=OxydObject.prototype[\"MODELID_ISUNIQUE\"]=([false,false,false,false,false]\n);\nOxydObject[\"STDLAYERS_BY_MODELID\"]=OxydObject.prototype[\"STDLAYERS_BY_MODELID\"]=([0,0,0,0,0]\n);\nOxydObject[\"OXOBJID_NONE\"]=OxydObject.prototype[\"OXOBJID_NONE\"]=(0\n);\nOxydObject[\"OXOBJID_BASE\"]=OxydObject.prototype[\"OXOBJID_BASE\"]=(1\n);\nOxydObject[\"OXOBJID_LEFT\"]=OxydObject.prototype[\"OXOBJID_LEFT\"]=(2\n);\nOxydObject[\"OXOBJID_RIGHT\"]=OxydObject.prototype[\"OXOBJID_RIGHT\"]=(3\n);\nOxydObject[\"OXOBJID_CONCRETE\"]=OxydObject.prototype[\"OXOBJID_CONCRETE\"]=(4\n);\nOxydObject[\"intoLifeMeths\"]=OxydObject.prototype[\"intoLifeMeths\"]=([OxydObject[\"None_StaticOnIntoLifeMeth\"],OxydObject[\"Base_StaticOnIntoLifeMeth\"],OxydObject[\"Left_StaticOnIntoLifeMeth\"],OxydObject[\"Right_StaticOnIntoLifeMeth\"],OxydObject[\"Concrete_StaticOnIntoLifeMeth\"]]\n);\nOxydObject[\"intoMorphMeths\"]=OxydObject.prototype[\"intoMorphMeths\"]=([OxydObject[\"None_StaticOnIntoMorphMeth\"],OxydObject[\"Base_StaticOnIntoMorphMeth\"],OxydObject[\"Left_StaticOnIntoMorphMeth\"],OxydObject[\"Right_StaticOnIntoMorphMeth\"],OxydObject[\"Concrete_StaticOnIntoMorphMeth\"]]\n);\nOxydObject[\"TILESERIES\"]=OxydObject.prototype[\"TILESERIES\"]=({}\n);\nOxydObject[\"SPRITESERIES\"]=OxydObject.prototype[\"SPRITESERIES\"]=({}\n);\nOxydObject[\"CONFIGFORMSPRITESERIES\"]=OxydObject.prototype[\"CONFIGFORMSPRITESERIES\"]=({}\n);\nreturn OxydObject;\n}",
+  "annotatedSource": "export default function CreateModelClass(__muEnvironment = {}) {\n\nfunction OxydObject(_landscape){\n//@UCS:{\"className\":\"OxydObject\",\"types\":{\"OnIntoLife\":\"METH_BOOL\",\"value\":\"int\",\"OnCommand\":\"METH_INT_INT_7\",\"other\":\"int\",\"OnIntoMorph\":\"METH_BOOL\",\"modelId\":\"int\",\"MODELID_MAP\":\"Dictionary<int,int>\",\"MODELID_NAMES\":\"Dictionary<string,int>\",\"MODELID_VERSIONS\":\"Dictionary<int,double>\",\"MODELID_STRVERSIONS\":\"Dictionary<int,string>\",\"MODELID_DEPS\":\"Dictionary<int,int[]>\",\"MODELID_ISUNIQUE\":\"bool[]\",\"STDLAYERS_BY_MODELID\":\"int[]\",\"OXOBJID_NONE\":\"const int\",\"OXOBJID_BASE\":\"const int\",\"OXOBJID_LEFT\":\"const int\",\"OXOBJID_RIGHT\":\"const int\",\"OXOBJID_CONCRETE\":\"const int\",\"intoLifeMeths\":\"METH_BOOL_OXYDOBJECT[]\",\"intoMorphMeths\":\"METH_BOOL_OXYDOBJECT_INT[]\",\"TILESERIES\":\"Dictionary<string,int>\",\"SPRITESERIES\":\"Dictionary<string,int>\",\"CONFIGFORMSPRITESERIES\":\"Dictionary<string,int>\"},\"usings\":[],\"casts\":{}}\nthis[\"OnIntoLife\"]=this.None_OnIntoLife;\nthis[\"value\"]=1;\nthis[\"OnCommand\"]=this.None_OnCommand;\nthis[\"other\"]=3;\nthis[\"OnIntoMorph\"]=this.None_OnIntoMorph;\nthis[\"modelId\"]=0;\n}\nOxydObject.prototype[\"None_OnIntoLife\"]=(function()/*#bool*/{return false;}\n);\nOxydObject[\"None_StaticOnIntoLifeMeth\"]=OxydObject.prototype[\"None_StaticOnIntoLifeMeth\"]=(function None_StaticOnIntoLifeMeth(/*#OxydObject*/_oxydObject)/*#bool*/{\n_oxydObject.OnIntoLife=_oxydObject.None_OnIntoLife;return _oxydObject.OnIntoLife();\n}\n);\nOxydObject.prototype[\"None_OnIntoMorph\"]=(function()/*#bool*/{return false;}\n);\nOxydObject[\"None_StaticOnIntoMorphMeth\"]=OxydObject.prototype[\"None_StaticOnIntoMorphMeth\"]=(function None_StaticOnIntoMorphMeth(/*#OxydObject*/_oxydObject,/*#int*/_toModelId)/*#bool*/{\nif(_oxydObject.None_OnIntoMorph()){_oxydObject.OnIntoMorph=_oxydObject.None_OnIntoMorph;_oxydObject.modelId=_toModelId;return true;};return false;\n}\n);\nOxydObject.prototype[\"Base_OnIntoLife\"]=(function()/*#bool*/{return false;}\n);\nOxydObject[\"Base_StaticOnIntoLifeMeth\"]=OxydObject.prototype[\"Base_StaticOnIntoLifeMeth\"]=(function Base_StaticOnIntoLifeMeth(/*#OxydObject*/_oxydObject)/*#bool*/{\n_oxydObject.OnIntoLife=_oxydObject.Base_OnIntoLife;return _oxydObject.OnIntoLife();\n}\n);\nOxydObject.prototype[\"Base_OnIntoMorph\"]=(function()/*#bool*/{return false;}\n);\nOxydObject[\"Base_StaticOnIntoMorphMeth\"]=OxydObject.prototype[\"Base_StaticOnIntoMorphMeth\"]=(function Base_StaticOnIntoMorphMeth(/*#OxydObject*/_oxydObject,/*#int*/_toModelId)/*#bool*/{\nif(_oxydObject.Base_OnIntoMorph()){_oxydObject.OnIntoMorph=_oxydObject.Base_OnIntoMorph;_oxydObject.modelId=_toModelId;return true;};return false;\n}\n);\nOxydObject.prototype[\"Base_Change\"]=(function(/*#int*/v){this.value=v;}\n);\nOxydObject.prototype[\"Base_OnCommand\"]=(function(/*#int*/v=7)/*#int*/{return v+this.value;}\n);\nOxydObject.prototype[\"Left_OnIntoLife\"]=(function()/*#bool*/{return false;}\n);\nOxydObject[\"Left_StaticOnIntoLifeMeth\"]=OxydObject.prototype[\"Left_StaticOnIntoLifeMeth\"]=(function Left_StaticOnIntoLifeMeth(/*#OxydObject*/_oxydObject)/*#bool*/{\n_oxydObject.OnIntoLife=_oxydObject.Left_OnIntoLife;return _oxydObject.OnIntoLife();\n}\n);\nOxydObject.prototype[\"Left_OnIntoMorph\"]=(function()/*#bool*/{return false;}\n);\nOxydObject[\"Left_StaticOnIntoMorphMeth\"]=OxydObject.prototype[\"Left_StaticOnIntoMorphMeth\"]=(function Left_StaticOnIntoMorphMeth(/*#OxydObject*/_oxydObject,/*#int*/_toModelId)/*#bool*/{\nif(_oxydObject.Left_OnIntoMorph()){_oxydObject.OnIntoMorph=_oxydObject.Left_OnIntoMorph;_oxydObject.modelId=_toModelId;return true;};return false;\n}\n);\nOxydObject.prototype[\"Right_OnIntoLife\"]=(function()/*#bool*/{return false;}\n);\nOxydObject[\"Right_StaticOnIntoLifeMeth\"]=OxydObject.prototype[\"Right_StaticOnIntoLifeMeth\"]=(function Right_StaticOnIntoLifeMeth(/*#OxydObject*/_oxydObject)/*#bool*/{\n_oxydObject.OnIntoLife=_oxydObject.Right_OnIntoLife;return _oxydObject.OnIntoLife();\n}\n);\nOxydObject.prototype[\"Right_OnIntoMorph\"]=(function()/*#bool*/{return false;}\n);\nOxydObject[\"Right_StaticOnIntoMorphMeth\"]=OxydObject.prototype[\"Right_StaticOnIntoMorphMeth\"]=(function Right_StaticOnIntoMorphMeth(/*#OxydObject*/_oxydObject,/*#int*/_toModelId)/*#bool*/{\nif(_oxydObject.Right_OnIntoMorph()){_oxydObject.OnIntoMorph=_oxydObject.Right_OnIntoMorph;_oxydObject.modelId=_toModelId;return true;};return false;\n}\n);\nOxydObject.prototype[\"Concrete_OnIntoLife\"]=(function()/*#bool*/{this.Base_Change(this.other+3);this.OnCommand=this.Base_OnCommand;return true;}\n);\nOxydObject[\"Concrete_StaticOnIntoLifeMeth\"]=OxydObject.prototype[\"Concrete_StaticOnIntoLifeMeth\"]=(function Concrete_StaticOnIntoLifeMeth(/*#OxydObject*/_oxydObject)/*#bool*/{\n_oxydObject.OnIntoLife=_oxydObject.Concrete_OnIntoLife;return _oxydObject.OnIntoLife();\n}\n);\nOxydObject.prototype[\"Concrete_OnIntoMorph\"]=(function()/*#bool*/{return this.value>0;}\n);\nOxydObject[\"Concrete_StaticOnIntoMorphMeth\"]=OxydObject.prototype[\"Concrete_StaticOnIntoMorphMeth\"]=(function Concrete_StaticOnIntoMorphMeth(/*#OxydObject*/_oxydObject,/*#int*/_toModelId)/*#bool*/{\nif(_oxydObject.Concrete_OnIntoMorph()){_oxydObject.OnIntoMorph=_oxydObject.Concrete_OnIntoMorph;_oxydObject.modelId=_toModelId;return true;};return false;\n}\n);\nOxydObject.prototype[\"None_OnCommand\"]=(function None_OnCommand(/*#int*/v)/*#int*/{\nreturn 0;\n}\n);\nOxydObject[\"InitModels\"]=OxydObject.prototype[\"InitModels\"]=(function(){\n\n}\n);\nOxydObject[\"StartModels\"]=OxydObject.prototype[\"StartModels\"]=(function(){\n\n}\n);\nOxydObject[\"ExitModels\"]=OxydObject.prototype[\"ExitModels\"]=(function(){\n\n}\n);\nOxydObject[\"SetUpConfig\"]=OxydObject.prototype[\"SetUpConfig\"]=(function(/*#JObject*/_conf){\n\n}\n);\nOxydObject[\"MODELID_MAP\"]=OxydObject.prototype[\"MODELID_MAP\"]=({\"0\":0,\"1\":1,\"2\":2,\"3\":3,\"4\":4}\n);\nOxydObject[\"MODELID_NAMES\"]=OxydObject.prototype[\"MODELID_NAMES\"]=({\"None\":0,\"Base\":1,\"Left\":2,\"Right\":3,\"Concrete\":4}\n);\nOxydObject[\"MODELID_VERSIONS\"]=OxydObject.prototype[\"MODELID_VERSIONS\"]=({\"0\":0,\"1\":0,\"2\":0,\"3\":0,\"4\":0}\n);\nOxydObject[\"MODELID_STRVERSIONS\"]=OxydObject.prototype[\"MODELID_STRVERSIONS\"]=({\"0\":\"0\",\"1\":\"0\",\"2\":\"0\",\"3\":\"0\",\"4\":\"0\"}\n);\nOxydObject[\"MODELID_DEPS\"]=OxydObject.prototype[\"MODELID_DEPS\"]=({\"0\":[],\"1\":[],\"2\":[1],\"3\":[1],\"4\":[2,1,3]}\n);\nOxydObject[\"MODELID_ISUNIQUE\"]=OxydObject.prototype[\"MODELID_ISUNIQUE\"]=([false,false,false,false,false]\n);\nOxydObject[\"STDLAYERS_BY_MODELID\"]=OxydObject.prototype[\"STDLAYERS_BY_MODELID\"]=([0,0,0,0,0]\n);\nOxydObject[\"OXOBJID_NONE\"]=OxydObject.prototype[\"OXOBJID_NONE\"]=(0\n);\nOxydObject[\"OXOBJID_BASE\"]=OxydObject.prototype[\"OXOBJID_BASE\"]=(1\n);\nOxydObject[\"OXOBJID_LEFT\"]=OxydObject.prototype[\"OXOBJID_LEFT\"]=(2\n);\nOxydObject[\"OXOBJID_RIGHT\"]=OxydObject.prototype[\"OXOBJID_RIGHT\"]=(3\n);\nOxydObject[\"OXOBJID_CONCRETE\"]=OxydObject.prototype[\"OXOBJID_CONCRETE\"]=(4\n);\nOxydObject[\"intoLifeMeths\"]=OxydObject.prototype[\"intoLifeMeths\"]=([OxydObject[\"None_StaticOnIntoLifeMeth\"],OxydObject[\"Base_StaticOnIntoLifeMeth\"],OxydObject[\"Left_StaticOnIntoLifeMeth\"],OxydObject[\"Right_StaticOnIntoLifeMeth\"],OxydObject[\"Concrete_StaticOnIntoLifeMeth\"]]\n);\nOxydObject[\"intoMorphMeths\"]=OxydObject.prototype[\"intoMorphMeths\"]=([OxydObject[\"None_StaticOnIntoMorphMeth\"],OxydObject[\"Base_StaticOnIntoMorphMeth\"],OxydObject[\"Left_StaticOnIntoMorphMeth\"],OxydObject[\"Right_StaticOnIntoMorphMeth\"],OxydObject[\"Concrete_StaticOnIntoMorphMeth\"]]\n);\nOxydObject[\"TILESERIES\"]=OxydObject.prototype[\"TILESERIES\"]=({}\n);\nOxydObject[\"SPRITESERIES\"]=OxydObject.prototype[\"SPRITESERIES\"]=({}\n);\nOxydObject[\"CONFIGFORMSPRITESERIES\"]=OxydObject.prototype[\"CONFIGFORMSPRITESERIES\"]=({}\n);\nreturn OxydObject;\n}",
+  "requirements": [],
+  "staticBindings": [],
+  "metadata": {
+    "className": "OxydObject",
+    "types": {
+      "OnIntoLife": "METH_BOOL",
+      "value": "int",
+      "OnCommand": "METH_INT_INT_7",
+      "other": "int",
+      "OnIntoMorph": "METH_BOOL",
+      "modelId": "int",
+      "MODELID_MAP": "Dictionary<int,int>",
+      "MODELID_NAMES": "Dictionary<string,int>",
+      "MODELID_VERSIONS": "Dictionary<int,double>",
+      "MODELID_STRVERSIONS": "Dictionary<int,string>",
+      "MODELID_DEPS": "Dictionary<int,int[]>",
+      "MODELID_ISUNIQUE": "bool[]",
+      "STDLAYERS_BY_MODELID": "int[]",
+      "OXOBJID_NONE": "const int",
+      "OXOBJID_BASE": "const int",
+      "OXOBJID_LEFT": "const int",
+      "OXOBJID_RIGHT": "const int",
+      "OXOBJID_CONCRETE": "const int",
+      "intoLifeMeths": "METH_BOOL_OXYDOBJECT[]",
+      "intoMorphMeths": "METH_BOOL_OXYDOBJECT_INT[]",
+      "TILESERIES": "Dictionary<string,int>",
+      "SPRITESERIES": "Dictionary<string,int>",
+      "CONFIGFORMSPRITESERIES": "Dictionary<string,int>"
+    },
+    "usings": [],
+    "casts": {},
+    "delegates": {
+      "METH_BOOL": {
+        "types": {},
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": []
+      },
+      "METH_INT_INT_7": {
+        "types": {
+          "v": "int"
+        },
+        "returnType": "int",
+        "usings": [],
+        "casts": {},
+        "parameters": [
+          {
+            "name": "v",
+            "type": "int",
+            "default": "7"
+          }
+        ]
+      }
+    },
+    "signatures": {
+      "None_OnIntoLife": {
+        "types": {},
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": []
+      },
+      "None_StaticOnIntoLifeMeth": {
+        "types": {
+          "_oxydObject": "OxydObject"
+        },
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": [
+          {
+            "name": "_oxydObject",
+            "type": "OxydObject",
+            "default": ""
+          }
+        ]
+      },
+      "None_OnIntoMorph": {
+        "types": {},
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": []
+      },
+      "None_StaticOnIntoMorphMeth": {
+        "types": {
+          "_oxydObject": "OxydObject",
+          "_toModelId": "int"
+        },
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": [
+          {
+            "name": "_oxydObject",
+            "type": "OxydObject",
+            "default": ""
+          },
+          {
+            "name": "_toModelId",
+            "type": "int",
+            "default": ""
+          }
+        ]
+      },
+      "Base_OnIntoLife": {
+        "types": {},
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": []
+      },
+      "Base_StaticOnIntoLifeMeth": {
+        "types": {
+          "_oxydObject": "OxydObject"
+        },
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": [
+          {
+            "name": "_oxydObject",
+            "type": "OxydObject",
+            "default": ""
+          }
+        ]
+      },
+      "Base_OnIntoMorph": {
+        "types": {},
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": []
+      },
+      "Base_StaticOnIntoMorphMeth": {
+        "types": {
+          "_oxydObject": "OxydObject",
+          "_toModelId": "int"
+        },
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": [
+          {
+            "name": "_oxydObject",
+            "type": "OxydObject",
+            "default": ""
+          },
+          {
+            "name": "_toModelId",
+            "type": "int",
+            "default": ""
+          }
+        ]
+      },
+      "Base_Change": {
+        "types": {
+          "v": "int"
+        },
+        "returnType": "void",
+        "usings": [],
+        "casts": {},
+        "parameters": [
+          {
+            "name": "v",
+            "type": "int",
+            "default": ""
+          }
+        ]
+      },
+      "Base_OnCommand": {
+        "types": {
+          "v": "int"
+        },
+        "returnType": "int",
+        "usings": [],
+        "casts": {},
+        "parameters": [
+          {
+            "name": "v",
+            "type": "int",
+            "default": "7"
+          }
+        ]
+      },
+      "Left_OnIntoLife": {
+        "types": {},
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": []
+      },
+      "Left_StaticOnIntoLifeMeth": {
+        "types": {
+          "_oxydObject": "OxydObject"
+        },
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": [
+          {
+            "name": "_oxydObject",
+            "type": "OxydObject",
+            "default": ""
+          }
+        ]
+      },
+      "Left_OnIntoMorph": {
+        "types": {},
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": []
+      },
+      "Left_StaticOnIntoMorphMeth": {
+        "types": {
+          "_oxydObject": "OxydObject",
+          "_toModelId": "int"
+        },
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": [
+          {
+            "name": "_oxydObject",
+            "type": "OxydObject",
+            "default": ""
+          },
+          {
+            "name": "_toModelId",
+            "type": "int",
+            "default": ""
+          }
+        ]
+      },
+      "Right_OnIntoLife": {
+        "types": {},
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": []
+      },
+      "Right_StaticOnIntoLifeMeth": {
+        "types": {
+          "_oxydObject": "OxydObject"
+        },
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": [
+          {
+            "name": "_oxydObject",
+            "type": "OxydObject",
+            "default": ""
+          }
+        ]
+      },
+      "Right_OnIntoMorph": {
+        "types": {},
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": []
+      },
+      "Right_StaticOnIntoMorphMeth": {
+        "types": {
+          "_oxydObject": "OxydObject",
+          "_toModelId": "int"
+        },
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": [
+          {
+            "name": "_oxydObject",
+            "type": "OxydObject",
+            "default": ""
+          },
+          {
+            "name": "_toModelId",
+            "type": "int",
+            "default": ""
+          }
+        ]
+      },
+      "Concrete_OnIntoLife": {
+        "types": {},
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": []
+      },
+      "Concrete_StaticOnIntoLifeMeth": {
+        "types": {
+          "_oxydObject": "OxydObject"
+        },
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": [
+          {
+            "name": "_oxydObject",
+            "type": "OxydObject",
+            "default": ""
+          }
+        ]
+      },
+      "Concrete_OnIntoMorph": {
+        "types": {},
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": []
+      },
+      "Concrete_StaticOnIntoMorphMeth": {
+        "types": {
+          "_oxydObject": "OxydObject",
+          "_toModelId": "int"
+        },
+        "returnType": "bool",
+        "usings": [],
+        "casts": {},
+        "parameters": [
+          {
+            "name": "_oxydObject",
+            "type": "OxydObject",
+            "default": ""
+          },
+          {
+            "name": "_toModelId",
+            "type": "int",
+            "default": ""
+          }
+        ]
+      },
+      "None_OnCommand": {
+        "types": {
+          "v": "int"
+        },
+        "returnType": "int",
+        "usings": [],
+        "casts": {},
+        "parameters": [
+          {
+            "name": "v",
+            "type": "int",
+            "default": ""
+          }
+        ]
+      },
+      "InitModels": {
+        "types": {},
+        "returnType": "void",
+        "usings": [],
+        "casts": {},
+        "parameters": []
+      },
+      "StartModels": {
+        "types": {},
+        "returnType": "void",
+        "usings": [],
+        "casts": {},
+        "parameters": []
+      },
+      "ExitModels": {
+        "types": {},
+        "returnType": "void",
+        "usings": [],
+        "casts": {},
+        "parameters": []
+      },
+      "SetUpConfig": {
+        "types": {
+          "_conf": "JObject"
+        },
+        "returnType": "void",
+        "usings": [],
+        "casts": {},
+        "parameters": [
+          {
+            "name": "_conf",
+            "type": "JObject",
+            "default": ""
+          }
+        ]
+      }
+    },
+    "callbacks": {
+      "OnIntoLife": {
+        "type": "METH_BOOL",
+        "fallback": "None_OnIntoLife",
+        "signatureFrom": "None_OnIntoLife"
+      },
+      "OnCommand": {
+        "type": "METH_INT_INT_7",
+        "fallback": "None_OnCommand",
+        "signatureFrom": "Base_OnCommand"
+      },
+      "OnIntoMorph": {
+        "type": "METH_BOOL",
+        "fallback": "None_OnIntoMorph",
+        "signatureFrom": "Concrete_OnIntoMorph"
+      }
+    },
+    "modelIds": {
+      "0": 0,
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4
+    },
+    "modelNames": {
+      "None": 0,
+      "Base": 1,
+      "Left": 2,
+      "Right": 3,
+      "Concrete": 4
+    },
+    "virtualModels": [
+      "None",
+      "Base",
+      "Left",
+      "Right"
+    ],
+    "concreteModels": [
+      "Concrete"
+    ]
+  },
+  "plan": {
+    "models": {
+      "None": {
+        "modelInfo": {
+          "id": 0,
+          "idName": "None",
+          "version": 0,
+          "isVirtual": true,
+          "methodes": {
+            "OnIntoLife": {
+              "kind": "function",
+              "source": "function()/*#bool*/{return false;}"
+            }
+          },
+          "inherits": [],
+          "usings": []
+        }
+      },
+      "Base": {
+        "modelInfo": {
+          "id": 1,
+          "isVirtual": true,
+          "properties": {
+            "value": {
+              "type": "int",
+              "default": 1
+            }
+          },
+          "methodes": {
+            "Change": {
+              "kind": "function",
+              "source": "function(/*#int*/v){this.value=v;}"
+            },
+            "OnCommand": {
+              "kind": "function",
+              "source": "function(/*#int*/v=7)/*#int*/{return v+this.value;}"
+            }
+          },
+          "inherits": [],
+          "usings": []
+        }
+      },
+      "Left": {
+        "modelInfo": {
+          "id": 2,
+          "isVirtual": true,
+          "inherits": [
+            "Base"
+          ],
+          "properties": {
+            "other": {
+              "type": "int",
+              "default": 2
+            }
+          },
+          "usings": []
+        }
+      },
+      "Right": {
+        "modelInfo": {
+          "id": 3,
+          "isVirtual": true,
+          "inherits": [
+            "Base"
+          ],
+          "properties": {
+            "other": {
+              "type": "int",
+              "default": 3
+            }
+          },
+          "usings": []
+        }
+      },
+      "Concrete": {
+        "modelInfo": {
+          "id": 4,
+          "inherits": [
+            "Left",
+            "Right"
+          ],
+          "methodes": {
+            "OnIntoLife": {
+              "kind": "function",
+              "source": "function()/*#bool*/{this.Base_Change(this.other+3);this.OnCommand=this.Base_OnCommand;return true;}"
+            },
+            "OnIntoMorph": {
+              "kind": "function",
+              "source": "function()/*#bool*/{return this.value>0;}"
+            }
+          },
+          "usings": []
+        }
+      }
+    },
+    "declarationOrder": [
+      "None",
+      "Base",
+      "Left",
+      "Right",
+      "Concrete"
+    ],
+    "order": [
+      "None",
+      "Base",
+      "Left",
+      "Right",
+      "Concrete"
+    ],
+    "concreteModels": [
+      "Concrete"
+    ],
+    "virtualModels": [
+      "None",
+      "Base",
+      "Left",
+      "Right"
+    ],
+    "properties": {
+      "OnIntoLife": {
+        "kind": "callback",
+        "signatureFrom": "None_OnIntoLife",
+        "default": "this.None_OnIntoLife",
+        "static": false
+      },
+      "value": {
+        "type": "int",
+        "default": 1,
+        "static": false
+      },
+      "OnCommand": {
+        "kind": "callback",
+        "signatureFrom": "Base_OnCommand",
+        "default": "this.None_OnCommand",
+        "static": false
+      },
+      "other": {
+        "type": "int",
+        "default": 3,
+        "static": false
+      },
+      "OnIntoMorph": {
+        "kind": "callback",
+        "signatureFrom": "Concrete_OnIntoMorph",
+        "default": "this.None_OnIntoMorph",
+        "static": false
+      }
+    },
+    "propertyOwners": {
+      "OnIntoLife": "None",
+      "value": "Base",
+      "OnCommand": "Base",
+      "other": "Right",
+      "OnIntoMorph": "Concrete"
+    },
+    "methods": {
+      "None_OnIntoLife": {
+        "modelId": "None",
+        "name": "OnIntoLife",
+        "static": false,
+        "generated": false,
+        "body": {
+          "kind": "function",
+          "source": "function()/*#bool*/{return false;}"
+        }
+      },
+      "None_StaticOnIntoLifeMeth": {
+        "modelId": "None",
+        "name": "StaticOnIntoLifeMeth",
+        "static": true,
+        "generated": true,
+        "body": {
+          "kind": "function",
+          "source": "function None_StaticOnIntoLifeMeth(/*#OxydObject*/_oxydObject)/*#bool*/{\n_oxydObject.OnIntoLife=_oxydObject.None_OnIntoLife;return _oxydObject.OnIntoLife();\n}"
+        }
+      },
+      "None_OnIntoMorph": {
+        "modelId": "None",
+        "name": "OnIntoMorph",
+        "static": false,
+        "generated": true,
+        "body": {
+          "kind": "function",
+          "source": "function()/*#bool*/{return false;}"
+        }
+      },
+      "None_StaticOnIntoMorphMeth": {
+        "modelId": "None",
+        "name": "StaticOnIntoMorphMeth",
+        "static": true,
+        "generated": true,
+        "body": {
+          "kind": "function",
+          "source": "function None_StaticOnIntoMorphMeth(/*#OxydObject*/_oxydObject,/*#int*/_toModelId)/*#bool*/{\nif(_oxydObject.None_OnIntoMorph()){_oxydObject.OnIntoMorph=_oxydObject.None_OnIntoMorph;_oxydObject.modelId=_toModelId;return true;};return false;\n}"
+        }
+      },
+      "Base_OnIntoLife": {
+        "modelId": "Base",
+        "name": "OnIntoLife",
+        "static": false,
+        "generated": true,
+        "body": {
+          "kind": "function",
+          "source": "function()/*#bool*/{return false;}"
+        }
+      },
+      "Base_StaticOnIntoLifeMeth": {
+        "modelId": "Base",
+        "name": "StaticOnIntoLifeMeth",
+        "static": true,
+        "generated": true,
+        "body": {
+          "kind": "function",
+          "source": "function Base_StaticOnIntoLifeMeth(/*#OxydObject*/_oxydObject)/*#bool*/{\n_oxydObject.OnIntoLife=_oxydObject.Base_OnIntoLife;return _oxydObject.OnIntoLife();\n}"
+        }
+      },
+      "Base_OnIntoMorph": {
+        "modelId": "Base",
+        "name": "OnIntoMorph",
+        "static": false,
+        "generated": true,
+        "body": {
+          "kind": "function",
+          "source": "function()/*#bool*/{return false;}"
+        }
+      },
+      "Base_StaticOnIntoMorphMeth": {
+        "modelId": "Base",
+        "name": "StaticOnIntoMorphMeth",
+        "static": true,
+        "generated": true,
+        "body": {
+          "kind": "function",
+          "source": "function Base_StaticOnIntoMorphMeth(/*#OxydObject*/_oxydObject,/*#int*/_toModelId)/*#bool*/{\nif(_oxydObject.Base_OnIntoMorph()){_oxydObject.OnIntoMorph=_oxydObject.Base_OnIntoMorph;_oxydObject.modelId=_toModelId;return true;};return false;\n}"
+        }
+      },
+      "Base_Change": {
+        "modelId": "Base",
+        "name": "Change",
+        "static": false,
+        "generated": false,
+        "body": {
+          "kind": "function",
+          "source": "function(/*#int*/v){this.value=v;}"
+        }
+      },
+      "Base_OnCommand": {
+        "modelId": "Base",
+        "name": "OnCommand",
+        "static": false,
+        "generated": false,
+        "body": {
+          "kind": "function",
+          "source": "function(/*#int*/v=7)/*#int*/{return v+this.value;}"
+        }
+      },
+      "Left_OnIntoLife": {
+        "modelId": "Left",
+        "name": "OnIntoLife",
+        "static": false,
+        "generated": true,
+        "body": {
+          "kind": "function",
+          "source": "function()/*#bool*/{return false;}"
+        }
+      },
+      "Left_StaticOnIntoLifeMeth": {
+        "modelId": "Left",
+        "name": "StaticOnIntoLifeMeth",
+        "static": true,
+        "generated": true,
+        "body": {
+          "kind": "function",
+          "source": "function Left_StaticOnIntoLifeMeth(/*#OxydObject*/_oxydObject)/*#bool*/{\n_oxydObject.OnIntoLife=_oxydObject.Left_OnIntoLife;return _oxydObject.OnIntoLife();\n}"
+        }
+      },
+      "Left_OnIntoMorph": {
+        "modelId": "Left",
+        "name": "OnIntoMorph",
+        "static": false,
+        "generated": true,
+        "body": {
+          "kind": "function",
+          "source": "function()/*#bool*/{return false;}"
+        }
+      },
+      "Left_StaticOnIntoMorphMeth": {
+        "modelId": "Left",
+        "name": "StaticOnIntoMorphMeth",
+        "static": true,
+        "generated": true,
+        "body": {
+          "kind": "function",
+          "source": "function Left_StaticOnIntoMorphMeth(/*#OxydObject*/_oxydObject,/*#int*/_toModelId)/*#bool*/{\nif(_oxydObject.Left_OnIntoMorph()){_oxydObject.OnIntoMorph=_oxydObject.Left_OnIntoMorph;_oxydObject.modelId=_toModelId;return true;};return false;\n}"
+        }
+      },
+      "Right_OnIntoLife": {
+        "modelId": "Right",
+        "name": "OnIntoLife",
+        "static": false,
+        "generated": true,
+        "body": {
+          "kind": "function",
+          "source": "function()/*#bool*/{return false;}"
+        }
+      },
+      "Right_StaticOnIntoLifeMeth": {
+        "modelId": "Right",
+        "name": "StaticOnIntoLifeMeth",
+        "static": true,
+        "generated": true,
+        "body": {
+          "kind": "function",
+          "source": "function Right_StaticOnIntoLifeMeth(/*#OxydObject*/_oxydObject)/*#bool*/{\n_oxydObject.OnIntoLife=_oxydObject.Right_OnIntoLife;return _oxydObject.OnIntoLife();\n}"
+        }
+      },
+      "Right_OnIntoMorph": {
+        "modelId": "Right",
+        "name": "OnIntoMorph",
+        "static": false,
+        "generated": true,
+        "body": {
+          "kind": "function",
+          "source": "function()/*#bool*/{return false;}"
+        }
+      },
+      "Right_StaticOnIntoMorphMeth": {
+        "modelId": "Right",
+        "name": "StaticOnIntoMorphMeth",
+        "static": true,
+        "generated": true,
+        "body": {
+          "kind": "function",
+          "source": "function Right_StaticOnIntoMorphMeth(/*#OxydObject*/_oxydObject,/*#int*/_toModelId)/*#bool*/{\nif(_oxydObject.Right_OnIntoMorph()){_oxydObject.OnIntoMorph=_oxydObject.Right_OnIntoMorph;_oxydObject.modelId=_toModelId;return true;};return false;\n}"
+        }
+      },
+      "Concrete_OnIntoLife": {
+        "modelId": "Concrete",
+        "name": "OnIntoLife",
+        "static": false,
+        "generated": false,
+        "body": {
+          "kind": "function",
+          "source": "function()/*#bool*/{this.Base_Change(this.other+3);this.OnCommand=this.Base_OnCommand;return true;}"
+        }
+      },
+      "Concrete_StaticOnIntoLifeMeth": {
+        "modelId": "Concrete",
+        "name": "StaticOnIntoLifeMeth",
+        "static": true,
+        "generated": true,
+        "body": {
+          "kind": "function",
+          "source": "function Concrete_StaticOnIntoLifeMeth(/*#OxydObject*/_oxydObject)/*#bool*/{\n_oxydObject.OnIntoLife=_oxydObject.Concrete_OnIntoLife;return _oxydObject.OnIntoLife();\n}"
+        }
+      },
+      "Concrete_OnIntoMorph": {
+        "modelId": "Concrete",
+        "name": "OnIntoMorph",
+        "static": false,
+        "generated": false,
+        "body": {
+          "kind": "function",
+          "source": "function()/*#bool*/{return this.value>0;}"
+        }
+      },
+      "Concrete_StaticOnIntoMorphMeth": {
+        "modelId": "Concrete",
+        "name": "StaticOnIntoMorphMeth",
+        "static": true,
+        "generated": true,
+        "body": {
+          "kind": "function",
+          "source": "function Concrete_StaticOnIntoMorphMeth(/*#OxydObject*/_oxydObject,/*#int*/_toModelId)/*#bool*/{\nif(_oxydObject.Concrete_OnIntoMorph()){_oxydObject.OnIntoMorph=_oxydObject.Concrete_OnIntoMorph;_oxydObject.modelId=_toModelId;return true;};return false;\n}"
+        }
+      }
+    },
+    "configs": {},
+    "configOwners": {},
+    "resources": {
+      "tiles": [],
+      "sprites": [],
+      "sounds": [],
+      "images": []
+    },
+    "libraries": [],
+    "lifecycle": {
+      "Init": [],
+      "Start": [],
+      "Exit": []
+    },
+    "dispatch": {
+      "None": {
+        "OnIntoLife": {
+          "method": "None_OnIntoLife",
+          "wrapper": "None_StaticOnIntoLifeMeth",
+          "bindOnSuccess": false,
+          "setModelIdOnSuccess": false
+        },
+        "OnIntoMorph": {
+          "method": "None_OnIntoMorph",
+          "wrapper": "None_StaticOnIntoMorphMeth",
+          "bindOnSuccess": true,
+          "setModelIdOnSuccess": true
+        }
+      },
+      "Base": {
+        "OnIntoLife": {
+          "method": "Base_OnIntoLife",
+          "wrapper": "Base_StaticOnIntoLifeMeth",
+          "bindOnSuccess": false,
+          "setModelIdOnSuccess": false
+        },
+        "OnIntoMorph": {
+          "method": "Base_OnIntoMorph",
+          "wrapper": "Base_StaticOnIntoMorphMeth",
+          "bindOnSuccess": true,
+          "setModelIdOnSuccess": true
+        }
+      },
+      "Left": {
+        "OnIntoLife": {
+          "method": "Left_OnIntoLife",
+          "wrapper": "Left_StaticOnIntoLifeMeth",
+          "bindOnSuccess": false,
+          "setModelIdOnSuccess": false
+        },
+        "OnIntoMorph": {
+          "method": "Left_OnIntoMorph",
+          "wrapper": "Left_StaticOnIntoMorphMeth",
+          "bindOnSuccess": true,
+          "setModelIdOnSuccess": true
+        }
+      },
+      "Right": {
+        "OnIntoLife": {
+          "method": "Right_OnIntoLife",
+          "wrapper": "Right_StaticOnIntoLifeMeth",
+          "bindOnSuccess": false,
+          "setModelIdOnSuccess": false
+        },
+        "OnIntoMorph": {
+          "method": "Right_OnIntoMorph",
+          "wrapper": "Right_StaticOnIntoMorphMeth",
+          "bindOnSuccess": true,
+          "setModelIdOnSuccess": true
+        }
+      },
+      "Concrete": {
+        "OnIntoLife": {
+          "method": "Concrete_OnIntoLife",
+          "wrapper": "Concrete_StaticOnIntoLifeMeth",
+          "bindOnSuccess": false,
+          "setModelIdOnSuccess": false
+        },
+        "OnIntoMorph": {
+          "method": "Concrete_OnIntoMorph",
+          "wrapper": "Concrete_StaticOnIntoMorphMeth",
+          "bindOnSuccess": true,
+          "setModelIdOnSuccess": true
+        }
+      }
+    },
+    "callbacks": {
+      "OnIntoLife": {
+        "signatureFrom": "None_OnIntoLife",
+        "fallback": "None_OnIntoLife"
+      },
+      "OnCommand": {
+        "signatureFrom": "Base_OnCommand",
+        "fallback": "None_OnCommand"
+      },
+      "OnIntoMorph": {
+        "signatureFrom": "Concrete_OnIntoMorph",
+        "fallback": "None_OnIntoMorph"
+      }
+    },
+    "collisions": [
+      {
+        "name": "other",
+        "previous": "Left",
+        "next": "Right",
+        "table": "properties"
+      }
+    ]
+  }
+}
