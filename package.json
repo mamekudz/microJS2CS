@@ -1,6 +1,6 @@
 {
   "name": "gulp-mu-js2xxl",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "keywords": [
     "javascript",
     "csharp",
@@ -26,7 +26,8 @@
     ".": "./src/index.mjs",
     "./package": "./src/package/index.mjs",
     "./node": "./src/package/node.mjs",
-    "./browser": "./src/package/browser.mjs"
+    "./browser": "./src/package/browser.mjs",
+    "./class": "./src/prepare-class.mjs"
   },
   "files": [
     "src",
@@ -60,7 +61,9 @@
     "test/fixtures/rust-class-cases.mjs",
     "test/fixtures/rust-compat-cases.mjs",
     "test/fixtures/rust-class-artifact.json",
-    "test/class-argument-types.test.mjs"
+    "test/class-argument-types.test.mjs",
+    "dev/verify-rust-language.mjs",
+    "test/fixtures/rust-language-cases.mjs"
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
@@ -83,7 +86,8 @@
     "check:release": "node release-tools/check-package.mjs",
     "prepack": "npm run check:release",
     "verify:rust-all": "node dev/verify-rust-all.mjs",
-    "verify:package-browser": "node dev/verify-package-browser.mjs"
+    "verify:package-browser": "node dev/verify-package-browser.mjs",
+    "verify:rust-language": "node dev/verify-rust-language.mjs"
   },
   "engines": {
     "node": ">=20"

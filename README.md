@@ -1,3 +1,7 @@
+## Rust/Wasm 0.9.0
+
+Adds typed array/list for-of, optional chains/calls, nullish coalescing, data-property Object.assign, synchronous some/filter arrow predicates with captures, and Number exponentiation. The separate `/class` entry prepares annotated base ES classes for ConvertClass, including constructor control flow. Use `rustCompatibility: true` for method groups. These features are not in npm 0.8.0. [Contracts, limitations and local acceptance](docs/compiler/rust-language-090.de-DE.md).
+
 ## General file encryption in 0.8.0
 
 Version 0.8.0 adds separate `/package`, `/node` and `/browser` entry points for arbitrary authenticated byte packages and explicitly permitted plaintext user files. Existing converter exports remain unchanged. [API, examples and wire format (German)](docs/compiler/encrypted-packages.de-DE.md).
@@ -10,10 +14,10 @@ Version 0.7.0 continues `gulp-mu-js2cs` as `gulp-mu-js2xxl`. The project and rep
 
 ```sh
 npm uninstall gulp-mu-js2cs
-npm install --save-dev gulp-mu-js2xxl@0.7.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@0.9.0
 ```
 
-Change imports in application code and `gulpfile.mjs` to `import { ConvertMethodSource } from 'gulp-mu-js2xxl';`. Existing `ConvertMethod`, `ConvertMethodSource`, `ConvertClass`, `SelectSource` and runtime-source exports retain their names and signatures. `//@CS:`, compatible `//@UCS:` metadata and µBuildFilter's annotated/structured handoff stay unchanged. There was no package CLI to rename; existing Gulp task names remain available. Previously published `gulp-mu-js2cs` versions remain separate and available; installing the new name does not redirect an old import automatically. Before registry publication, install the supplied `gulp-mu-js2xxl-0.7.0.tgz` archive instead.
+Change imports in application code and `gulpfile.mjs` to `import { ConvertMethodSource } from 'gulp-mu-js2xxl';`. Existing `ConvertMethod`, `ConvertMethodSource`, `ConvertClass`, `SelectSource` and runtime-source exports retain their names and signatures. `//@CS:`, compatible `//@UCS:` metadata and µBuildFilter's annotated/structured handoff stay unchanged. There was no package CLI to rename; existing Gulp task names remain available. Previously published `gulp-mu-js2cs` versions remain separate and available; installing the new name does not redirect an old import automatically. For isolated archive tests, the matching `gulp-mu-js2xxl-0.9.0.tgz` can also be installed.
 
 ## µLib support and common tasks
 
@@ -67,7 +71,7 @@ C# and C++20 generation are implemented today for the documented subset. Rust an
 ## Automatic translation quickstart
 
 ```sh
-npm install --save-dev gulp-mu-js2xxl@0.7.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@0.9.0
 ```
 
 ```javascript
@@ -121,7 +125,7 @@ Comment-based typing and JavaScript translation each have established precedents
 µJS2XXL generates C# from annotated JavaScript functions. Install with Node.js 20 or later:
 
 ```sh
-npm install --save-dev gulp-mu-js2xxl@0.7.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@0.9.0
 ```
 
 µJS2XXL converts a supported annotated JavaScript subset; Unity integration requires its own application and tests. Version 0.1.0 exports individual methods with a limited shared language subset.
@@ -230,6 +234,10 @@ See [release notes](RELEASES.json) and [migration guidance](RELEASE-NOTES.md), [
 
 ---
 
+## Rust/Wasm 0.9.0
+
+Ergänzt typisiertes for-of, optionale Zugriffe/Aufrufe, Nullish-Coalescing, Object.assign für Datenfelder, synchrone some/filter-Arrow-Prädikate mit Captures und Number-Potenzen. Der getrennte Einstieg `/class` bereitet annotierte ES-Basisklassen für ConvertClass einschließlich Konstruktorlogik vor. Methodengruppen verwenden `rustCompatibility: true`. Noch nicht in npm 0.8.0 enthalten. [Verträge, Grenzen und lokale Abnahme](docs/compiler/rust-language-090.de-DE.md).
+
 ## Allgemeine Dateiverschlüsselung ab 0.8.0
 
 Version 0.8.0 ergänzt getrennte Einstiege `/package`, `/node` und `/browser`. Sie verschlüsseln beliebige Bytes und erlauben Klartext-Anwenderdateien nur ausdrücklich. Konverter-Exporte bleiben unverändert. [API, Beispiele und Formatvertrag](docs/compiler/encrypted-packages.de-DE.md).
@@ -242,10 +250,10 @@ Version 0.7.0 führt `gulp-mu-js2cs` als `gulp-mu-js2xxl` weiter. Projekt und Re
 
 ```sh
 npm uninstall gulp-mu-js2cs
-npm install --save-dev gulp-mu-js2xxl@0.7.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@0.9.0
 ```
 
-Imports im Anwendungscode und in `gulpfile.mjs` auf `import { ConvertMethodSource } from 'gulp-mu-js2xxl';` umstellen. `ConvertMethod`, `ConvertMethodSource`, `ConvertClass`, `SelectSource` und die Runtime-Quellpfade behalten Namen und Signaturen. `//@CS:`, kompatible `//@UCS:`-Metadaten und die annotierte/strukturierte Übergabe von µBuildFilter bleiben erhalten. Es gab keine eigene Paket-CLI; vorhandene Gulp-Tasknamen bleiben verfügbar. Frühere Versionen von `gulp-mu-js2cs` bleiben als separates Paket verfügbar; die Installation des neuen Namens leitet alte Imports nicht automatisch um. Vor der Registry-Veröffentlichung stattdessen das bereitgestellte Archiv `gulp-mu-js2xxl-0.7.0.tgz` installieren.
+Imports im Anwendungscode und in `gulpfile.mjs` auf `import { ConvertMethodSource } from 'gulp-mu-js2xxl';` umstellen. `ConvertMethod`, `ConvertMethodSource`, `ConvertClass`, `SelectSource` und die Runtime-Quellpfade behalten Namen und Signaturen. `//@CS:`, kompatible `//@UCS:`-Metadaten und die annotierte/strukturierte Übergabe von µBuildFilter bleiben erhalten. Es gab keine eigene Paket-CLI; vorhandene Gulp-Tasknamen bleiben verfügbar. Frühere Versionen von `gulp-mu-js2cs` bleiben als separates Paket verfügbar; die Installation des neuen Namens leitet alte Imports nicht automatisch um. Für isolierte Archivtests kann auch das passende Archiv `gulp-mu-js2xxl-0.9.0.tgz` installiert werden.
 
 ## µLib-Unterstützung und typische Aufgaben
 
@@ -299,7 +307,7 @@ C#- und C++20-Erzeugung sind für den dokumentierten Teilumfang bereits implemen
 ## Automatische Übersetzung: Schnellstart
 
 ```sh
-npm install --save-dev gulp-mu-js2xxl@0.7.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@0.9.0
 ```
 
 ```javascript
@@ -351,7 +359,7 @@ Typisierung durch Kommentare und die Übersetzung von JavaScript haben etabliert
 µJS2XXL erzeugt C# aus annotierten JavaScript-Funktionen. Installiere das Paket mit Node.js ab Version 20:
 
 ```sh
-npm install --save-dev gulp-mu-js2xxl@0.7.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@0.9.0
 ```
 
 µJS2XXL konvertiert einen unterstützten annotierten JavaScript-Teilumfang; eine Unity-Anbindung benötigt ein eigenes Zielprojekt und eigene Prüfungen. Version 0.1.0 exportiert einzelne Methoden mit einem begrenzten gemeinsamen Sprachumfang.
@@ -463,6 +471,13 @@ MIT, copyright (c) 2026 Meinolf Amekudzi. See [LICENSE](LICENSE).
 ## Release history
 
 English release notes generated from [RELEASES.json](RELEASES.json).
+
+### 0.9.0
+
+2026-12-29 22:48 UTC
+
+- Extend annotated Rust/Wasm conversion with sequence iteration, optional chains, nullish coalescing, synchronous predicates, checked object assignment and Number exponentiation.
+- Support executable annotated class preparation and constructor control flow; validate generated native Rust and WebAssembly against JavaScript.
 
 ### 0.8.0
 

@@ -18,9 +18,24 @@ export function ConvertClass(_artifact, _options = {}) {
     const constructor = factory.body.body.find(n => n.type === "FunctionDeclaration" && n.id.name === className);
     if (!constructor) Fail("INVALID_CLASS_ARTIFACT");
     const fields = new Map(), methods = new Map();
+    if(rust)for(const name of metadata.fields??[])fields.set(Name(name),{static:false,value:null,constructor:true});
     const GetName = n => n.computed ? n.property.value : n.property.name;
     const Read = n => _artifact.annotatedSource.slice(n.start, n.end);
-    for (const statement of constructor.body.body) {
+    const ConstructorFields = n => {
+        if(['FunctionExpression','ArrowFunctionExpression','FunctionDeclaration'].includes(n.type))return;
+        if(n.type==='ExpressionStatement'&&n.expression.type==='MemberExpression'&&n.expression.object.type==='ThisExpression'){
+            const name=GetName(n.expression);if(typeof name!=='string')Fail('UNSUPPORTED_CONSTRUCTOR');
+            if(!fields.has(name))fields.set(name,{static:false,value:null,constructor:true,declaration:true});
+        }
+        if(n.type==='AssignmentExpression'&&n.left.type==='MemberExpression'&&n.left.object.type==='ThisExpression'){
+            const name=GetName(n.left);if(typeof name!=='string')Fail('UNSUPPORTED_CONSTRUCTOR');
+            fields.set(name,{static:false,value:null,constructor:true});
+        }
+        if(n.type==='ReturnStatement'&&n.argument)Fail('UNSUPPORTED_CONSTRUCTOR_RETURN');
+        for(const v of Object.values(n))for(const child of Array.isArray(v)?v:[v])if(child?.type)ConstructorFields(child);
+    };
+    if(rust)ConstructorFields(constructor.body);
+    for (const statement of rust?[]:constructor.body.body) {
         const expression = statement.expression;
         const target = expression?.type === "AssignmentExpression" ? expression.left : expression;
         if (target?.type !== "MemberExpression" || target.object.type !== "ThisExpression") Fail("UNSUPPORTED_CONSTRUCTOR");
@@ -40,7 +55,7 @@ export function ConvertClass(_artifact, _options = {}) {
         // model field declarations. Their JavaScript lookup has no C# meaning.
         if (_artifact.staticBindings?.includes(name) && Read(expression).startsWith("__muEnvironment")) continue;
         if (expression.type === "FunctionExpression") methods.set(name, { static: isStatic, source: Read(expression) });
-        else fields.set(name, { static: isStatic, value: Read(expression) });
+        else fields.set(name, { ...fields.get(name), static: isStatic, value: Read(expression) });
     }
     // The WJS artifact has already selected its method bodies. Restore originals
     // from the composition plan; imported libraries need their unfiltered sources.
@@ -71,7 +86,7 @@ export function ConvertClass(_artifact, _options = {}) {
         }
     }
     const staticMembers = [...new Set([...fields, ...methods].filter(([, value]) => value.static).map(([name]) => name).concat(_artifact.staticBindings ?? []))];
-    const context = { ..._options, className, types, methodSignatures: metadata.signatures, staticMembers, instanceMethods: [...methods].filter(([, m]) => !m.static).map(([name]) => name), variants: _options.variants ?? (cpp ? ["CPP"] : ["UCS"]) };
+    const context = { ..._options, className, types, rustClassFields: {..._options.rustClassFields,[className]:Object.fromEntries([...fields].filter(([,f])=>!f.static).map(([n])=>[n,types[n]]))}, methodSignatures: metadata.signatures, staticMembers, instanceMethods: [...methods].filter(([, m]) => !m.static).map(([name]) => name), variants: _options.variants ?? (cpp ? ["CPP"] : ["UCS"]) };
     const TargetType = type => cpp ? CppType(type, context) : Type(type);
     const ParameterType = type => cpp ? CppParameterType(type, context) : Type(type);
     const ConvertValue = (value, type) => {
