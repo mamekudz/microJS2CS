@@ -4,12 +4,12 @@ import { existsSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { InstallStringExtensions } from "gulp-mu-gulp-api";
-import { ConvertMethod } from "gulp-mu-js2cs";
+import { ConvertMethod } from "gulp-mu-js2xxl";
 import { Meter } from "./demos/Meter.mjs";
 import { BuildManual } from "./dev/manual.mjs";
 
 InstallStringExtensions();
-export const µI18xContext = { project: "microJS2CS" };
+export const µI18xContext = { project: "microJS2XXL" };
 const ROOT = dirname(fileURLToPath(import.meta.url));
 
 function _Run(_command, _args, _maxStatus = 0) {
@@ -34,7 +34,7 @@ export async function Manual() {
 
 export async function BackupToNas() {
     const source = await realpath(ROOT);
-    const destination = await realpath(process.env.MU_NAS_BACKUP || "Z:\\Projects\\microJS2CS");
+    const destination = await realpath(process.env.MU_NAS_BACKUP || "Z:\\Projects\\microJS2XXL");
     for (const [parent, child] of [[source, destination], [destination, source]]) {
         const path = relative(parent, child);
         if (!isAbsolute(path) && path !== ".." && !path.startsWith(".." + sep)) {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
-import { ConvertMethod } from "gulp-mu-js2cs";
+import { ConvertMethod } from "gulp-mu-js2xxl";
 import { Meter } from "../demos/Meter.mjs";
 import "../demos/Meter.extra.mjs";
 import { Scale } from "../demos/Scale.mjs";

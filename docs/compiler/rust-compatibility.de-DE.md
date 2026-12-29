@@ -33,7 +33,7 @@ die skalare IR und keine abgeschlossene Escape-/Ownership-Analyse.
 
 ```javascript
 import {copyFileSync, writeFileSync} from 'node:fs';
-import {ConvertMethodSource, RustRuntimeSource} from 'gulp-mu-js2cs';
+import {ConvertMethodSource, RustRuntimeSource} from 'gulp-mu-js2xxl';
 
 const source = 'function(/*#int[]*/a)/*#int*/{a[0]+=1;return a[0];}';
 copyFileSync(RustRuntimeSource, 'mu_js_runtime.rs');

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ConvertMethodSource, ConvertClass } from 'gulp-mu-js2cs';
+import { ConvertMethodSource, ConvertClass } from 'gulp-mu-js2xxl';
 import { methods, artifact } from './fixtures/array-parameter-cases.mjs';
 
 test('C++ copies shared array handles while C# retains its array signature', () => {

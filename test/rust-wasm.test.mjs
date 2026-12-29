@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ConvertMethodSource, ConvertClass } from 'gulp-mu-js2cs';
+import { ConvertMethodSource, ConvertClass } from 'gulp-mu-js2xxl';
 import { methods, sfc } from './fixtures/rust-state-cases.mjs';
 
 for (const target of ['rust', 'wasm']) {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ConvertMethodSource} from 'gulp-mu-js2cs';
+import {ConvertMethodSource} from 'gulp-mu-js2xxl';
 const text='function()/*#double*/{return 2.5;}';
 const artifact={kind:'mu.annotated-source',schemaVersion:1,sourceId:'method.js',original:text,text,mappings:[{generatedStart:0,generatedEnd:text.length,originalStart:0,originalEnd:text.length,line:1,column:1}]};
 test('structured method output stays string with opt-in method provenance',()=>{

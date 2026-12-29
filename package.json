@@ -1,6 +1,6 @@
 {
-  "name": "gulp-mu-js2cs",
-  "version": "0.6.0",
+  "name": "gulp-mu-js2xxl",
+  "version": "0.8.0",
   "keywords": [
     "javascript",
     "csharp",
@@ -18,11 +18,16 @@
   "description": "Comment-driven JavaScript translation to C#, C++20, Rust and WebAssembly, with annotated methods, composed classes and shared collections.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mamekudz/microJS2CS.git"
+    "url": "git+https://github.com/mamekudz/microJS2XXL.git"
   },
-  "homepage": "https://github.com/mamekudz/microJS2CS#readme",
+  "homepage": "https://github.com/mamekudz/microJS2XXL#readme",
   "type": "module",
-  "exports": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./package": "./src/package/index.mjs",
+    "./node": "./src/package/node.mjs",
+    "./browser": "./src/package/browser.mjs"
+  },
   "files": [
     "src",
     "RELEASES.json",
@@ -58,7 +63,7 @@
     "test/class-argument-types.test.mjs"
   ],
   "scripts": {
-    "test": "node --test",
+    "test": "node --test test/*.test.mjs",
     "verify:examples": "node dev/verify-examples.mjs",
     "verify:ir": "node dev/verify-ir.mjs",
     "verify:vary": "node dev/verify-vary.mjs",
@@ -77,7 +82,8 @@
     "verify:rust-wasm": "node dev/verify-rust-wasm.mjs",
     "check:release": "node release-tools/check-package.mjs",
     "prepack": "npm run check:release",
-    "verify:rust-all": "node dev/verify-rust-all.mjs"
+    "verify:rust-all": "node dev/verify-rust-all.mjs",
+    "verify:package-browser": "node dev/verify-package-browser.mjs"
   },
   "engines": {
     "node": ">=20"

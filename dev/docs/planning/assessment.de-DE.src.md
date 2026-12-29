@@ -1,12 +1,12 @@
 **Aktueller Stand in 0.6.0:** Methoden, Klassen, Collections und Wasm-Handle-ABI sind implementiert und nativ geprüft. [Verbindlicher aktueller Umfang und Abnahme](rust-compatibility.de-DE.md). Die folgenden datierten Abschnitte beschreiben frühere Implementierungs- bzw. Planungsstände; deren Einschränkung auf Skalare gilt nicht mehr für den lokalen Stand.
 
-# Bestandsaufnahme und Bericht: µJS2CS als Multi-Target-Compiler
+# Bestandsaufnahme und Bericht: µJS2XXL als Multi-Target-Compiler
 
 Stand: 21.12.2026. Untersucht wurde der lokale Arbeitsstand einschließlich der laufenden C++-Erweiterung. Bestehende Benutzeränderungen wurden erhalten. Paketversion und veröffentlichte Schnittstelle sind von diesem Entwicklungsstand zu unterscheiden: `package.json` nennt weiterhin 0.1.0; die neuen APIs sind unveröffentlicht. Weder Commit, Push, npm-Veröffentlichung noch Umbenennung gehören zu diesem Arbeitsschritt.
 
 ## Ergebnis
 
-µJS2CS besitzt einen nutzbaren, begrenzten C#-Methodenkonverter und inzwischen einen erweiterten quelltextbasierten Entwicklungszweig für C# und Standard-C++20. Eine erste gemeinsame geprüfte IR für reine Number64-/Boolean-Methoden ist implementiert; vollständige Semantikanalyse, allgemeine Typinferenz und Ownership-Analyse fehlen weiterhin. Der Stand ist daher **kein universeller JavaScript-to-Native-Compiler**. Rust und WebAssembly sind geplant. Details: [IR-Schritt 1](ir.de-DE.md).
+µJS2XXL besitzt einen nutzbaren, begrenzten C#-Methodenkonverter und inzwischen einen erweiterten quelltextbasierten Entwicklungszweig für C# und Standard-C++20. Eine erste gemeinsame geprüfte IR für reine Number64-/Boolean-Methoden ist implementiert; vollständige Semantikanalyse, allgemeine Typinferenz und Ownership-Analyse fehlen weiterhin. Der Stand ist daher **kein universeller JavaScript-to-Native-Compiler**. Rust und WebAssembly sind geplant. Details: [IR-Schritt 1](ir.de-DE.md).
 
 Die vorgeschlagene Trennung in Frontend, geprüfte IR, Zielsprachen-Backend und Runtime ist sinnvoll. Sie sollte schrittweise hinter den bestehenden APIs entstehen. Neue Zielsprachen durch weitere Bedingungen in der heutigen Ausgabe zu ergänzen, würde die vorhandenen Semantik- und Wartungsprobleme verstärken.
 

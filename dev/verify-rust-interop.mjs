@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {resolve,join} from 'node:path';
-import {ConvertMethodSource,ConvertClass,RustRuntimeSource} from 'gulp-mu-js2cs';
+import {ConvertMethodSource,ConvertClass,RustRuntimeSource} from 'gulp-mu-js2xxl';
 import {methods} from '../test/fixtures/array-parameter-cases.mjs';
 import {seeds} from '../test/fixtures/numeric-cases.mjs';
 import {collectionClass} from '../test/fixtures/collection-reference-cases.mjs';

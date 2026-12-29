@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ConvertMethodSource } from 'gulp-mu-js2cs';
+import { ConvertMethodSource } from 'gulp-mu-js2xxl';
 import { methods, sfc, int32Values } from './fixtures/numeric-cases.mjs';
 
 test('ToInt32 vectors agree with an independent truncation/modulo reference', () => {

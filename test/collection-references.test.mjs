@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ConvertMethodSource, ConvertClass } from 'gulp-mu-js2cs';
+import { ConvertMethodSource, ConvertClass } from 'gulp-mu-js2xxl';
 import { collectionCases, collectionClass, RunCollectionCase, RunCollectionClass } from './fixtures/collection-reference-cases.mjs';
 
 // These tests validate the reference fixtures and conversion coverage, not

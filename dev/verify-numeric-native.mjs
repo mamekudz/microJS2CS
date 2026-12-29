@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync, readFileSync, copyFileSync, openSync, closeSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { resolve, join } from 'node:path';
-import { ConvertMethodSource, CsRuntimeSource, CppRuntimeHeader } from 'gulp-mu-js2cs';
+import { ConvertMethodSource, CsRuntimeSource, CppRuntimeHeader } from 'gulp-mu-js2xxl';
 import { methods, calls, seeds, sfc } from '../test/fixtures/numeric-cases.mjs';
 
 const output = resolve('build/numeric-native');

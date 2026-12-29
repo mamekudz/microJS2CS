@@ -99,7 +99,7 @@ GeprÃ¼ft sind 738 Grenzfallbeobachtungen: unter anderem verschachtelte Zuweisu
 
 Verglichen werden alle BinÃ¤r64-Bits einschlieÃŸlich des Vorzeichens von Null; NaN-Payloads werden kanonisiert. Der zusÃ¤tzliche native Speichergrenztest prÃ¼ft den Annotationsvertrag und ist kein JS-Ausnahmevergleich. Rohdaten, Compilerprotokolle und `acceptance.json` liegen unter `build/numeric-native/`.
 
-Die bestehende strukturierte BuildFilterâ†’ÂµVaryâ†’ÂµJS2CS-Abnahme besteht erneut mit 21 BinÃ¤r64-Beobachtungen je C#-/MSVC-Ziel. Die Ergebnisse sind keine Abnahme eines vollstÃ¤ndigen Spiels, einer Engine oder transzendenter Math-Funktionen. Die separate RÃ¼ckmeldung zu handgeschriebenen GCC-/Clang-Programmen ersetzt keine dieser PaketprÃ¼fungen. Gemeinsame versionierte Implementierungen fÃ¼r `hypot`, `atan2`, `exp`, `pow`, `sin` und `cos` bleiben Roadmap-Arbeit.
+Die bestehende strukturierte BuildFilterâ†’ÂµVaryâ†’ÂµJS2XXL-Abnahme besteht erneut mit 21 BinÃ¤r64-Beobachtungen je C#-/MSVC-Ziel. Die Ergebnisse sind keine Abnahme eines vollstÃ¤ndigen Spiels, einer Engine oder transzendenter Math-Funktionen. Die separate RÃ¼ckmeldung zu handgeschriebenen GCC-/Clang-Programmen ersetzt keine dieser PaketprÃ¼fungen. Gemeinsame versionierte Implementierungen fÃ¼r `hypot`, `atan2`, `exp`, `pow`, `sin` und `cos` bleiben Roadmap-Arbeit.
 
 ## Version 0.5.1: ToInt32-Schnellpfad (24.12.2026)
 

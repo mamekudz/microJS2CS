@@ -41,7 +41,7 @@ def _Export(_desktop, _path, _version):
 
 
 def _Build(_office, _directory, _version):
-    pipe = "microjs2cs_" + uuid.uuid4().hex
+    pipe = "microjs2xxl_" + uuid.uuid4().hex
     connection = "pipe,name=" + pipe + ";urp;"
     command = [_office, "-env:UserInstallation=" + (_directory / "profile").as_uri(),
                "--headless", "--norestore", "--accept=" + connection + "StarOffice.ServiceManager"]

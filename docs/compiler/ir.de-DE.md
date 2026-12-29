@@ -25,7 +25,7 @@ Unterstützt werden explizit mit `double` beziehungsweise `bool` typisierte Para
 ## Beispiel über die unveränderte API
 
 ```javascript
-import { ConvertMethodSource } from "gulp-mu-js2cs";
+import { ConvertMethodSource } from "gulp-mu-js2xxl";
 
 function Half(/*#double*/_value)/*#double*/ {
     const /*#double*/half = _value / 2;

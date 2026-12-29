@@ -3,7 +3,7 @@ import test from "node:test";
 import { parse } from "acorn";
 import { BuildPureIR } from "../src/ir/pure.mjs";
 import { EmitPureCs, EmitPureCpp } from "../src/backends/pure.mjs";
-import { ConvertMethodSource } from "gulp-mu-js2cs";
+import { ConvertMethodSource } from "gulp-mu-js2xxl";
 
 test("one immutable serializable IR feeds both printers with bound shadowed locals", () => {
     const source = "function(x){let value=x; if(x>0){let value=2;return value;}return value;}";

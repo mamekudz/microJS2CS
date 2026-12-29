@@ -2,6 +2,29 @@
   "releases": [
     {
       "main": 0,
+      "minor": 8,
+      "revision": 0,
+      "date": "2026-12-29 22:07",
+      "beta": false,
+      "info": [
+        "Add content-independent authenticated file packaging, Node file adapters and a separate browser loader with explicit plaintext policy.<context=\"release info\"/>",
+        "Document the package format, explicit plaintext policy, key handling and browser integration in the API guide and German and English manuals.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
+      "minor": 7,
+      "revision": 0,
+      "date": "2026-12-29 21:17",
+      "beta": false,
+      "info": [
+        "Rename the product to µJS2XXL and migrate the npm package from gulp-mu-js2cs to gulp-mu-js2xxl without changing conversion rules or public exports.<context=\"release info\"/>",
+        "Update installation, project paths, manuals and multi-target documentation, including µLib support and existing CS/UCS metadata compatibility.<context=\"release info\"/>",
+        "Limit the npm test command to the current test suite so archived build worktrees are not executed as active tests.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
       "minor": 6,
       "revision": 0,
       "date": "2026-12-26 18:37",

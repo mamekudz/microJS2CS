@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SelectSource, ConvertMethodSource } from 'gulp-mu-js2cs';
+import { SelectSource, ConvertMethodSource } from 'gulp-mu-js2xxl';
 
 const cases = [
     ['CS,3D', ['CS'], false],
