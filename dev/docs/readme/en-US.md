@@ -1,3 +1,14 @@
+# Renamed to gulp-mu-js2xxl
+
+> **Deprecated package: please use [gulp-mu-js2xxl](https://www.npmjs.com/package/gulp-mu-js2xxl).**
+> **Umbenannt: Bitte verwende [gulp-mu-js2xxl](https://www.npmjs.com/package/gulp-mu-js2xxl).**
+
+µJS2CS is now **µJS2XXL**. Development continues in [microJS2XXL](https://github.com/mamekudz/microJS2XXL). Update your dependency from `gulp-mu-js2cs` to `gulp-mu-js2xxl` and update your import paths. Existing converter API names remain compatible; review the new package documentation for supported features.
+
+This deprecated 0.6.1 maintenance release only adds the renaming notice and release metadata. Its converter code is unchanged from 0.6.0. The documentation below describes that legacy implementation.
+
+---
+
 > This README describes 0.6.0. For a supplied local archive, use `npm install --save-dev ./gulp-mu-js2cs-0.6.0.tgz`. For registry installation, use `npm install --save-dev gulp-mu-js2cs@0.6.0`.
 
 ## Rust and WebAssembly

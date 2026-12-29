@@ -1,3 +1,14 @@
+# Renamed to gulp-mu-js2xxl
+
+> **Deprecated package: please use [gulp-mu-js2xxl](https://www.npmjs.com/package/gulp-mu-js2xxl).**
+> **Umbenannt: Bitte verwende [gulp-mu-js2xxl](https://www.npmjs.com/package/gulp-mu-js2xxl).**
+
+µJS2CS is now **µJS2XXL**. Development continues in [microJS2XXL](https://github.com/mamekudz/microJS2XXL). Update your dependency from `gulp-mu-js2cs` to `gulp-mu-js2xxl` and update your import paths. Existing converter API names remain compatible; review the new package documentation for supported features.
+
+This deprecated 0.6.1 maintenance release only adds the renaming notice and release metadata. Its converter code is unchanged from 0.6.0. The documentation below describes that legacy implementation.
+
+---
+
 > This README describes 0.6.0. For a supplied local archive, use `npm install --save-dev ./gulp-mu-js2cs-0.6.0.tgz`. For registry installation, use `npm install --save-dev gulp-mu-js2cs@0.6.0`.
 
 ## Rust and WebAssembly
@@ -209,6 +220,12 @@ MIT, copyright (c) 2026 Meinolf Amekudzi. See [LICENSE](LICENSE).
 See [release notes](RELEASES.json) and [migration guidance](RELEASE-NOTES.md), [exact tested combinations](COMPATIBILITY.json) and the [watcher/packaging guide](RELEASE-NOTES.md). The runtime APIs are unchanged.
 
 ---
+
+## Umbenannt in gulp-mu-js2xxl
+
+**Dieses Paket ist veraltet. Verwende [gulp-mu-js2xxl](https://www.npmjs.com/package/gulp-mu-js2xxl).** µJS2CS heißt jetzt µJS2XXL; die Weiterentwicklung erfolgt im [Projekt microJS2XXL](https://github.com/mamekudz/microJS2XXL). Passe die Abhängigkeit und Importpfade an. Bestehende Konverter-API-Namen bleiben kompatibel.
+
+Version 0.6.1 ergänzt ausschließlich diesen Umbenennungshinweis und die Release-Metadaten. Der Konvertercode entspricht unverändert 0.6.0.
 
 > This README describes 0.6.0. For a supplied local archive, use `npm install --save-dev ./gulp-mu-js2cs-0.6.0.tgz`. Registry installation requires that version to be published.
 
@@ -423,6 +440,12 @@ MIT, copyright (c) 2026 Meinolf Amekudzi. See [LICENSE](LICENSE).
 ## Release history
 
 English release notes generated from [RELEASES.json](RELEASES.json).
+
+### 0.6.1
+
+2026-12-29 22:16 UTC
+
+- Add a prominent README notice linking the renamed gulp-mu-js2xxl package; preserve the 0.6.0 converter implementation.
 
 ### 0.6.0
 
