@@ -1,3 +1,7 @@
+## General file encryption in 0.8.0
+
+Version 0.8.0 adds separate `/package`, `/node` and `/browser` entry points for arbitrary authenticated byte packages and explicitly permitted plaintext user files. Existing converter exports remain unchanged. [API, examples and wire format (German)](docs/compiler/encrypted-packages.de-DE.md).
+
 # µJS2XXL
 
 ## Migration from µJS2CS
@@ -225,6 +229,10 @@ MIT, copyright (c) 2026 Meinolf Amekudzi. See [LICENSE](LICENSE).
 See [release notes](RELEASES.json) and [migration guidance](RELEASE-NOTES.md), [exact tested combinations](COMPATIBILITY.json) and the [watcher/packaging guide](RELEASE-NOTES.md). The runtime APIs are unchanged.
 
 ---
+
+## Allgemeine Dateiverschlüsselung ab 0.8.0
+
+Version 0.8.0 ergänzt getrennte Einstiege `/package`, `/node` und `/browser`. Sie verschlüsseln beliebige Bytes und erlauben Klartext-Anwenderdateien nur ausdrücklich. Konverter-Exporte bleiben unverändert. [API, Beispiele und Formatvertrag](docs/compiler/encrypted-packages.de-DE.md).
 
 ## Deutsch
 
@@ -455,6 +463,13 @@ MIT, copyright (c) 2026 Meinolf Amekudzi. See [LICENSE](LICENSE).
 ## Release history
 
 English release notes generated from [RELEASES.json](RELEASES.json).
+
+### 0.8.0
+
+2026-12-29 22:07 UTC
+
+- Add content-independent authenticated file packaging, Node file adapters and a separate browser loader with explicit plaintext policy.
+- Document the package format, explicit plaintext policy, key handling and browser integration in the API guide and German and English manuals.
 
 ### 0.7.0
 

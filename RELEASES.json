@@ -2,6 +2,17 @@
   "releases": [
     {
       "main": 0,
+      "minor": 8,
+      "revision": 0,
+      "date": "2026-12-29 22:07",
+      "beta": false,
+      "info": [
+        "Add content-independent authenticated file packaging, Node file adapters and a separate browser loader with explicit plaintext policy.<context=\"release info\"/>",
+        "Document the package format, explicit plaintext policy, key handling and browser integration in the API guide and German and English manuals.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
       "minor": 7,
       "revision": 0,
       "date": "2026-12-29 21:17",

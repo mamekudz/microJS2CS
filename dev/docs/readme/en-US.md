@@ -1,3 +1,7 @@
+## General file encryption in 0.8.0
+
+Version 0.8.0 adds separate `/package`, `/node` and `/browser` entry points for arbitrary authenticated byte packages and explicitly permitted plaintext user files. Existing converter exports remain unchanged. [API, examples and wire format (German)](docs/compiler/encrypted-packages.de-DE.md).
+
 # µJS2XXL
 
 ## Migration from µJS2CS

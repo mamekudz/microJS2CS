@@ -41,6 +41,8 @@ assert.match(await readFile(api.RustRuntimeSource, "utf8"), /pub mod mu_js/);
 assert.match(api.ConvertMethodSource("Round", "function(\/*#double*\/_value)\/*#double*\/{return Math.round(_value);}", { target: "cpp" }), /mu_js::round/);
 `);
 execFileSync(process.execPath, ["smoke.mjs"], { cwd: directory, stdio: "inherit", windowsHide: true });
+await writeFile(join(directory, "package-encryption.test.mjs"), await readFile(new URL("../test/package-encryption.test.mjs", import.meta.url)));
+execFileSync(process.execPath, ["--test", "package-encryption.test.mjs"], { cwd: directory, stdio: "inherit", windowsHide: true });
 await writeFile(join(directory, "Packed.csproj"), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup><Compile Include="Packed.cs" /></ItemGroup></Project>');
 execFileSync("dotnet", ["build", "--nologo"], { cwd: directory, stdio: "inherit", windowsHide: true });
 console.log("Installed archive: generated C# compiled successfully in " + directory);

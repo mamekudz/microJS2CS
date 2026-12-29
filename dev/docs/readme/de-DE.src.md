@@ -1,3 +1,7 @@
+## Allgemeine Dateiverschlüsselung ab 0.8.0
+
+Version 0.8.0 ergänzt getrennte Einstiege `/package`, `/node` und `/browser`. Sie verschlüsseln beliebige Bytes und erlauben Klartext-Anwenderdateien nur ausdrücklich. Konverter-Exporte bleiben unverändert. [API, Beispiele und Formatvertrag](docs/compiler/encrypted-packages.de-DE.md).
+
 ## Deutsch
 
 ## Migration von µJS2CS
