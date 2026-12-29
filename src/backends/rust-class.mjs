@@ -4,11 +4,11 @@ export function EmitRustClass({className,constructor,fields,methods,types,contex
     const rustClass=['Self','self','super','crate'].includes(className)?'Mu_'+className:'r#'+className;
     const text=s=>'mu_js::text(&['+Array.from({length:s.length},(_,i)=>s.charCodeAt(i)+'u16').join(',')+'])';
     const output=[],instance=[],statics=[],instanceMethods=[],staticMethods=[];
-    const constructorNames=new Set(constructor.body.body.map(s=>s.expression?.left?.property?.name??s.expression?.left?.property?.value).filter(Boolean));
+    const constructorNames=new Set([...fields].filter(([,f])=>f.constructor).map(([name])=>name));
     for(const [name,field] of fields){
         if(!types[name])fail('MISSING_FIELD_TYPE',name);
         const target=field.static?statics:instance;
-        target.push('mu_object.set('+text(name)+', mu_js::default_value('+JSON.stringify(types[name])+'));');
+        target.push('mu_object.set('+text(name)+', '+(field.constructor&&!field.declaration?'mu_js::Value::Undefined':'mu_js::default_value('+JSON.stringify(types[name])+')')+');');
         if(field.value!==null && (field.static || !constructorNames.has(name))){
             const helper='mu_'+className+'_field_'+name;
             output.push(convert('Value','function()/*#'+types[name].replace(/^const /,'')+'*/{return '+field.value+';}',{...context,rustInternal:true,rustValueName:helper,rustStaticInitialization:field.static}));
@@ -24,14 +24,14 @@ export function EmitRustClass({className,constructor,fields,methods,types,contex
     // Constructor statements initialize fields using constructor arguments, so
     // do not also evaluate those expressions in independent field helpers.
     const initName='mu_'+className+'_constructor_value';
-    const ctorSource='function('+constructor.params.map(read).join(',')+')'+read(constructor.body);
+    const ctorSource='function'+read(constructor).slice(read(constructor).indexOf('('));
     output.push(convert('Constructor',ctorSource,{...context,rustInternal:true,rustValueName:initName}));
     const instanceLines=instance.filter(line=>![...constructorNames].some(name=>line.includes('mu_'+className+'_field_'+name+'(')));
     output.push('thread_local! { static MU_'+className+'_STATICS: mu_js::Value = { let mu_object=mu_js::Value::object(); let mu_args:Vec<mu_js::Value>=vec![]; '+staticMethods.concat(statics).join('\n')+' mu_object }; }');
     output.push('pub fn mu_'+className+'_statics()->mu_js::Value { MU_'+className+'_STATICS.with(Clone::clone) }');
     if(wasm)output.push('#[cfg(target_arch="wasm32")]\n#[unsafe(no_mangle)] pub extern "C" fn mu_'+className+'_static_fields()->u32 {mu_js::retain(mu_'+className+'_statics())}');
     output.push('pub fn mu_'+className+'_new_value(mu_args:Vec<mu_js::Value>)->mu_js::Value { let mu_object=mu_js::Value::object(); '+instanceMethods.concat(instanceLines).join('\n')+' '+initName+'(mu_object.clone(),mu_args); mu_object }');
-    const parameters=constructor.params.map(p=>({name:p.name,type:types[p.name]??'double'}));
+    const parameters=constructor.params.map(p=>{const id=p.type==='AssignmentPattern'?p.left:p;const prefix=read(constructor).slice(0,id.start-constructor.start);return {name:id.name,type:types[id.name]??prefix.match(/\/\*#([^*]+)\*\/\s*$/)?.[1]??'double'};});
     const declaration=parameters.map((p,i)=>'mu_arg_'+i+': '+AbiType(p.type,wasm)).join(', ');
     const values=parameters.map((p,i)=>FromAbi('mu_arg_'+i,p.type,wasm)).join(', ');
     output.push((wasm?'#[cfg(target_arch="wasm32")]\n#[unsafe(export_name="mu_'+className+'_new")]\npub extern "C"':'pub')+' fn mu_'+className+'_new('+declaration+')->'+AbiType(className,wasm)+' { '+ToAbi('mu_'+className+'_new_value(vec!['+values+'])',className,wasm)+' }');

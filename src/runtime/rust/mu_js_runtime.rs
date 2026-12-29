@@ -90,6 +90,27 @@ pub mod mu_js {
         value
     }
     impl Value {
+        pub fn is_nullish(&self)->bool {matches!(self,Value::Null|Value::Undefined)}
+        // Optional property access observes absence, not a dictionary's typed default.
+        pub fn property(&self,key:&Value)->Value {
+            if let Value::Dictionary(d)=self {
+                let key=convert(key.clone(),&d.borrow().key_type);
+                if self.contains(&key){self.get(&key)}else{Value::Undefined}
+            }else{self.get(key)}
+        }
+        pub fn select(&self,some:bool,mut predicate:impl FnMut(Value,Value,Value)->Value)->Value {
+            let (element,len)=match self {Value::Sequence(s)=>{let s=s.borrow();(s.element.clone(),s.values.len())},_=>panic!("Expected sequence")};
+            let mut selected=Vec::new();
+            for i in 0..len {
+                // Snapshot length, but fetch each current element immediately before
+                // the callback. Never hold a RefCell borrow while calling user code.
+                let item=match self {Value::Sequence(s)=>s.borrow().values.get(i).cloned(),_=>unreachable!()};
+                if let Some(item)=item {if predicate(item.clone(),number(i as f64),self.clone()).boolean(){
+                    if some{return Value::Bool(true);}selected.push(item);
+                }}
+            }
+            if some{Value::Bool(false)}else{sequence(&format!("{element}[]"),selected)}
+        }
         pub fn number(&self)->f64 {match self {Value::Number(n)=>*n,_=>panic!("Expected number")}}
         pub fn boolean(&self)->bool {match self {Value::Bool(b)=>*b,Value::Null|Value::Undefined=>false,Value::Number(n)=>*n!=0.0&&!n.is_nan(),Value::Text(s)=>!s.is_empty(),_=>true}}
         pub fn string(&self)->String {match self {Value::Text(s)=>String::from_utf16_lossy(s),_=>panic!("Expected text")}}
@@ -118,7 +139,12 @@ pub mod mu_js {
                 o.borrow_mut().insert(key.string(),stored);value
             },_=>panic!("Null or invalid indexed store")}}
         pub fn length(&self)->Value {number(match self {Value::Sequence(s)=>s.borrow().values.len(),Value::Dictionary(d)=>d.borrow().entries.len(),Value::Text(s)=>s.len(),_=>panic!("Null length")} as f64)}
-        pub fn keys(&self)->Vec<Value>{match self{Value::Dictionary(d)=>d.borrow().entries.iter().map(|(k,_)|k.clone()).collect(),Value::Object(o)=>o.borrow().keys().map(|s|text(&s.encode_utf16().collect::<Vec<_>>())).collect(),_=>panic!("Expected dictionary")}}
+        pub fn keys(&self)->Vec<Value>{match self{Value::Dictionary(d)=>{
+            let d=d.borrow();let mut keys:Vec<Value>=d.entries.iter().map(|(k,_)|k.clone()).collect();
+            if d.key_type=="string" {keys.sort_by_key(|key|{
+                let s=key.string();match s.parse::<u32>(){Ok(n) if n<u32::MAX && n.to_string()==s=>(0,n),_=>(1,0)}
+            });}keys
+        },Value::Object(o)=>o.borrow().keys().map(|s|text(&s.encode_utf16().collect::<Vec<_>>())).collect(),_=>panic!("Expected dictionary")}}
         pub fn contains(&self,key:&Value)->bool {match self {Value::Dictionary(d)=>d.borrow().entries.iter().any(|(k,_)|k.same(key)),Value::Object(o)=>o.borrow().contains_key(&key.string()),_=>false}}
         pub fn remove(&self,key:&Value)->Value {match self {Value::Dictionary(d)=>{let mut d=d.borrow_mut();let len=d.entries.len();d.entries.retain(|(k,_)|!k.same(key));Value::Bool(len!=d.entries.len())},_=>panic!("Expected dictionary")}}
         pub fn clear(&self){match self{Value::Sequence(s)=>s.borrow_mut().values.clear(),Value::Dictionary(d)=>d.borrow_mut().entries.clear(),_=>panic!("Null clear")}}
@@ -127,12 +153,48 @@ pub mod mu_js {
         pub fn index_of(&self,value:&Value)->Value{match self{Value::Sequence(s)=>number(s.borrow().values.iter().position(|v|v.same(value)).map(|i|i as f64).unwrap_or(-1.0)),_=>panic!("Expected list")}}
         pub fn remove_at(&self,key:&Value){match self{Value::Sequence(s)=>{s.borrow_mut().values.remove(index(key));},_=>panic!("Expected list")}}
     }
+    // Own data properties of typed dictionaries only; no getters or proxies.
+    pub fn assign(target:Value,sources:Vec<Value>)->Value {
+        assert!(matches!(target,Value::Dictionary(_)),"Expected dictionary target");
+        for source in sources {
+            if source.is_nullish(){continue;}
+            assert!(matches!(source,Value::Dictionary(_)),"Expected dictionary source");
+            for key in source.keys(){target.set(key.clone(),source.get(&key));}
+        }
+        target
+    }
+    pub fn assign_fields(target:Value,sources:Vec<Value>,fields:&[(&str,&str)])->Value {
+        assert!(matches!(target,Value::Object(_)),"Expected class target");
+        for source in sources {
+            if source.is_nullish(){continue;}
+            assert!(matches!(source,Value::Dictionary(_)),"Expected dictionary source");
+            for key in source.keys(){
+                let name=key.string();let kind=fields.iter().find(|(k,_)|*k==name).expect("Undeclared class field").1;
+                assert!(!kind.starts_with("const "),"Readonly class field");
+                target.set(key.clone(),convert(source.get(&key),kind));
+            }
+        }
+        target
+    }
+    // ECMA-262 Number::exponentiate exceptional cases; finite transcendental
+    // results still use the host math implementation (no cross-platform bit promise).
+    pub fn pow(x:f64,y:f64)->f64 {
+        if y.is_nan(){return f64::NAN;}
+        if y==0.0{return 1.0;}
+        if x.is_nan(){return f64::NAN;}
+        let odd=y.is_finite() && y.trunc()==y && y.abs()%2.0==1.0;
+        if x.is_infinite(){return if y>0.0 {if x.is_sign_negative()&&odd{f64::NEG_INFINITY}else{f64::INFINITY}}else if x.is_sign_negative()&&odd{-0.0}else{0.0};}
+        if x==0.0{return if y>0.0 {if x.is_sign_negative()&&odd{-0.0}else{0.0}}else if x.is_sign_negative()&&odd{f64::NEG_INFINITY}else{f64::INFINITY};}
+        if y.is_infinite(){let a=x.abs();return if a==1.0{f64::NAN}else if (a>1.0)==(y>0.0){f64::INFINITY}else{0.0};}
+        if x<0.0&&y.trunc()!=y{return f64::NAN;}
+        x.powf(y)
+    }
     pub fn binary(op:&str,a:Value,b:Value)->Value {
         if ["==","===","!=","!=="].contains(&op){return Value::Bool(if op=="!="||op=="!=="{!a.same(&b)}else{a.same(&b)});}
         if op=="+" {if let (Value::Text(x),Value::Text(y))=(&a,&b){let mut s=(**x).clone();s.extend(y.iter());return text(&s);}}
         let x=a.number();let y=b.number();
         match op {"<"=>Value::Bool(x<y),"<="=>Value::Bool(x<=y),">"=>Value::Bool(x>y),">="=>Value::Bool(x>=y),
-            "+"=>number(x+y),"-"=>number(x-y),"*"=>number(x*y),"/"=>number(x/y),"%"=>number(x%y),
+            "+"=>number(x+y),"-"=>number(x-y),"*"=>number(x*y),"**"=>number(pow(x,y)),"/"=>number(x/y),"%"=>number(x%y),
             "&"=>number((to_int32(x)&to_int32(y)) as f64),"|"=>number((to_int32(x)|to_int32(y)) as f64),"^"=>number((to_int32(x)^to_int32(y)) as f64),
             "<<"=>number(to_int32(x).wrapping_shl(to_int32(y) as u32&31) as f64),">>"=>number((to_int32(x)>>(to_int32(y) as u32&31)) as f64),">>>"=>number(((to_int32(x) as u32)>>(to_int32(y) as u32&31)) as f64),_=>panic!("Unsupported operator")}
     }
@@ -140,7 +202,7 @@ pub mod mu_js {
     pub fn math(name:&str,values:Vec<Value>)->Value {
         if name=="min"||name=="max" {let max=name=="max";let mut r=if max{f64::NEG_INFINITY}else{f64::INFINITY};for v in values{let n=v.number();if n.is_nan(){return number(n);}if (if max{n>r}else{n<r})||(n==0.0&&r==0.0&&(if max{!n.is_sign_negative()}else{n.is_sign_negative()})){r=n;}}return number(r);}
         let x=values[0].number();number(match name {
-            "sqrt"=>x.sqrt(),"abs"=>x.abs(),"floor"=>x.floor(),"ceil"=>x.ceil(),"trunc"=>x.trunc(),"sin"=>x.sin(),"cos"=>x.cos(),"tan"=>x.tan(),"pow"=>x.powf(values[1].number()),
+            "sqrt"=>x.sqrt(),"abs"=>x.abs(),"floor"=>x.floor(),"ceil"=>x.ceil(),"trunc"=>x.trunc(),"sin"=>x.sin(),"cos"=>x.cos(),"tan"=>x.tan(),"pow"=>pow(x,values[1].number()),
             "sign"=>if x.is_nan()||x==0.0{x}else if x<0.0{-1.0}else{1.0},
             "round"=>if !x.is_finite()||x==0.0||x.abs()>=4503599627370496.0{x}else if x>=-0.5&&x<0.0{-0.0}else{let f=x.floor();if x-f<0.5{f}else{f+1.0}},
             "clz32"=>(to_int32(x) as u32).leading_zeros() as f64,_=>panic!("Unsupported math")})

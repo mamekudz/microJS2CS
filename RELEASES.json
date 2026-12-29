@@ -2,6 +2,17 @@
   "releases": [
     {
       "main": 0,
+      "minor": 9,
+      "revision": 0,
+      "date": "2026-12-29 22:48",
+      "beta": false,
+      "info": [
+        "Extend annotated Rust/Wasm conversion with sequence iteration, optional chains, nullish coalescing, synchronous predicates, checked object assignment and Number exponentiation.<context=\"release info\"/>",
+        "Support executable annotated class preparation and constructor control flow; validate generated native Rust and WebAssembly against JavaScript.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
       "minor": 8,
       "revision": 0,
       "date": "2026-12-29 22:07",

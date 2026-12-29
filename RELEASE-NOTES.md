@@ -1,3 +1,7 @@
+## 0.9.0 — Rust/Wasm language extension
+
+Typed sequence iteration, optional chains/calls, nullish coalescing, data-property assignment, synchronous predicate captures and Number exponentiation. The separate `/class` entry prepares annotated ES base classes; constructor control flow and parameter defaults remain shared JS. Existing encryption APIs and MIT license are unchanged. See [the precise contract and native/Wasm acceptance](docs/compiler/rust-language-090.de-DE.md). Install gulp-mu-js2xxl@0.9.0 with an exact version; npm 0.8.0 does not contain these extensions.
+
 ### 0.6.0 — Rust and WebAssembly classes and collections
 
 ## 0.7.0: package migration
