@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {resolve,join} from 'node:path';
-import {ConvertClass,RustRuntimeSource} from 'gulp-mu-js2cs';
+import {ConvertClass,RustRuntimeSource} from 'gulp-mu-js2xxl';
 import {collectionClass} from '../test/fixtures/collection-reference-cases.mjs';
 import {composition,classOptions} from '../test/fixtures/rust-class-cases.mjs';
 const root=resolve('build/rust-classes');mkdirSync(root,{recursive:true});

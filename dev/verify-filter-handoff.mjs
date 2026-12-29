@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
-import {ConvertMethodSource,ConvertClass} from 'gulp-mu-js2cs';
+import {ConvertMethodSource,ConvertClass} from 'gulp-mu-js2xxl';
 const root=resolve(process.argv[2]??'..');
 const Filter=createRequire(import.meta.url)(resolve(root,'gulp-mu-build-filter/index.js'));
 const {AnalyzeMethod,GenerateClass}=await import(pathToFileURL(resolve(root,'microVary/implementations/javascript/src/class-generator.mjs')));
@@ -25,4 +25,4 @@ assert.doesNotMatch(ConvertMethodSource('Native',retained,{variants:['UCS']}),/c
 const stream=Filter({outputProfile:'annotated-v1',release:'Production'});
 stream.end({path:'model.js',isNull:()=>false,isStream:()=>false,isBuffer:()=>true,contents:Buffer.from(original)});
 for await(const file of stream)assert.equal(AnalyzeMethod(file.contents.toString()).parameters[0].type,'int');
-console.log('Local BuildFilter → µVary signatures/ClassArtifact → µJS2CS and direct native source passed.');
+console.log('Local BuildFilter → µVary signatures/ClassArtifact → µJS2XXL and direct native source passed.');

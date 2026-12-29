@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {ConvertClass, ConvertMethodSource} from 'gulp-mu-js2cs';
+import {ConvertClass, ConvertMethodSource} from 'gulp-mu-js2xxl';
 import {composition, classOptions} from './fixtures/rust-class-cases.mjs';
 
 for (const target of ['cs', 'cpp']) {

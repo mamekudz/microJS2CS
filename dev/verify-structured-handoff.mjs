@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
-import {ConvertMethodSource,ConvertClass} from 'gulp-mu-js2cs';
+import {ConvertMethodSource,ConvertClass} from 'gulp-mu-js2xxl';
 const root=resolve(process.argv[2]??'..');
 const Filter=createRequire(import.meta.url)(resolve(root,'gulp-mu-build-filter/index.js'));
 const {GenerateClass}=await import(pathToFileURL(resolve(root,'microVary/implementations/javascript/src/class-generator.mjs')));

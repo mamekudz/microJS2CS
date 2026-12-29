@@ -1,4 +1,8 @@
-# µJS2CS – Roadmap zum Multi-Target-Compiler
+## 29.12.2026: Umbenennung in µJS2XXL
+
+Version 0.7.0 migriert das Paket nach gulp-mu-js2xxl und das Projekt nach microJS2XXL. Bestehende C#-, C++20- und Rust/Wasm-Konvertierung bleibt unverändert. Weitere Zielsprachen sind nicht Teil dieser Migration. µLib-Unterstützung und ihre Grenzen stehen ausdrücklich in README und Handbuch. Offene Engine-/Browser-/Apple-/Unity- und Performanceabnahmen bleiben offen.
+
+# µJS2XXL – Roadmap zum Multi-Target-Compiler
 
 ## Ergänzung 26.12.2026: Rust/Wasm mit Klassen und Collections
 
@@ -87,7 +91,7 @@ Phase 5 steht in der Produktfolge nach der ersten Wasm-Stufe; ihre Infrastruktur
 
 
 
-Die mögliche Familie umfasst µJS2Core, µJS2CS, µJS2CPP, µJS2Rust, Runtime-Bibliotheken, Conformance, Benchmarks und Referenzprojekte. Das beschreibt Verantwortlichkeiten; es erzwingt heute weder getrennte npm-Pakete noch neue Repositories. Eine tatsächliche Namens-/Strukturänderung benötigt einen eigenen ausdrücklichen Auftrag. „Write JavaScript. Build Native.“ bleibt ein vorgeschlagener Claim.
+Die mögliche Familie umfasst µJS2Core, µJS2XXL, µJS2CPP, µJS2Rust, Runtime-Bibliotheken, Conformance, Benchmarks und Referenzprojekte. Das beschreibt Verantwortlichkeiten; es erzwingt heute weder getrennte npm-Pakete noch neue Repositories. Eine tatsächliche Namens-/Strukturänderung benötigt einen eigenen ausdrücklichen Auftrag. „Write JavaScript. Build Native.“ bleibt ein vorgeschlagener Claim.
 
 
 

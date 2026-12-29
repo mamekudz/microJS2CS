@@ -31,7 +31,7 @@ Stand: 21.12.2026. **Dokumentierter Teilumfang von Release 0.2.0.** „Geprüft�
 Die folgenden APIs sind in 0.2.0 zusätzlich vorhanden. `ConvertMethod(name, fn)` bleibt unverändert. Es wird keine Veröffentlichung dieser Erweiterung als 0.1.0 behauptet.
 
 ```javascript
-import { ConvertMethodSource } from "gulp-mu-js2cs";
+import { ConvertMethodSource } from "gulp-mu-js2xxl";
 
 const source = "function(/*#double*/_value)/*#double*/{return Math.round(_value);}";
 const csharp = ConvertMethodSource("Round", source);

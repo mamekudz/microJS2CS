@@ -4,7 +4,7 @@ Stand: 21.12.2026. Quelle für die Produktvorgaben ist der Nutzerauftrag desselb
 
 ## ADR-001 – Bestehende Produktgrenzen erhalten
 
-**Beschlossen.** µJS2CS, `gulp-mu-js2cs` und bestehende APIs bleiben erhalten. µJS2Native und die Produktfamilie µJS2Core/µJS2CPP/µJS2Rust sind langfristige Namensoptionen. Der Claim „Write JavaScript. Build Native.“ ist ein Vorschlag. Keine Repository-/Paketumbenennung, Paketaufteilung oder inkompatible Änderung ohne ausdrückliche Freigabe. Grund: bestehende Anwender und die laufende C++-Arbeit dürfen nicht durch die Planung beeinträchtigt werden.
+**Beschlossen.** µJS2XXL, `gulp-mu-js2xxl` und bestehende APIs bleiben erhalten. µJS2Native und die Produktfamilie µJS2Core/µJS2CPP/µJS2Rust sind langfristige Namensoptionen. Der Claim „Write JavaScript. Build Native.“ ist ein Vorschlag. Keine Repository-/Paketumbenennung, Paketaufteilung oder inkompatible Änderung ohne ausdrückliche Freigabe. Grund: bestehende Anwender und die laufende C++-Arbeit dürfen nicht durch die Planung beeinträchtigt werden.
 
 ## ADR-002 – Gemeinsamer semantischer Kern
 

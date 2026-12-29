@@ -67,7 +67,7 @@ Drei getrennte Zusagen sind vorgesehen: **JS-kompatibles Verhalten**, **bitgenau
 
 ## Bolo™ Cube und AIGCF
 
-Bolo™ Cube ist der langfristige Referenzanwendungsfall, heute noch kein durch µJS2CS nach allen Zielen portiertes Spiel. Das öffentliche Repository beschreibt Browser-Mockups, Unreal als Zielrichtung und eine separate Unity-Fassung. Daraus folgt keine Gleichheit der Spiellogik über diese Umgebungen. [Projektstand](https://github.com/goodgear25/stone-cube/blob/main/README.md).
+Bolo™ Cube ist der langfristige Referenzanwendungsfall, heute noch kein durch µJS2XXL nach allen Zielen portiertes Spiel. Das öffentliche Repository beschreibt Browser-Mockups, Unreal als Zielrichtung und eine separate Unity-Fassung. Daraus folgt keine Gleichheit der Spiellogik über diese Umgebungen. [Projektstand](https://github.com/goodgear25/stone-cube/blob/main/README.md).
 
 Vorgeschlagene Grenze: Ein Headless-Simulationskern nimmt Seed, Zustand, geordnete Aktionen und Tickanzahl entgegen. Rendering, Audio, Input-Erfassung, Netzwerk, Persistenz und Ressourcen werden über versionierte Adapter angesprochen. Ein Replay speichert Compiler-/Runtime-/Modellversion, Numerikprofil, Startzustand und Eingaben. Browser, Unity, Unreal, Bevy und native CLI sind unterschiedliche Hosts dieses Vertrags, keine Backend-Sonderfälle im Parser.
 

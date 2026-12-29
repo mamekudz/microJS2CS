@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {resolve,join} from 'node:path';
-import {ConvertMethodSource,RustRuntimeSource} from 'gulp-mu-js2cs';
+import {ConvertMethodSource,RustRuntimeSource} from 'gulp-mu-js2xxl';
 import {methods,calls} from '../test/fixtures/numeric-cases.mjs';
 const root=resolve('build/rust-numeric');mkdirSync(root,{recursive:true});copyFileSync(RustRuntimeSource,join(root,'runtime.rs'));
 const names=Object.keys(methods),input=Buffer.alloc(calls.length*24),expected=[];

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ConvertMethodSource, SelectSource } from "gulp-mu-js2cs";
+import { ConvertMethodSource, SelectSource } from "gulp-mu-js2xxl";
 
 test("keeps shared assignments, callbacks, calls and empty statements", () => {
     const result = ConvertMethodSource("Configure", `function(){

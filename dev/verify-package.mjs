@@ -5,7 +5,7 @@ import { resolve, join } from "node:path";
 
 const { releases: [release] } = JSON.parse(await readFile("RELEASES.json", "utf8"));
 const version = [release.main, release.minor, release.revision].join(".");
-const archive = resolve("gulp-mu-js2cs-" + version + ".tgz");
+const archive = resolve("gulp-mu-js2xxl-" + version + ".tgz");
 await mkdir("build", { recursive: true });
 const directory = await mkdtemp(resolve("build", "package-consumer-"));
 await writeFile(join(directory, "package.json"), JSON.stringify({ name: "package-consumer", private: true, type: "module" }));
@@ -14,11 +14,11 @@ const npm = process.env.npm_execpath;
 assert.ok(npm, "Run through npm run verify:package");
 execFileSync(process.execPath, [npm, "install", "--ignore-scripts", "--no-audit", "--no-fund", archive],
     { cwd: directory, stdio: "inherit", windowsHide: true });
-const installed = JSON.parse(await readFile(join(directory, "node_modules/gulp-mu-js2cs/package.json"), "utf8"));
+const installed = JSON.parse(await readFile(join(directory, "node_modules/gulp-mu-js2xxl/package.json"), "utf8"));
 assert.equal(installed.version, version);
 await writeFile(join(directory, "smoke.mjs"), `import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
-import * as api from "gulp-mu-js2cs";
+import * as api from "gulp-mu-js2xxl";
 assert.deepEqual(Object.keys(api), ["ConvertClass", "ConvertMethod", "ConvertMethodSource", "CppRuntimeHeader", "CsRuntimeSource", "RustRuntimeSource", "SelectSource"]);
 function Scale(_value) {
     //@CS:{types:{_value:"double",factor:"double"},returnType:"double"}

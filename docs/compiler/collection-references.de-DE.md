@@ -24,7 +24,7 @@ Die Typen sind kleine Handles mit gemeinsam besessenem Speicher (`std::shared_pt
 ## Beispiel aus der Text-API
 
 ```javascript
-import { ConvertMethodSource } from 'gulp-mu-js2cs';
+import { ConvertMethodSource } from 'gulp-mu-js2xxl';
 const source = `function() /*#int*/ {
     var /*#int[]*/a = [0];
     var /*#int[]*/b = a;

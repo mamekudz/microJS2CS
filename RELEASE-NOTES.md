@@ -1,5 +1,9 @@
 ### 0.6.0 — Rust and WebAssembly classes and collections
 
+## 0.7.0: package migration
+
+µJS2CS is now µJS2XXL (`microJS2XXL`); install `gulp-mu-js2xxl@0.7.0` and update package imports. All seven public exports, CS/UCS markers, conversion rules and Gulp task names are unchanged from 0.6.0. See the README migration and µLib support sections. Old releases and the exact historical compatibility evidence below retain their original package names and hashes. No old package version is removed.
+
 This version adds the annotated method/class compatibility path, shared collections, UTF-16 strings, bound callbacks, µVary dispatch and checked Wasm handles. Existing C#/C++ interfaces remain unchanged. `RustRuntimeSource` is additive. See [scope, migration and native acceptance](docs/compiler/rust-compatibility.de-DE.md). npm 0.5.3 does not contain these changes. Regenerate Rust/Wasm consumers and use the matching runtime.
 
 ## Release notes and tested version combinations
@@ -95,4 +99,4 @@ These are synthetic integration fixtures, not full Bolo/Oxyd, Unity, Unreal, aud
 
 `npm run check:release` builds a temporary archive with scripts disabled, inspects its actual contents and validates package identity, version, notes and compatibility evidence. It does not publish. The same guard runs in prepack and prepublishOnly, preserving existing tests/build steps. To inspect an existing archive: `node release-tools/check-package.mjs --archive /path/package.tgz` from the package directory. Vary copies the canonical repository RELEASES.json into its npm directory during its build; the Gulp preparation path also validates its exact archive, including cached archives.
 
-For maintainers: keep the common release-tools/check-package.mjs copies in sync with microJS2CS/dev/release-metadata/check-package.mjs. Update notes in the existing RELEASES source, keep beta in the history and migration guidance in this guide, test coupled versions together, retain the lockfile, and prepare a reviewed PR. No automatic merge. Deduplicate watcher reports by package/version; uncertainty should produce one consolidated question. OneDrive deliveries need their own provenance, START-HERE and checksums; inaccessible private repositories are not an update source.
+For maintainers: keep the common release-tools/check-package.mjs copies in sync with microJS2XXL/dev/release-metadata/check-package.mjs. Update notes in the existing RELEASES source, keep beta in the history and migration guidance in this guide, test coupled versions together, retain the lockfile, and prepare a reviewed PR. No automatic merge. Deduplicate watcher reports by package/version; uncertainty should produce one consolidated question. OneDrive deliveries need their own provenance, START-HERE and checksums; inaccessible private repositories are not an update source.

@@ -2,7 +2,7 @@ import { readFile, mkdir, writeFile, copyFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Expand } from "gulp-mu-vary/core";
 import { ParseModelSource } from "gulp-mu-vary/model-source";
-import { ConvertMethodSource, CsRuntimeSource } from "gulp-mu-js2cs";
+import { ConvertMethodSource, CsRuntimeSource } from "gulp-mu-js2xxl";
 
 // Optional read-only acceptance against a locally supplied historical runtime.
 // Never copy game sources, binaries or generated game code into the npm package.

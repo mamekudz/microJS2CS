@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ConvertMethod } from "gulp-mu-js2cs";
+import { ConvertMethod } from "gulp-mu-js2xxl";
 
 function Meter() {}
 

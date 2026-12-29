@@ -64,7 +64,7 @@ Ab dem lokalen Veröffentlichungskandidaten **0.4.0** akzeptiert die bestehende 
 
 ```javascript
 import { writeFileSync } from 'node:fs';
-import { ConvertMethodSource } from 'gulp-mu-js2cs';
+import { ConvertMethodSource } from 'gulp-mu-js2xxl';
 
 function Root(/*#double*/value)/*#double*/ {
     return Math.sqrt(value);

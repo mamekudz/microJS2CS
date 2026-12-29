@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {GenerateClass} from 'gulp-mu-vary/class-generator';
-import {ConvertClass,ConvertMethodSource} from 'gulp-mu-js2cs';
+import {ConvertClass,ConvertMethodSource} from 'gulp-mu-js2xxl';
 
 test('C++ retains unused constructor and lifecycle parameters with maybe_unused',()=>{
  const artifact=GenerateClass({Sample:{modelInfo:{id:1}}});

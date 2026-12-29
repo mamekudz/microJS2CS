@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { resolve, join } from 'node:path';
-import { ConvertMethodSource } from 'gulp-mu-js2cs';
+import { ConvertMethodSource } from 'gulp-mu-js2xxl';
 import { methods as numeric } from '../test/fixtures/numeric-cases.mjs';
 import { int32Values, seeds, sfc as referenceSfc } from '../test/fixtures/numeric-cases.mjs';
 import { methods as stateMethods, sfc } from '../test/fixtures/rust-state-cases.mjs';

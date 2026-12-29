@@ -1,5 +1,5 @@
 import { mkdir, writeFile, copyFile } from "node:fs/promises";
-import { ConvertMethodSource, CsRuntimeSource, CppRuntimeHeader } from "gulp-mu-js2cs";
+import { ConvertMethodSource, CsRuntimeSource, CppRuntimeHeader } from "gulp-mu-js2xxl";
 
 // The unchanged JavaScript functions are the independent execution oracle.
 const fixtures = [

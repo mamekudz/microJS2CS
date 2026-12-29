@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync, readFileSync, copyFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { resolve, join } from 'node:path';
-import { ConvertMethodSource, ConvertClass, CsRuntimeSource, CppRuntimeHeader } from 'gulp-mu-js2cs';
+import { ConvertMethodSource, ConvertClass, CsRuntimeSource, CppRuntimeHeader } from 'gulp-mu-js2xxl';
 import { collectionCases, collectionClass, RunCollectionCase, RunCollectionClass } from '../test/fixtures/collection-reference-cases.mjs';
 
 // Strict identity/lifetime conformance gate. Never accept changed C++ outputs
@@ -10,7 +10,7 @@ import { collectionCases, collectionClass, RunCollectionCase, RunCollectionClass
 const output = resolve('build/collection-references-native');
 mkdirSync(output, { recursive: true });
 const report = {
-    status: 'running', packageVersion: JSON.parse(readFileSync(new URL('../package.json', import.meta.resolve('gulp-mu-js2cs')), 'utf8')).version,
+    status: 'running', packageVersion: JSON.parse(readFileSync(new URL('../package.json', import.meta.resolve('gulp-mu-js2xxl')), 'utf8')).version,
     node: process.version, observations: [], verifiedTargets: [], notVerified: [],
     implementation: 'Shared collection handles (0.5.0)',
     scope: 'Generated source path and class constructor; no reflection, no Unity runtime, no Apple compiler'

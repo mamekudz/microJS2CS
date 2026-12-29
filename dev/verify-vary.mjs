@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile, copyFile } from "node:fs/promises";
 import { GenerateClass } from "gulp-mu-vary/class-generator";
-import { ConvertClass, ConvertMethodSource, CppRuntimeHeader, CsRuntimeSource } from "gulp-mu-js2cs";
+import { ConvertClass, ConvertMethodSource, CppRuntimeHeader, CsRuntimeSource } from "gulp-mu-js2xxl";
 
 const Fn = source => ({ kind: "function", source });
 // Independent acceptance fixture; historical game sources remain local.

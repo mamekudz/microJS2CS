@@ -4,7 +4,7 @@ import {pathToFileURL,fileURLToPath} from 'node:url';
 import {resolve,join} from 'node:path';
 import {mkdir,writeFile,copyFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
-import {ConvertClass,ConvertMethodSource,CppRuntimeHeader,CsRuntimeSource} from 'gulp-mu-js2cs';
+import {ConvertClass,ConvertMethodSource,CppRuntimeHeader,CsRuntimeSource} from 'gulp-mu-js2xxl';
 
 // Explicit native acceptance: missing toolchains fail, never silently skip.
 const project=fileURLToPath(new URL('../',import.meta.url));

@@ -31,7 +31,7 @@ Generated lifecycle/helper methods without original input have no invented
 origin. This first adapter expects one method per input artifact; extraction
 from whole model files and template expansion require a later range adapter.
 
-µJS2CS: ConvertMethodSource accepts the artifact in place of its source string.
+µJS2XXL: ConvertMethodSource accepts the artifact in place of its source string.
 ConvertClass consumes sourceOrigins when they match the original method body.
 Explicit targetMethods overrides do not inherit stale provenance. Return values
 remain strings. Optional `context.sourceMap` / class options `sourceMap` array

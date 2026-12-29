@@ -1,6 +1,6 @@
 {
-  "name": "gulp-mu-js2cs",
-  "version": "0.6.0",
+  "name": "gulp-mu-js2xxl",
+  "version": "0.7.0",
   "keywords": [
     "javascript",
     "csharp",
@@ -18,9 +18,9 @@
   "description": "Comment-driven JavaScript translation to C#, C++20, Rust and WebAssembly, with annotated methods, composed classes and shared collections.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mamekudz/microJS2CS.git"
+    "url": "git+https://github.com/mamekudz/microJS2XXL.git"
   },
-  "homepage": "https://github.com/mamekudz/microJS2CS#readme",
+  "homepage": "https://github.com/mamekudz/microJS2XXL#readme",
   "type": "module",
   "exports": "./src/index.mjs",
   "files": [
@@ -58,7 +58,7 @@
     "test/class-argument-types.test.mjs"
   ],
   "scripts": {
-    "test": "node --test",
+    "test": "node --test test/*.test.mjs",
     "verify:examples": "node dev/verify-examples.mjs",
     "verify:ir": "node dev/verify-ir.mjs",
     "verify:vary": "node dev/verify-vary.mjs",

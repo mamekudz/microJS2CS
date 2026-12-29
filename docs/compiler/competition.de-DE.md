@@ -6,7 +6,7 @@ Recherche: 21.12.2026. Primärquellen sind Repository-Inhalte, Lizenzdateien und
 
 ## Sprache, Architektur und Laufzeit
 
-| Projekt | Quelle / Ziel und tatsächlich untersuchte Architektur | Konsequenz für µJS2CS |
+| Projekt | Quelle / Ziel und tatsächlich untersuchte Architektur | Konsequenz für µJS2XXL |
 | --- | --- | --- |
 | Tsonic | Aktuelles `main`: strikte Sprache mit TS-Syntax, eigener Parser/Binder/Checker, geprüftes Programm als Target-Eingang. `src/index.ts` exportiert vor allem Frontend-/Programverträge. Website-/ältere Beschreibungen nennen C# und Rust; dieser Snapshot ist nicht damit gleichzusetzen. [README](https://github.com/tsoniclang/tsonic/blob/main/README.md), [Einstieg](https://github.com/tsoniclang/tsonic/blob/main/src/index.ts), [Website](https://tsonic.org/docs/manual/) | Starke Vergleichsquelle für geprüfte Frontend-Grenzen, Ressourcenlimits und explizite Zahlenregeln. TS-Syntax bedeutet keine identische JS-Semantik; der aktuelle Kern emittiert laut README kein JavaScript |
 | Haxe | Eigene statisch typisierte Sprache, mehrere Targets; C++-Generator arbeitet mit typisierten Strukturen und eigenem C++-AST. C++-Pfad ist an das Haxe-Ökosystem gebunden. [Targets](https://haxe.org/manual/target-details.html), [Generator](https://github.com/HaxeFoundation/haxe/blob/development/src/generators/gencpp.ml) | Reife Mehrzielarchitektur als Vorbild, aber keine unveränderte JS-Eingabe. Targetverfügbarkeit ist versionsabhängig; aus alten C#-Dokumentationen folgt keine Aussage über den heutigen Development-Zweig |
@@ -40,7 +40,7 @@ Haxe, ts2c, ESTree-CPP, JS-CMP und Porffor besitzen untersuchbare Quellcodegener
 
 Ebenso fehlen eigene vergleichbare Performancewerte. Kein Sieger wird aus einem Fibonacci-Beispiel, einem README-Claim oder einer anderen Sprachsemantik abgeleitet. Insbesondere wäre ein int16-beschränktes Programm nicht ohne Weiteres mit einer Binär64-Simulation vergleichbar. Die geplante Benchmarkmethodik verlangt zuerst gleiche Ergebnisse und dann getrennte Messungen von Start, Ausführung, Speicher und Build.
 
-Keine der gelesenen Quellen belegt, dass µJS2CS bereits eine höhere semantische Abdeckung oder bessere Performance erreicht. Die eigene Implementierung hat derzeit weniger ausgereifte Typ-/Effekt-/Speicheranalyse als mehrere Vergleichsprojekte. Ihr möglicher Vorteil liegt in einem klaren Anwendungspfad: ausführbare JS-Quelle, µVary-Komposition, lesbarer nativer Quelltext, geprüfte Kompatibilitätsbibliotheken und reproduzierbare Spielsimulation. Diese Kombination muss durch Referenzprojekte und Conformance erst belegt werden.
+Keine der gelesenen Quellen belegt, dass µJS2XXL bereits eine höhere semantische Abdeckung oder bessere Performance erreicht. Die eigene Implementierung hat derzeit weniger ausgereifte Typ-/Effekt-/Speicheranalyse als mehrere Vergleichsprojekte. Ihr möglicher Vorteil liegt in einem klaren Anwendungspfad: ausführbare JS-Quelle, µVary-Komposition, lesbarer nativer Quelltext, geprüfte Kompatibilitätsbibliotheken und reproduzierbare Spielsimulation. Diese Kombination muss durch Referenzprojekte und Conformance erst belegt werden.
 
 ## Quellenstand und Wiederholbarkeit
 

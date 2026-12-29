@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {ConvertMethodSource,SelectSource} from 'gulp-mu-js2cs';
+import {ConvertMethodSource,SelectSource} from 'gulp-mu-js2xxl';
 const Wrap = body => `function(/*#int*/x)/*#double*/{\n/*@ONLY_ANY_OF:CS,CPP\n${body}\n//@END*/\nreturn x+0.5;\n}`;
 for(const target of ['cs','cpp']) {
  const context={target,variants:[target==='cs'?'CS':'CPP']};

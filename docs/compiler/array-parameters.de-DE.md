@@ -11,7 +11,7 @@ Bis 0.4.2 wurden C++-Arrayparameter als Vektorkopien übergeben; Elementänderun
 Die Weiterentwicklung in 0.5.0 verwendet nun durchgängig `mu_js::array<T>`-Handles. Ein Parameter erhält eine Kopie des Handles auf denselben Speicher. Änderungen an Elementen sind sichtbar, eine Neuzuweisung betrifft nur das lokale Handle.
 
 ```javascript
-import { ConvertMethodSource } from 'gulp-mu-js2cs';
+import { ConvertMethodSource } from 'gulp-mu-js2xxl';
 const source = 'function(/*#int[]*/state){state[0]=state[0]+1;}';
 console.log(ConvertMethodSource('Advance', source, { target: 'cpp' }));
 ```
