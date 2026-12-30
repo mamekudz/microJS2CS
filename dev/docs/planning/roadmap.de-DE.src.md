@@ -1,3 +1,11 @@
+## 0.14.0: Swift-/Go-Hostanbindungen
+
+Native Rust-Kerne über eine C-ABI mit Swift- und Go-Fassaden. Swift bleibt
+threadgebunden; Go verwendet pro Core einen gesperrten OS-Workerthread.
+Explizite Handles, JSON/UTF16 und binär64; keine neuen Emitter. Abnahme über
+verify:swift-go; Apple-Geräte und weitere Plattformen separat.
+[Vertrag und Beispiele](docs/compiler/swift-go-014.de-DE.md).
+
 ## 0.13.0: Hostanbindungen und TypeScript-Deklarationen
 
 Kotlin/JVM über generiertes Java und Python über einen nativen Rust-cdylib sind
@@ -5,7 +13,7 @@ implementiert; sieben öffentliche ESM-Einstiege besitzen TypeScript-Deklaration
 Keine neuen Sprach-Emitter. Native Verbraucherprüfungen und Typauflösung sind
 separate Gates. [Vertrag](docs/compiler/host-bindings-013.de-DE.md).
 Android/Kotlin Native, weitere Betriebssysteme, Python-Binärdistribution und
-TypeScript als Eingabe bleiben offen. Swift/Go bleiben spätere Schritte.
+TypeScript als Eingabe bleiben offen. Swift-/Go-Hostanbindungen folgen in 0.14.0; direkte Emitter bleiben offen.
 Installation: `npm install --save-dev --save-exact gulp-mu-js2xxl@0.13.0`. Spiele unverändert.
 
 ## Release 0.12.0

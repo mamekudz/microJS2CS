@@ -2,6 +2,18 @@
   "releases": [
     {
       "main": 0,
+      "minor": 14,
+      "revision": 0,
+      "date": "2026-12-30 14:19",
+      "beta": false,
+      "info": [
+        "Add GenerateSwiftBindings and GenerateGoBindings with shared Rust generation, a C header, Swift module map and TypeScript declarations.<context=\"release info\"/>",
+        "Preserve binary64 and raw UTF-16 values, JSON copies and explicit native references with cycle collection; Swift is thread-affine and Go serializes calls on a locked OS-thread worker.<context=\"release info\"/>",
+        "Add real Swift/Go native acceptance with shared semantic and RNG cases, ownership and error checks, cycles and Go race detection; document platform and transport limits.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
       "minor": 13,
       "revision": 0,
       "date": "2026-12-30 13:48",

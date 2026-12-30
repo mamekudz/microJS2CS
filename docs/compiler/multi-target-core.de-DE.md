@@ -180,3 +180,11 @@ und Rückgaben, beispielsweise return MuJsCore.Number(7) bzw.
 return mu_core::Number(7). Hostcode muss den Referenzwertvertrag einhalten.
 Object.assign benötigt bekannte referenceClassFields oder im Klassenkonverter
 erfasste Felder; unbekannte Datenfelder und Typfehler werden abgewiesen.
+
+## Hostanbindungen 0.13.0 und 0.14.0
+
+Kotlin/JVM, Python und TypeScript-Deklarationen sind seit 0.13.0 vorhanden.
+0.14.0 ergänzt Swift-/Go-Hostfassaden über dem nativen Rust-Kern;
+keine eigenständigen Swift-/Go-Emitter. [APIs und Plattformgrenzen](swift-go-014.de-DE.md).
+Die oben genannte frühere Reihenfolge ist historisch; direkte Emitter und
+Apple-Geräteabnahme bleiben eigene zukünftige Schritte.
