@@ -1,3 +1,4 @@
+import { EmitReferenceClass } from './backends/reference-class.mjs';
 import { CppParameterAttribute } from "./backends/cpp-parameters.mjs";
 import { parse } from "acorn";
 import { ConvertMethodSource, Fail, Name, Type } from "./source.mjs";
@@ -8,7 +9,9 @@ import { EmitJavaClass } from "./backends/java-class.mjs";
 /** Lower a µVary class artifact. Composition and qualified method ownership stay with µVary. */
 export function ConvertClass(_artifact, _options = {}) {
     const rust = ["rust", "wasm"].includes(_options.target);
-    const java = _options.target === "java", reference = rust || java;
+    const nativeReference=!!_options.referenceCompatibility;
+    if(nativeReference && _options.target && !["cs","cpp"].includes(_options.target)) Fail("UNSUPPORTED_REFERENCE_TARGET");
+    const java = _options.target === "java", reference = rust || java || nativeReference;
     const metadata = _artifact?.metadata;
     if (!metadata || typeof _artifact.annotatedSource !== "string") Fail("INVALID_CLASS_ARTIFACT");
     const className = Name(metadata.className);
@@ -88,7 +91,9 @@ export function ConvertClass(_artifact, _options = {}) {
         }
     }
     const staticMembers = [...new Set([...fields, ...methods].filter(([, value]) => value.static).map(([name]) => name).concat(_artifact.staticBindings ?? []))];
-    const context = { ..._options, className, types, rustClassFields: {..._options.rustClassFields,[className]:Object.fromEntries([...fields].filter(([,f])=>!f.static).map(([n])=>[n,types[n]]))}, methodSignatures: metadata.signatures, staticMembers, instanceMethods: [...methods].filter(([, m]) => !m.static).map(([name]) => name), variants: _options.variants ?? (cpp ? ["CPP"] : ["UCS"]) };
+    if(rust&&_options.rustDynamicValues)for(const name of fields.keys())types[name]??='value';
+    if(Object.keys(metadata.getters??{}).length&&!rust)Fail('GETTERS_REQUIRE_RUST_TARGET');
+    const context = { ..._options, preparedBases:metadata.baseClasses??[], preparedGetters:metadata.getters??{}, className, types, rustClassFields: {..._options.rustClassFields,[className]:Object.fromEntries([...fields].filter(([,f])=>!f.static).map(([n])=>[n,types[n]]))}, methodSignatures: metadata.signatures, staticMembers, instanceMethods: [...methods].filter(([, m]) => !m.static).map(([name]) => name), variants: _options.variants ?? (cpp ? ["CPP"] : ["UCS"]) };
     const TargetType = type => cpp ? CppType(type, context) : Type(type);
     const ParameterType = type => cpp ? CppParameterType(type, context) : Type(type);
     const ConvertValue = (value, type) => {
@@ -112,7 +117,7 @@ export function ConvertClass(_artifact, _options = {}) {
             fields.set(name, { static: false, value: null });
         }
     }
-    if(reference) return (java ? EmitJavaClass : EmitRustClass)({className,constructor,fields,methods,types,context:{...context,javaClassFields:{..._options.javaClassFields,[className]:Object.fromEntries([...fields].filter(([,f])=>!f.static).map(([n])=>[n,types[n]]))},variants:_options.variants??(java?['JAVA']:_options.target==='wasm'?['RUST','WASM']:['RUST'])},read:Read,
+    if(reference) return (nativeReference ? EmitReferenceClass : java ? EmitJavaClass : EmitRustClass)({className,constructor,fields,methods,types,context:{...context,javaClassFields:{..._options.javaClassFields,[className]:Object.fromEntries([...fields].filter(([,f])=>!f.static).map(([n])=>[n,types[n]]))},variants:_options.variants??(nativeReference?(cpp?['CPP']:['UCS']):java?['JAVA']:_options.target==='wasm'?['RUST','WASM']:['RUST'])},read:Read,
         convert:(name,source,options)=>{
             try{return ConvertMethodSource(name,_artifact.sourceOrigins?.[name]&&!_options.targetMethods?.[name]?_MatchedSource(_artifact.sourceOrigins[name],source):source,options);}
             catch(error){error.method=name;throw error;}

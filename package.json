@@ -1,6 +1,6 @@
 {
   "name": "gulp-mu-js2xxl",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "keywords": [
     "javascript",
     "csharp",
@@ -29,7 +29,8 @@
     "./package": "./src/package/index.mjs",
     "./node": "./src/package/node.mjs",
     "./browser": "./src/package/browser.mjs",
-    "./class": "./src/prepare-class.mjs"
+    "./class": "./src/prepare-class.mjs",
+    "./reference": "./src/reference.mjs"
   },
   "files": [
     "src",
@@ -68,7 +69,20 @@
     "test/fixtures/rust-language-cases.mjs",
     "dev/verify-java.mjs",
     "dev/verify-rust-core.mjs",
-    "test/fixtures/rust-core-cases.mjs"
+    "test/fixtures/rust-core-cases.mjs",
+    "test/fixtures/core-cases.mjs",
+    "test/java-core.test.mjs",
+    "TARGETS.json",
+    "dev/verify-native-core.mjs",
+    "test/fixtures/native-core-cases.mjs",
+    "test/native-core.test.mjs",
+    "dev/verify-rust-extended.mjs",
+    "dev/verify-rust-cycles.mjs",
+    "dev/verify-rust-data.mjs",
+    "test/fixtures/rust-data-cases.mjs",
+    "test/rust-data.test.mjs",
+    "test/fixtures/rust-extended-cases.mjs",
+    "test/rust-extended.test.mjs"
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
@@ -94,7 +108,11 @@
     "verify:package-browser": "node dev/verify-package-browser.mjs",
     "verify:rust-language": "node dev/verify-rust-language.mjs",
     "verify:java": "node dev/verify-java.mjs",
-    "verify:rust-core": "node dev/verify-rust-core.mjs"
+    "verify:rust-core": "node dev/verify-rust-core.mjs",
+    "verify:native-core": "node dev/verify-native-core.mjs",
+    "verify:rust-data": "node dev/verify-rust-data.mjs",
+    "verify:rust-cycles": "node dev/verify-rust-cycles.mjs",
+    "verify:rust-extended": "node dev/verify-rust-extended.mjs"
   },
   "engines": {
     "node": ">=20"

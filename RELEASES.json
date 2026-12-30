@@ -2,6 +2,24 @@
   "releases": [
     {
       "main": 0,
+      "minor": 12,
+      "revision": 0,
+      "date": "2026-12-30 11:21",
+      "beta": false,
+      "info": [
+        "Add shared core-language contracts and extend Java/JVM with typed patterns, bounded local calls and sequence operations.<context=\"release info\"/>",
+        "Add opt-in C#/C++ checked reference-value lowering for the shared core contract while preserving the existing static ABI.<context=\"release info\"/>",
+        "Extend the C#/C++ reference path with switch and ordered dictionary for-in, including nested control flow and lexical initialization checks.<context=\"release info\"/>",
+        "Extend Rust/Wasm with ordered Map/Set iteration, reduce, comparator sort, for-of patterns and data property descriptors.<context=\"release info\"/>",
+        "Add explicit base-class preparation, getters and opt-in owned Rust closures with shared lexical captures; document remaining full-game conversion boundaries.<context=\"release info\"/>",
+        "Add cooperative Rust/Wasm cycle collection for registered state graphs and traced closure environments, preserving live host handles.<context=\"release info\"/>",
+        "Extend Rust/Wasm with callback parameter patterns, object spread, hypot/atan2, Uint16Array state storage, prepared class identity and safe pre-super preparation.<context=\"release info\"/>",
+        "Add opt-in Rust/Wasm dynamic values, UTF-16 string operations, sparse value arrays, unsigned typed sequences and explicit host function/random bindings.<context=\"release info\"/>",
+        "Add bounded JSON save-state parsing/stringification with recoverable Wasm host errors, literal RegExp matching, checked i128 BigInt arithmetic and ephemeron-aware WeakMap collection.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
       "minor": 11,
       "revision": 0,
       "date": "2026-12-30 10:57",

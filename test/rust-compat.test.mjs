@@ -22,7 +22,7 @@ for(const target of ['rust','wasm']){
     });
     test(`${target}: invalid compatibility forms fail at conversion`,()=>{
         for(const [source,code] of [
-            ['function()/*#double*/{return Math.hypot(3,4);}','UNSUPPORTED_MATH'],
+            ['function()/*#double*/{return Math.random();}','RUST_RANDOM_HOST_REQUIRED'],
             ['function()/*#double*/{return Math.sqrt();}','UNSUPPORTED_MATH_ARITY'],
             ['function(){var /*#int[]*/a=[,1];}','SPARSE_ARRAY'],
             ['function(){var /*#Dictionary<int,int>*/a={bad:1};}','INVALID_DICTIONARY_KEY'],
