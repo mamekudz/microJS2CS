@@ -6,6 +6,7 @@ import { BuildPureIR } from "./ir/pure.mjs";
 import { EmitPureCs, EmitPureCpp } from "./backends/pure.mjs";
 import { EmitPureRust } from "./backends/rust.mjs";
 import { EmitRustCompatibility } from "./backends/rust-compat.mjs";
+import { EmitJava } from "./backends/java.mjs";
 
 export function Fail(_code, _detail = "") {
     const message = typeof String.prototype.i18xTrans === "function"
@@ -49,7 +50,7 @@ export function SelectSource(_source, _variants = ["UCS"]) {
             const tags = tag[4].split(",").map(s => s.trim());
             const match = tag[3] === "ANY" ? tags.some(t => _variants.includes(t)) : tags.every(t => _variants.includes(t));
             active = tag[2] === "ONLY" ? match : !match;
-            native = tags.some(t => ["CS", "UCS", "CPP", "RUST", "WASM"].includes(t)) && !tags.some(t => ["JS", "WJS"].includes(t));
+            native = tags.some(t => ["CS", "UCS", "CPP", "RUST", "WASM", "JAVA"].includes(t)) && !tags.some(t => ["JS", "WJS"].includes(t));
         } else if (/^\s*\/\/@END(?:\*\/)?\s*$/.test(line)) {
             if (!block || (line.trim().endsWith("*/") !== (block === "/*"))) Fail("INVALID_END");
             Flush(); block = null; active = true; native = false;
@@ -81,11 +82,13 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
     if (_source.includes("####C####")) Fail("FILTERED_SOURCE", "Use the annotated source before the build filter.");
     const cpp = _context.target === "cpp";
     const rust = ["rust", "wasm"].includes(_context.target);
-    if (_context.target && !["cs", "cpp", "rust", "wasm"].includes(_context.target)) Fail("UNSUPPORTED_TARGET", _context.target);
+    const java = _context.target === "java";
+    if (_context.target && !["cs", "cpp", "rust", "wasm", "java"].includes(_context.target)) Fail("UNSUPPORTED_TARGET", _context.target);
+    if (java && /^\s*\/\*@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*(?:UCS|CS|CPP|RUST|WASM)/m.test(_source) && !/@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*JAVA/.test(_source)) Fail("MISSING_JAVA_VARIANT");
     if (rust && /^\s*\/\*@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*(?:UCS|CS|CPP)/m.test(_source) && !/@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*(?:RUST|WASM)/.test(_source)) Fail("MISSING_RUST_VARIANT");
     const TargetType = type => cpp ? CppType(type, _context) : Type(type);
     if (cpp && /@ONLY_(?:ANY|ALL)_OF:[^\n]*(?:UCS|CS)/.test(_source) && !/@ONLY_(?:ANY|ALL)_OF:[^\n]*CPP/.test(_source)) Fail("MISSING_CPP_VARIANT");
-    const selected = SelectSource(_source, _context.variants ?? (rust ? (_context.target === "wasm" ? ["RUST", "WASM"] : ["RUST"]) : cpp ? ["CPP"] : ["UCS"]));
+    const selected = SelectSource(_source, _context.variants ?? (java ? ["JAVA"] : rust ? (_context.target === "wasm" ? ["RUST", "WASM"] : ["RUST"]) : cpp ? ["CPP"] : ["UCS"]));
     const source = "(" + selected.source + "\n)";
     const comments = [];
     let node;
@@ -126,6 +129,7 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
         types.set(id.name, type);
         return { name: Name(id.name), type, value: p.type === "AssignmentPattern" ? p.right : null };
     });
+    if (java) return EmitJava(node, { name: _name, source, before: Before, metadata, parameters, result, fail: Fail, context: _context, raw: selected.raw });
     // Null defaults are portable; allocating defaults need a separate C# contract.
     for (const p of parameters) if (cpp && CppReferenceCollection(p.type, _context) && p.value && !(p.value.type === "Literal" && p.value.value === null)) Fail("UNSUPPORTED_CPP_COLLECTION_DEFAULT", p.name);
     // Explicit cast annotations and native blocks remain on the compatibility path.

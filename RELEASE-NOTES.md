@@ -1,3 +1,7 @@
+## 0.10.0 — Java/JVM
+
+Adds target java for annotated methods, prepared/composed classes and shared collections, including the 0.9.0 language contract. JavaRuntimeSource supplies the companion Java 17 runtime; generated members belong inside a host Java class. Native JVM verification covers the existing JS reference cases and six million RNG outputs. Existing targets and file-encryption APIs remain unchanged. See [setup, host bindings and limits](docs/compiler/java-jvm.de-DE.md). Install `gulp-mu-js2xxl@0.10.0` with an exact version.
+
 ## 0.9.0 — Rust/Wasm language extension
 
 Typed sequence iteration, optional chains/calls, nullish coalescing, data-property assignment, synchronous predicate captures and Number exponentiation. The separate `/class` entry prepares annotated ES base classes; constructor control flow and parameter defaults remain shared JS. Existing encryption APIs and MIT license are unchanged. See [the precise contract and native/Wasm acceptance](docs/compiler/rust-language-090.de-DE.md). Install gulp-mu-js2xxl@0.9.0 with an exact version; npm 0.8.0 does not contain these extensions.

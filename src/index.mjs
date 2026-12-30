@@ -4,6 +4,7 @@ export { ConvertClass } from "./class.mjs";
 export const CppRuntimeHeader = new URL("./runtime/cpp/mu_js_runtime.hpp", import.meta.url);
 export const CsRuntimeSource = new URL("./runtime/cs/MuJsRuntime.cs", import.meta.url);
 export const RustRuntimeSource = new URL("./runtime/rust/mu_js_runtime.rs", import.meta.url);
+export const JavaRuntimeSource = new URL("./runtime/java/MuJs.java", import.meta.url);
 const TYPE = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*(?:\[\])*$/;
 
 function _Fail(_code) {

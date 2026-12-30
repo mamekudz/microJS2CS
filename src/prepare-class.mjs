@@ -3,7 +3,7 @@ import {Fail,Name,Type} from './source.mjs';
 
 /** Prepare one base ES class without evaluating it. The original remains runnable JS.
  * Field and constructor parameter types are explicit; method annotations stay intact.
- * This adapter is for the Rust/Wasm class contract, not general ESM evaluation.
+ * This adapter is for the Rust/Wasm/Java class contract, not general ESM evaluation.
  */
 export function PrepareClassArtifact(_source, {types = {}, fields = []} = {}) {
     if(typeof _source !== 'string')Fail('INVALID_CLASS_SOURCE');
