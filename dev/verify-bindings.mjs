@@ -51,7 +51,7 @@ const jvmOutput=run(java,['-cp',['.','kotlin-classes',join(kotlinLib,'kotlin-std
 const library=process.platform==='win32'?'core.dll':process.platform==='darwin'?'libcore.dylib':'libcore.so';
 run('rustc',['--edition=2024','-Dwarnings','--crate-type','cdylib','-C','panic=unwind','-C','opt-level=2','core.rs','-o',library]);
 writeFileSync(join(root,'oracle.json'),JSON.stringify({core:coreExpectations,rng:expectedRng}));
-writeFileSync(join(root,'check.py'),`import json, math, threading, ctypes
+writeFileSync(join(root,'check.py'),`import json, math, threading, ctypes, time
 from mu_native import NativeCore, NativeError, UNDEFINED
 oracle=json.load(open("oracle.json",encoding="utf-8"))
 def rejects(action, kind=NativeError):
@@ -59,6 +59,24 @@ def rejects(action, kind=NativeError):
     except kind: return
     raise AssertionError("Expected failure")
 with NativeCore(${JSON.stringify('./'+library)}) as core:
+    assert core._bulk
+    # Both transports share ABI 1; bulk rejects invalid bounds without dereferencing.
+    lib=core._lib
+    lib.mu_py_begin();assert lib.mu_py_append_units(None,0)==1
+    assert lib.mu_py_append_units(None,1)==0;lib.mu_py_run()
+    assert lib.mu_py_copy_output(None,1048576)==0
+    sentinel=(ctypes.c_uint16*1)(1234)
+    assert lib.mu_py_copy_output(sentinel,1)==0 and sentinel[0]==1234
+    lib.mu_py_begin();assert lib.mu_py_append_units(sentinel,1048577)==0;lib.mu_py_run()
+    timings={}
+    for mode in [False,True]:
+        core._bulk=mode
+        start=time.perf_counter()
+        for i in range(10):
+            with core.call('Echo','a'*32768) as value: assert value.to_python()=='a'*32768
+        timings['bulk' if mode else 'scalar']=time.perf_counter()-start
+    core._bulk=True
+    json.dump({'payloadCharacters':32768,'roundTrips':10,'seconds':timings},open('transport-benchmark.json','w'),indent=2)
     for name,expected in oracle["core"]:
         with core.call(name) as value: assert value.number()==expected,(name,expected)
     with core.create("Counter",3) as c:

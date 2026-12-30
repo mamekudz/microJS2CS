@@ -42,6 +42,20 @@ mod mu_native_bridge {
     #[unsafe(no_mangle)] pub extern "C" fn mu_native_abi()->u32{1}
     #[unsafe(no_mangle)] pub extern "C" fn mu_native_begin(){STATE.with(|s|{let mut s=s.borrow_mut();s.input.clear();s.output.clear();s.invalid=false;});}
     #[unsafe(no_mangle)] pub extern "C" fn mu_native_append(unit:u32)->u32{STATE.with(|s|{let mut s=s.borrow_mut();if unit>65535||s.input.len()>=LIMIT{s.invalid=true;return 0}s.input.push(unit as u16);1})}
+    // Caller owns readable/writable u16 buffers for the duration of these calls.
+    // No pointer is retained. The legacy scalar transport remains available.
+    #[unsafe(no_mangle)] pub unsafe extern "C" fn mu_native_append_units(data:*const u16,len:u32)->u32 {
+        STATE.with(|state|{let mut state=state.borrow_mut();let len=len as usize;
+            if len>LIMIT.saturating_sub(state.input.len()) || (len>0 && (data.is_null() || (data as usize)%std::mem::align_of::<u16>()!=0)){state.invalid=true;return 0;}
+            if len>0 {let units=unsafe{std::slice::from_raw_parts(data,len)};state.input.extend_from_slice(units);}1
+        })
+    }
+    #[unsafe(no_mangle)] pub unsafe extern "C" fn mu_native_copy_output(data:*mut u16,capacity:u32)->u32 {
+        STATE.with(|state|{let state=state.borrow();let len=state.output.len();
+            if (capacity as usize)<len || (len>0 && (data.is_null() || (data as usize)%std::mem::align_of::<u16>()!=0)){return 0;}
+            if len>0 {unsafe{std::ptr::copy_nonoverlapping(state.output.as_ptr(),data,len)};}len as u32
+        })
+    }
     #[unsafe(no_mangle)] pub extern "C" fn mu_native_run()->u32{
         let result=std::panic::catch_unwind(std::panic::AssertUnwindSafe(||{
             let input=STATE.with(|s|{let mut s=s.borrow_mut();if s.invalid{return Err("Invalid or oversized request".to_string())}Ok(std::mem::take(&mut s.input))})?;

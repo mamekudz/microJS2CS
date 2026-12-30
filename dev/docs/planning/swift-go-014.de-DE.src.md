@@ -121,7 +121,7 @@ werden abgewiesen. `close` eines Werts ist wiederholbar, solange sein Core offen
 ist; `close` des Cores ist wiederholbar. Statistiken sind `[Handles, Graphknoten]`.
 
 Der pointerfreie JSON-/UTF16-Transport ist auf 1.048.576 Codeeinheiten je Anfrage
-und Antwort begrenzt. Pro Einheit erfolgt ein C-Aufruf: dies ist keine Bulk-FFI
+und Antwort begrenzt. Seit 0.15.0 erfolgt die Übertragung blockweise (in 0.14.0 pro Einheit): dies ist keine Zero-Copy-FFI
 oder Zusage für Frame-/Audio-/Grafikdaten. Die Übertragung kann zusätzliche Kopien
 anlegen. Große Datenmengen und Latenzbudgets müssen separat gemessen werden.
 

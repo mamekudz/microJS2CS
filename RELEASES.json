@@ -2,6 +2,19 @@
   "releases": [
     {
       "main": 0,
+      "minor": 15,
+      "revision": 0,
+      "date": "2026-12-30 14:48",
+      "beta": false,
+      "info": [
+        "Correct Rust/Wasm conditional own-property creation, direct SyntaxError throws and dynamic size reads, with native and WebAssembly regression gates.<context=\"release info\"/>",
+        "Add explicit feature evidence states and a shared target gate runner that reports failed and unselected groups.<context=\"release info\"/>",
+        "Add bounded UTF-16 block transfer to Python, Swift and Go native bindings, retaining scalar ABI functions and Python legacy fallback.<context=\"release info\"/>",
+        "Support Rust/WASM Array.unshift with ordered variadic insertion, length results, sparse arrays and shared references; add native/WASM regression coverage.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
       "minor": 14,
       "revision": 0,
       "date": "2026-12-30 14:19",

@@ -208,7 +208,8 @@ export function EmitRustCompatibility(node, options) {
             const field=memberName(n);
             if(n.object.name==='Math'&&field==='random'){if(!context.rustRandom)fail('RUST_RANDOM_HOST_REQUIRED');return 'mu_js::Value::function(|_|'+context.rustRandom+'())';}
             if(n.object.name==='Math'&&field==='PI')return 'mu_js::number(std::f64::consts::PI)';
-            if(field==='size'&&!n.computed)return expr(n.object)+'.collection_size()';
+            // Runtime property dispatch distinguishes Map/Set from ordinary size fields.
+            if(field==='size'&&!n.computed)return expr(n.object)+'.property(&'+text('size')+')';
             if(field==='length'&&!n.computed){if(n.object.type==='CallExpression'&&n.object.callee.object?.name==='Object'&&memberName(n.object.callee)==='keys')return 'mu_js::number('+expr(n.object.arguments[0])+'.keys().len() as f64)';return expr(n.object)+'.length()';}
             return owner(n)+(context.rustDynamicValues?'.dynamic_get(&':'.get(&')+key(n)+')';
         }
@@ -326,14 +327,14 @@ export function EmitRustCompatibility(node, options) {
                     return field==='every'?'{let mu_sequence='+receiver+';mu_sequence.every('+callback+')}':'{ let mu_sequence = '+receiver+'; mu_sequence.select('+(field==='some')+', '+callback+') }';
                 }
                 if(field==='hasOwnProperty')return 'mu_js::Value::Bool('+receiver+'.contains(&'+expr(n.arguments[0])+'))';
-                if(field==='push'){
+                if(field==='push'||field==='unshift'){
                     const kind=resolveType(type(m.object)),element=context.rustDynamicValues&&(!kind||kind==='value')?'value':kind.endsWith('[]')?kind.slice(0,-2):SplitTypes(kind.slice(kind.indexOf('<')+1,-1)).at(-1);
                     const target='mu_push_target_'+serial++,items='mu_push_items_'+serial++;
                     const values=n.arguments.map(a=>{
                         if(a.type==='SpreadElement'){sequenceElement(a.argument);return items+'.extend('+expr(a.argument)+'.spread());';}
                         return items+'.push('+expr(a,element)+');';
                     }).join(' ');
-                    return '{ let '+target+' = '+receiver+'; let mut '+items+': Vec<mu_js::Value> = vec![]; '+values+' '+target+'.push_all('+items+') }';
+                    return '{ let '+target+' = '+receiver+'; let mut '+items+': Vec<mu_js::Value> = vec![]; '+values+' '+target+'.'+(field==='unshift'?'unshift_all':'push_all')+'('+items+') }';
                 }
                 if(field==='includes'){
                     sequenceElement(m.object);if(n.arguments.length<1||n.arguments.length>2)fail('UNSUPPORTED_CALL');
@@ -458,7 +459,7 @@ export function EmitRustCompatibility(node, options) {
             const discriminant=expr(n.discriminant);scopes.pop();
             return '{ '+declarations+' let mu_switch = '+discriminant+'; let mut mu_start = usize::MAX; '+tests+(fallback<0?'':'if mu_start == usize::MAX {mu_start='+fallback+';}')+" 'mu_loop_"+id+': loop { '+bodies+' break; }}';
         }
-        case 'ThrowStatement':return '{ let _ = '+(['NewExpression','CallExpression'].includes(n.argument.type)&&['Error','Exception','TypeError','RangeError'].includes(n.argument.callee.name)?args(n.argument.arguments):expr(n.argument))+'; panic!("Translated JavaScript throw"); }';
+        case 'ThrowStatement':return '{ let _ = '+(['NewExpression','CallExpression'].includes(n.argument.type)&&['Error','Exception','TypeError','RangeError','SyntaxError'].includes(n.argument.callee.name)?args(n.argument.arguments):expr(n.argument))+'; panic!("Translated JavaScript throw"); }';
         default:fail('UNSUPPORTED_STATEMENT',n.type);
         }
     };

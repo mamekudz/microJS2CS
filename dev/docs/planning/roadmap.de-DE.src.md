@@ -1,3 +1,11 @@
+## 0.15.0: Korrekturen, Zielnachweise und Blocktransport
+
+Drei Rust-/WASM-Regressionsgruppen korrigiert: bedingte Eigenschaften,
+SyntaxError-Throw, dynamisches size und Array.unshift. Gemeinsamer Prüflauf und explizite
+Nachweiszustände; Python/Swift/Go mit UTF16-Blocktransport. Typisierte direkte
+FFI-Aufrufe, Apple-Abnahme und neue Emitter bleiben offen.
+[Umfang und Abnahme](docs/compiler/core-foundation-015.de-DE.md).
+
 ## 0.14.0: Swift-/Go-Hostanbindungen
 
 Native Rust-Kerne über eine C-ABI mit Swift- und Go-Fassaden. Swift bleibt

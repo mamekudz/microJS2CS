@@ -1,3 +1,7 @@
+## 0.15.0 — Property correctness and host transport
+
+Fix Rust/Wasm conditional own-property creation, direct SyntaxError throws, dynamic size reads and Array.unshift. Add a shared target gate runner and explicit feature evidence matrix. Python, Swift and Go gain bounded UTF-16 block transport with caller-owned buffers; legacy scalar ABI remains available. No encryption changes or new language emitters. [Contract and limits](docs/compiler/core-foundation-015.de-DE.md).
+
 ## 0.14.0 — Swift/Go native host bindings
 
 Adds GenerateSwiftBindings and GenerateGoBindings through /bindings, sharing native Rust generation with Python. Swift uses a C module and explicit thread-affine handles; Go uses cgo and a serialized worker locked to one OS thread. Both preserve binary64 and raw UTF-16, support JSON copies and explicit native ownership. No new source emitters or Apple-device acceptance. [Build examples and limits](docs/compiler/swift-go-014.de-DE.md).
