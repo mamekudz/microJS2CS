@@ -19,7 +19,7 @@ assert.equal(installed.version, version);
 await writeFile(join(directory, "smoke.mjs"), `import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import * as api from "gulp-mu-js2xxl";
-assert.deepEqual(Object.keys(api), ["ConvertClass", "ConvertMethod", "ConvertMethodSource", "CppRuntimeHeader", "CsRuntimeSource", "JavaRuntimeSource", "RustRuntimeSource", "SelectSource"]);
+assert.deepEqual(Object.keys(api), ["ConvertClass", "ConvertMethod", "ConvertMethodSource", "CppRuntimeHeader", "CsRuntimeSource", "JavaRuntimeSource", "RustRuntimeSource", "SelectSource", "SwiftRuntimeSource"]);
 function Scale(_value) {
     //@CS:{types:{_value:"double",factor:"double"},returnType:"double"}
     const factor = 2;

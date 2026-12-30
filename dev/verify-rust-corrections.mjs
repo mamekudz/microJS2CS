@@ -7,6 +7,8 @@ import { PrepareClassArtifact } from 'gulp-mu-js2xxl/class';
 import { correctionClasses, correctionCases, correctionThrows, CorrectionOracle } from '../test/fixtures/rust-corrections-cases.mjs';
 const root = resolve('build/rust-corrections'); mkdirSync(root, { recursive: true }); copyFileSync(RustRuntimeSource, join(root, 'runtime.rs'));
 const oracle = CorrectionOracle();
+for (const source of Object.values(correctionThrows)) assert.throws(() => Function('return (' + source + ')()')());
+const comparisons = [];
 for (const target of ['rust', 'wasm']) {
     const options = { target, rustCompatibility: true, rustClosures: true, rustDynamicValues: true, rustInstanceTypes: Object.keys(correctionClasses) };
     let code = Object.values(correctionClasses).map(source => ConvertClass(PrepareClassArtifact(source, { bases: correctionClasses }), options)).join('\n');
@@ -25,12 +27,12 @@ for (const [i, fixture] of correctionCases.entries()) {
     assert.equal(native.subarray(offset, offset + length * 2).toString('utf16le'), oracle[i], fixture.name + ' native'); offset += length * 2;
     const value = api['mu_' + fixture.name](), json = api.mu_json_stringify(value); assert.ok(json);
     let result = ''; for (let j = 0; j < api.mu_value_length(json); j++) result += String.fromCharCode(api.mu_text_unit(json, j));
-    assert.equal(result, oracle[i], fixture.name + ' WASM'); api.mu_handle_release(json); api.mu_handle_release(value); api.mu_collect_cycles();
+    assert.equal(result, oracle[i], fixture.name + ' WASM'); comparisons.push({ name: fixture.name, expectedJson: oracle[i], wasmJson: result, native: 'passed' }); api.mu_handle_release(json); api.mu_handle_release(value); api.mu_collect_cycles();
 }
 assert.equal(api.mu_gc_live_nodes(), 0);
 for (const name of Object.keys(correctionThrows)) {
     const { instance: fresh } = await WebAssembly.instantiate(wasm, {});
     assert.throws(() => fresh.exports['mu_' + name](), WebAssembly.RuntimeError, name);
 }
-const report = { status: 'passed', casesPerTarget: correctionCases.length, throwsPerTarget: Object.keys(correctionThrows).length, targets: ['rust', 'wasm'], liveNodes: 0 };
-writeFileSync(join(root, 'acceptance.json'), JSON.stringify(report, null, 2)); console.log(JSON.stringify(report));
+const report = { status: 'passed', casesPerTarget: correctionCases.length, throwsPerTarget: Object.keys(correctionThrows).length, targets: ['rust', 'wasm'], liveNodes: 0, comparisons, runtimeErrors: Object.keys(correctionThrows) };
+writeFileSync(join(root, 'acceptance.json'), JSON.stringify(report, null, 2)); console.log(JSON.stringify({ ...report, comparisons: undefined }));

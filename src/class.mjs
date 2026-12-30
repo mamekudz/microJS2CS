@@ -8,6 +8,7 @@ import { EmitJavaClass } from "./backends/java-class.mjs";
 
 /** Lower a µVary class artifact. Composition and qualified method ownership stay with µVary. */
 export function ConvertClass(_artifact, _options = {}) {
+    if (_options.target === "swift") Fail("SWIFT_CLASSES_UNSUPPORTED");
     const rust = ["rust", "wasm"].includes(_options.target);
     const nativeReference=!!_options.referenceCompatibility;
     if(nativeReference && _options.target && !["cs","cpp"].includes(_options.target)) Fail("UNSUPPORTED_REFERENCE_TARGET");

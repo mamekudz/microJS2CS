@@ -1,3 +1,4 @@
+import { EmitSwift } from './backends/swift.mjs';
 import { EmitReference } from './backends/reference.mjs';
 import { ValidateSourceArtifact } from "./source-artifact.mjs";
 import { CppParameterAttribute } from "./backends/cpp-parameters.mjs";
@@ -51,7 +52,7 @@ export function SelectSource(_source, _variants = ["UCS"]) {
             const tags = tag[4].split(",").map(s => s.trim());
             const match = tag[3] === "ANY" ? tags.some(t => _variants.includes(t)) : tags.every(t => _variants.includes(t));
             active = tag[2] === "ONLY" ? match : !match;
-            native = tags.some(t => ["CS", "UCS", "CPP", "RUST", "WASM", "JAVA"].includes(t)) && !tags.some(t => ["JS", "WJS"].includes(t));
+            native = tags.some(t => ["CS", "UCS", "CPP", "RUST", "WASM", "JAVA", "SWIFT"].includes(t)) && !tags.some(t => ["JS", "WJS"].includes(t));
         } else if (/^\s*\/\/@END(?:\*\/)?\s*$/.test(line)) {
             if (!block || (line.trim().endsWith("*/") !== (block === "/*"))) Fail("INVALID_END");
             Flush(); block = null; active = true; native = false;
@@ -84,12 +85,14 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
     const cpp = _context.target === "cpp";
     const rust = ["rust", "wasm"].includes(_context.target);
     const java = _context.target === "java";
-    if (_context.target && !["cs", "cpp", "rust", "wasm", "java"].includes(_context.target)) Fail("UNSUPPORTED_TARGET", _context.target);
+    const swift = _context.target === "swift";
+    if (_context.target && !["cs", "cpp", "rust", "wasm", "java", "swift"].includes(_context.target)) Fail("UNSUPPORTED_TARGET", _context.target);
     if (java && /^\s*\/\*@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*(?:UCS|CS|CPP|RUST|WASM)/m.test(_source) && !/@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*JAVA/.test(_source)) Fail("MISSING_JAVA_VARIANT");
     if (rust && /^\s*\/\*@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*(?:UCS|CS|CPP)/m.test(_source) && !/@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*(?:RUST|WASM)/.test(_source)) Fail("MISSING_RUST_VARIANT");
     const TargetType = type => cpp ? CppType(type, _context) : Type(type);
     if (cpp && /@ONLY_(?:ANY|ALL)_OF:[^\n]*(?:UCS|CS)/.test(_source) && !/@ONLY_(?:ANY|ALL)_OF:[^\n]*CPP/.test(_source)) Fail("MISSING_CPP_VARIANT");
-    const selected = SelectSource(_source, _context.variants ?? (java ? ["JAVA"] : rust ? (_context.target === "wasm" ? ["RUST", "WASM"] : ["RUST"]) : cpp ? ["CPP"] : ["UCS"]));
+    if (swift && /@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:/.test(_source)) Fail("SWIFT_VARIANTS_UNSUPPORTED");
+    const selected = SelectSource(_source, _context.variants ?? (swift ? ["SWIFT"] : java ? ["JAVA"] : rust ? (_context.target === "wasm" ? ["RUST", "WASM"] : ["RUST"]) : cpp ? ["CPP"] : ["UCS"]));
     const source = "(" + selected.source + "\n)";
     const comments = [];
     let node;
@@ -137,6 +140,7 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
         if (_context.target && !['cs','cpp'].includes(_context.target)) Fail('UNSUPPORTED_REFERENCE_TARGET');
         return EmitReference(node, { name: _name, source, before: Before, metadata, parameters, result, fail: Fail, context: _context, raw: selected.raw });
     }
+    if (swift) return EmitSwift(node, { name: _name, source, before: Before, metadata, parameters, result, fail: Fail, context: _context, raw: selected.raw });
     if (java) return EmitJava(node, { name: _name, source, before: Before, metadata, parameters, result, fail: Fail, context: _context, raw: selected.raw });
     // Null defaults are portable; allocating defaults need a separate C# contract.
     for (const p of parameters) if (cpp && CppReferenceCollection(p.type, _context) && p.value && !(p.value.type === "Literal" && p.value.value === null)) Fail("UNSUPPORTED_CPP_COLLECTION_DEFAULT", p.name);

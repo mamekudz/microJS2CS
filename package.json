@@ -1,6 +1,6 @@
 {
   "name": "gulp-mu-js2xxl",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "keywords": [
     "javascript",
     "csharp",
@@ -114,7 +114,11 @@
     "test/fixtures/go-host.go",
     "dev/verify-rust-corrections.mjs",
     "test/fixtures/rust-corrections-cases.mjs",
-    "dev/verify-targets.mjs"
+    "dev/verify-targets.mjs",
+    "dev/verify-swift-scalar.mjs",
+    "test/fixtures/swift-scalar-cases.mjs",
+    "dev/verify-swift-collections.mjs",
+    "test/fixtures/swift-collection-cases.mjs"
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
@@ -149,7 +153,9 @@
     "verify:types": "node dev/verify-types.mjs",
     "verify:swift-go": "node dev/verify-swift-go.mjs",
     "verify:rust-corrections": "node dev/verify-rust-corrections.mjs",
-    "verify:targets": "node dev/verify-targets.mjs"
+    "verify:targets": "node dev/verify-targets.mjs",
+    "verify:swift-scalar": "node dev/verify-swift-scalar.mjs",
+    "verify:swift-collections": "node dev/verify-swift-collections.mjs"
   },
   "engines": {
     "node": ">=20"

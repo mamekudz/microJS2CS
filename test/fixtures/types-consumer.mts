@@ -53,3 +53,7 @@ const goAbi: 1 = goArtifact.abiVersion;
 GenerateSwiftBindings({options:{target:'swift'}});
 // @ts-expect-error package names are strings
 GenerateGoBindings({packageName:42});
+
+import { SwiftRuntimeSource } from "gulp-mu-js2xxl";
+const swiftRuntime: URL = SwiftRuntimeSource;
+const directSwift: string = ConvertMethodSource("Scale", "function(/*#double*/x)/*#double*/{return x*2;}", {target:"swift"});

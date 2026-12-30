@@ -9,11 +9,13 @@ const groups = {
     java: ['verify-java.mjs'],
     native: ['verify-native-core.mjs'],
     bindings: ['verify-bindings.mjs'],
+    'swift-collections': ['verify-swift-collections.mjs'],
+    'swift-scalar': ['verify-swift-scalar.mjs'],
     'swift-go': ['verify-swift-go.mjs'],
     types: ['verify-types.mjs']
 };
 const args = process.argv.slice(2);
-if (args.length > 1 || (args[0] && !args[0].startsWith('--only='))) throw new Error('Usage: verify-targets.mjs [--only=rust,java,native,bindings,swift-go,types]');
+if (args.length > 1 || (args[0] && !args[0].startsWith('--only='))) throw new Error('Usage: verify-targets.mjs [--only=rust,java,native,bindings,swift-go,swift-scalar,swift-collections,types]');
 const selected = args.length ? args[0].slice(7).split(',') : Object.keys(groups);
 if (selected.some(name => !Object.hasOwn(groups, name)) || new Set(selected).size !== selected.length) throw new Error('Unknown or duplicate target group');
 const root = resolve('build/target-acceptance'); mkdirSync(root, { recursive: true });

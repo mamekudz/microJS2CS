@@ -50,6 +50,21 @@
       "runtime": "src/runtime/java/MuJs.java",
       "nativeGate": "verify:java",
       "sharedCore012": true
+    },
+    "swift": {
+      "implemented": true,
+      "profile": "annotated-values-and-acyclic-collections",
+      "runtime": "src/runtime/swift/MuScalar.swift",
+      "nativeGate": "verify:targets -- --only=swift-scalar,swift-collections",
+      "sharedCore012": false,
+      "limits": [
+        "raw UTF16 text; scalar or MuScalar host signatures",
+        "reference arrays/List/Queue/Stack/Dictionary and ordered Map/Set; cyclic mutations rejected before storage",
+        "no classes, closures, callback collection methods, prototypes, RegExp or JSON serialization",
+        "no parameter defaults, native variants or external calls",
+        "pow/trigonometry follow platform libm; not bit-identical across hosts",
+        "no Apple-device acceptance"
+      ]
     }
   },
   "sharedCore012": {
@@ -73,7 +88,6 @@
     "kotlin": "Direct emitter and Kotlin Native not implemented; JVM binding available in bindings013",
     "python": "Direct emitter and binary distribution not implemented; native Rust binding available in bindings013",
     "typescript": "TypeScript input frontend remains separate; API declarations available in bindings013",
-    "swift": "new emitter after shared-core consolidation",
     "go": "new emitter after Swift and concrete server consumer"
   },
   "notImplied": [

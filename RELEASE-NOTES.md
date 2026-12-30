@@ -1,3 +1,9 @@
+## 0.16.0 — Direct Swift output and Rust/Wasm corrections
+
+Adds target swift and SwiftRuntimeSource for annotated scalar methods, checked numeric storage, JavaScript 32-bit operations and control flow. Uses a Swift-only companion runtime; existing Swift/Rust bindings and encryption APIs remain separate. Adds raw UTF-16 strings, reference arrays and List/Queue/Stack/Dictionary contracts, ordered Map/Set and live iteration. Cycles are rejected before storage; classes, callbacks and Apple-device acceptance remain open. Includes native differential and rejection gates. [Scope and examples](docs/compiler/swift-direct-016.de-DE.md).
+
+Rust/Wasm: optional chains can resolve array predicate methods, including find and some, through the runtime. Dynamic `.length` reads respect ordinary own properties (including zero, null and missing values). Array reverse mutates the original array and returns its identity, preserving sparse slots; reversing a copied Map iterator leaves Map order unchanged. Run `npm run verify:rust-corrections` for JavaScript comparisons against native Rust and actual generated WebAssembly, including the 0.15.0 regressions. Requires the compatibility, closures and dynamic-values options used by the fixtures. This is converter acceptance, not full-game/browser acceptance. Generic array-like prototype borrowing and dynamically installed accessor descriptors remain outside this correction; prepared class getters retain support.
+
 ## 0.15.0 — Property correctness and host transport
 
 Fix Rust/Wasm conditional own-property creation, direct SyntaxError throws, dynamic size reads and Array.unshift. Add a shared target gate runner and explicit feature evidence matrix. Python, Swift and Go gain bounded UTF-16 block transport with caller-owned buffers; legacy scalar ABI remains available. No encryption changes or new language emitters. [Contract and limits](docs/compiler/core-foundation-015.de-DE.md).
