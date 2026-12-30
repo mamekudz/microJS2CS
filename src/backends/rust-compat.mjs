@@ -97,7 +97,7 @@ export function EmitRustCompatibility(node, options) {
     const chain=(n,next=v=>v)=>{
         if(n.type==='MemberExpression')return chain(n.object,v=>{
             const receiver='mu_chain_'+serial++;
-            const access=!n.computed&&memberName(n)==='length'?receiver+'.length()':receiver+(context.rustDynamicValues?'.dynamic_get(&':'.property(&')+key(n)+')';
+            const access=!context.rustDynamicValues&&!n.computed&&memberName(n)==='length'?receiver+'.length()':receiver+(context.rustDynamicValues?'.dynamic_get(&':'.property(&')+key(n)+')';
             return '{ let '+receiver+' = '+v+'; '+(n.optional?'if '+receiver+'.is_nullish() { mu_js::Value::Undefined } else { ':'')+next(access)+(n.optional?' }':'')+' }';
         });
         if(n.type==='CallExpression'&&n.callee.type==='MemberExpression'&&context.rustClosures){
@@ -210,7 +210,7 @@ export function EmitRustCompatibility(node, options) {
             if(n.object.name==='Math'&&field==='PI')return 'mu_js::number(std::f64::consts::PI)';
             // Runtime property dispatch distinguishes Map/Set from ordinary size fields.
             if(field==='size'&&!n.computed)return expr(n.object)+'.property(&'+text('size')+')';
-            if(field==='length'&&!n.computed){if(n.object.type==='CallExpression'&&n.object.callee.object?.name==='Object'&&memberName(n.object.callee)==='keys')return 'mu_js::number('+expr(n.object.arguments[0])+'.keys().len() as f64)';return expr(n.object)+'.length()';}
+            if(field==='length'&&!n.computed&&!context.rustDynamicValues){if(n.object.type==='CallExpression'&&n.object.callee.object?.name==='Object'&&memberName(n.object.callee)==='keys')return 'mu_js::number('+expr(n.object.arguments[0])+'.keys().len() as f64)';return expr(n.object)+'.length()';}
             return owner(n)+(context.rustDynamicValues?'.dynamic_get(&':'.get(&')+key(n)+')';
         }
         case 'BinaryExpression':

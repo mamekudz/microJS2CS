@@ -1,5 +1,5 @@
-/** Supported output targets. Kotlin/Python are host bindings, not emitters. */
-export type Target = 'cs' | 'cpp' | 'rust' | 'wasm' | 'java';
+/** Supported output targets. Swift has a bounded value/collection profile; Kotlin/Python/Go are host bindings. */
+export type Target = 'cs' | 'cpp' | 'rust' | 'wasm' | 'java' | 'swift';
 export interface SourceMapping {
     generatedStart: number; generatedEnd: number; originalStart: number; originalEnd: number;
     line: number; column: number;
@@ -64,3 +64,6 @@ export const CppRuntimeHeader: URL;
 export const CsRuntimeSource: URL;
 export const RustRuntimeSource: URL;
 export const JavaRuntimeSource: URL;
+
+/** Companion runtime for direct Swift values, raw UTF16 and acyclic reference collections. */
+export const SwiftRuntimeSource: URL;

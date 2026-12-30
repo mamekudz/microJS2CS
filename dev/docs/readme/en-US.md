@@ -1,14 +1,20 @@
+## Direct Swift output 0.16.0
+
+`ConvertMethodSource(..., {target: 'swift'})` now emits Swift for annotated methods with scalar values, UTF-16 strings and collections. `SwiftRuntimeSource` provides the companion Swift runtime. Includes numbers, booleans, control flow, 32-bit operations, raw UTF-16 and acyclic reference collections; classes and closures remain unsupported. Existing Swift-over-Rust bindings remain separate. [Examples and limits](docs/compiler/swift-direct-016.de-DE.md). Install: `npm install --save-dev --save-exact gulp-mu-js2xxl@0.16.0`.
+
+Rust/Wasm corrects optional array predicate calls, own `.length` properties and array `reverse` with identity and sparse slots preserved in the dynamic compatibility path. `npm run verify:rust-corrections` compares generated native Rust and WebAssembly execution with JavaScript; this does not replace full-game acceptance.
+
 ## Corrections and shared foundation 0.15.0
 
-Rust/Wasm fixes conditional own-property presence, direct SyntaxError throws and dynamic `.size` access and Array.unshift. Python/Swift/Go bindings transfer UTF-16 blocks while preserving ABI-1 scalar functions. The target matrix and `verify:targets` distinguish verified, unverified and unsupported features. [Contract, examples and limits](docs/compiler/core-foundation-015.de-DE.md). Install: `npm install --save-dev --save-exact gulp-mu-js2xxl@0.15.0`.
+Rust/Wasm fixes conditional own-property presence, direct SyntaxError throws and dynamic `.size` access and Array.unshift. Python/Swift/Go bindings transfer UTF-16 blocks while preserving ABI-1 scalar functions. The target matrix and `verify:targets` distinguish verified, unverified and unsupported features. [Contract, examples and limits](docs/compiler/core-foundation-015.de-DE.md). Install: `npm install --save-dev --save-exact gulp-mu-js2xxl@0.16.0`.
 
 ## Swift/Go bindings 0.14.0
 
-`GenerateSwiftBindings` and `GenerateGoBindings` add synchronous native host facades over the Rust core. Explicit references, JSON copies, lossless UTF-16 and binary64 transport; Swift is thread-affine, Go serializes calls on a locked OS-thread worker. No new source emitter. [Build examples, ownership and platform limits](docs/compiler/swift-go-014.de-DE.md). Install: `npm install --save-dev --save-exact gulp-mu-js2xxl@0.15.0`.
+`GenerateSwiftBindings` and `GenerateGoBindings` add synchronous native host facades over the Rust core. Explicit references, JSON copies, lossless UTF-16 and binary64 transport; Swift is thread-affine, Go serializes calls on a locked OS-thread worker. No new source emitter. [Build examples, ownership and platform limits](docs/compiler/swift-go-014.de-DE.md). Install: `npm install --save-dev --save-exact gulp-mu-js2xxl@0.16.0`.
 
 ## Kotlin/Python bindings and TypeScript 0.13.0
 
-The new `gulp-mu-js2xxl/bindings` entry generates a Kotlin/JVM facade over the Java target and a Python ctypes client for native Rust cores. All seven public entry points include TypeScript declarations. These are host integrations and API types, not additional source emitters. [Examples, builds, ownership and limits](docs/compiler/host-bindings-013.de-DE.md). Install: `npm install --save-dev --save-exact gulp-mu-js2xxl@0.15.0`.
+The new `gulp-mu-js2xxl/bindings` entry generates a Kotlin/JVM facade over the Java target and a Python ctypes client for native Rust cores. All seven public entry points include TypeScript declarations. These are host integrations and API types, not additional source emitters. [Examples, builds, ownership and limits](docs/compiler/host-bindings-013.de-DE.md). Install: `npm install --save-dev --save-exact gulp-mu-js2xxl@0.16.0`.
 
 ## Shared core contract 0.12.0
 
@@ -18,15 +24,15 @@ Rust/Wasm also gains ordered Map/Set, data descriptors, prepared inheritance/get
 
 The C#/C++ reference path additionally supports switch, dictionary for-in, inline casts, native target blocks and assignment to known class fields.
 
-Java/JVM now supports the bounded typed patterns, local arrow calls, map, includes and spread-push contract used by Rust/WASM. Shared syntax checks and executable fixtures reduce target drift. C#/C++ now offer the same bounded shared core through `referenceCompatibility: true` and companion runtimes from `gulp-mu-js2xxl/reference`, preserving their default ABI; the host-binding sections above describe the subsequent integration stages. [Scope and target matrix](docs/compiler/multi-target-core.de-DE.md). Install `gulp-mu-js2xxl@0.15.0` with an exact version.
+Java/JVM now supports the bounded typed patterns, local arrow calls, map, includes and spread-push contract used by Rust/WASM. Shared syntax checks and executable fixtures reduce target drift. C#/C++ now offer the same bounded shared core through `referenceCompatibility: true` and companion runtimes from `gulp-mu-js2xxl/reference`, preserving their default ABI; the host-binding sections above describe the subsequent integration stages. [Scope and target matrix](docs/compiler/multi-target-core.de-DE.md). Install `gulp-mu-js2xxl@0.16.0` with an exact version.
 
 ## Rust/Wasm core language and HTTP loader 0.11.0
 
-Adds bounded typed destructuring, synchronous local arrow calls, map, includes and spread push to the Rust/Wasm compatibility path. The browser loader now distinguishes encoded HTTP Content-Length from decoded byte limits. Existing Java, C# and C++ syntax contracts remain unchanged. [Contracts, examples and acceptance](docs/compiler/rust-core-011.de-DE.md). Install gulp-mu-js2xxl@0.15.0 with an exact version.
+Adds bounded typed destructuring, synchronous local arrow calls, map, includes and spread push to the Rust/Wasm compatibility path. The browser loader now distinguishes encoded HTTP Content-Length from decoded byte limits. Existing Java, C# and C++ syntax contracts remain unchanged. [Contracts, examples and acceptance](docs/compiler/rust-core-011.de-DE.md). Install gulp-mu-js2xxl@0.16.0 with an exact version.
 
 ## Java/JVM 0.10.0
 
-Adds `target: 'java'` to ConvertMethodSource/ConvertClass and the additive `JavaRuntimeSource` export. The bounded annotated methods/classes/collections contract now runs on Java 17+, including the 0.9.0 language additions. Generated members go inside a host Java class with MuJs.java. Install `gulp-mu-js2xxl@0.15.0` with an exact version, or test the matching local archive. [Setup, APIs, limitations and native acceptance](docs/compiler/java-jvm.de-DE.md).
+Adds `target: 'java'` to ConvertMethodSource/ConvertClass and the additive `JavaRuntimeSource` export. The bounded annotated methods/classes/collections contract now runs on Java 17+, including the 0.9.0 language additions. Generated members go inside a host Java class with MuJs.java. Install `gulp-mu-js2xxl@0.16.0` with an exact version, or test the matching local archive. [Setup, APIs, limitations and native acceptance](docs/compiler/java-jvm.de-DE.md).
 
 ## Rust/Wasm 0.9.0
 
@@ -44,7 +50,7 @@ Version 0.7.0 continues `gulp-mu-js2cs` as `gulp-mu-js2xxl`. The project and rep
 
 ```sh
 npm uninstall gulp-mu-js2cs
-npm install --save-dev --save-exact gulp-mu-js2xxl@0.15.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@0.16.0
 ```
 
 Change imports in application code and `gulpfile.mjs` to `import { ConvertMethodSource } from 'gulp-mu-js2xxl';`. Existing `ConvertMethod`, `ConvertMethodSource`, `ConvertClass`, `SelectSource` and runtime-source exports retain their names and signatures. `//@CS:`, compatible `//@UCS:` metadata and µBuildFilter's annotated/structured handoff stay unchanged. There was no package CLI to rename; existing Gulp task names remain available. Previously published `gulp-mu-js2cs` versions remain separate and available; installing the new name does not redirect an old import automatically. For isolated archive tests, the matching `gulp-mu-js2xxl-0.14.0.tgz` can also be installed.
@@ -101,7 +107,7 @@ C# and C++20 generation are implemented today for the documented subset. Rust an
 ## Automatic translation quickstart
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@0.15.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@0.16.0
 ```
 
 ```javascript
@@ -155,7 +161,7 @@ Comment-based typing and JavaScript translation each have established precedents
 µJS2XXL generates C# from annotated JavaScript functions. Install with Node.js 20 or later:
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@0.15.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@0.16.0
 ```
 
 µJS2XXL converts a supported annotated JavaScript subset; Unity integration requires its own application and tests. Version 0.1.0 exports individual methods with a limited shared language subset.

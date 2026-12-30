@@ -13,3 +13,13 @@ test('Rust/Wasm corrections lower all regression fixtures through public APIs', 
         for (const [name, source] of Object.entries(correctionThrows)) assert.doesNotMatch(ConvertMethodSource(name, source, options), /mu_SyntaxError_new_value/);
     }
 });
+
+
+test('Rust/Wasm correction oracles retain the four reported JavaScript results', () => {
+    const results = CorrectionOracle();
+    const oracle = new Map(correctionCases.map((fixture, index) => [fixture.name, results[index]]));
+    assert.equal(oracle.get('OptionalFind'), '4');
+    assert.equal(oracle.get('OptionalSome'), 'false');
+    assert.equal(oracle.get('ReverseCopy'), '[[3,4],[1,2]]');
+    assert.equal(oracle.get('OwnLength'), '30');
+});

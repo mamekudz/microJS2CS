@@ -1,3 +1,10 @@
+## 0.16.0: Direkte Swift-Ausgabe
+
+Erster Swift-Emitter mit Swift-Laufzeit, explizitem skalarem Vertrag und nativem
+JS-Vergleich, ergänzt um UTF-16 und azyklische Referenz-Collections. Keine neue
+Vollkernzusage. Nächste Schritte: Klassen, Closures, Zyklusverwaltung und Apple-Abnahme. Direkte Go-Ausgabe bleibt offen.
+[Umfang](docs/compiler/swift-direct-016.de-DE.md).
+
 ## 0.15.0: Korrekturen, Zielnachweise und Blocktransport
 
 Drei Rust-/WASM-Regressionsgruppen korrigiert: bedingte Eigenschaften,

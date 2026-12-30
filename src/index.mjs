@@ -183,3 +183,5 @@ export function ConvertMethod(_name, _method) {
     return ["public " + returnType + " " + _name + "(" + declarations.join(", ") + ") {",
         ..._Body(body, names, returnType, types), "}"].join("\n");
 }
+
+export const SwiftRuntimeSource = new URL("./runtime/swift/MuScalar.swift", import.meta.url);

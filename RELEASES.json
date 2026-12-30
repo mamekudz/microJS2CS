@@ -2,6 +2,21 @@
   "releases": [
     {
       "main": 0,
+      "minor": 16,
+      "revision": 0,
+      "date": "2026-12-30 15:29",
+      "beta": false,
+      "info": [
+        "Add a bounded direct Swift scalar-method emitter and Swift runtime, independent of Rust and the existing native host bindings.<context=\"release info\"/>",
+        "Support checked double/int/uint/bool method contracts, scalar control flow and JavaScript 32-bit operations in direct Swift output; reject unsupported class, collection and closure inputs.<context=\"release info\"/>",
+        "Add native Swift differential tests, runtime rejection probes, TypeScript declarations and the swift-scalar target gate; document platform math tolerance and deferred Apple-device acceptance.<context=\"release info\"/>",
+        "Extend direct Swift output with raw UTF-16 strings, reference arrays and List/Queue/Stack/Dictionary contracts, ordered Map/Set, live iteration and checked acyclic ownership.<context=\"release info\"/>",
+        "Add native Swift collection differential tests for code units, sparse arrays, aliases, insertion order, numeric coercion and lifetime; reject cycles before mutation and preserve the existing scalar ABI.<context=\"release info\"/>",
+        "Fix Rust/Wasm optional array predicate calls, dynamic own length properties and in-place array reverse with identity and sparse entries preserved; add executable JavaScript parity regressions.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
       "minor": 15,
       "revision": 0,
       "date": "2026-12-30 14:48",
