@@ -57,3 +57,7 @@ GenerateGoBindings({packageName:42});
 import { SwiftRuntimeSource } from "gulp-mu-js2xxl";
 const swiftRuntime: URL = SwiftRuntimeSource;
 const directSwift: string = ConvertMethodSource("Scale", "function(/*#double*/x)/*#double*/{return x*2;}", {target:"swift"});
+
+ConvertMethodSource("Create", "function()/*#value*/{return new Counter();}", {target:"swift",swiftInstanceTypes:["Counter"]});
+
+PrepareClassArtifact("class SwiftStatics { static n=1; }", {target:"swift"});

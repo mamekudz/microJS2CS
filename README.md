@@ -1,3 +1,7 @@
+## Direct Swift classes and closures 0.17.0
+
+ConvertClass supports prepared instance classes; direct Swift methods can return closures with shared mutable captures and explicit receivers. Native comparisons cover array predicates, method binding and loop bindings. ARC remains limited to acyclic states; single inheritance, super, static members and getters are now supported; setters, static blocks, instance fields, private members, computed class keys, Symbol keys and object-to-key coercion are also supported. Synchronous iterator, hasInstance, toStringTag, isConcatSpreadable and split protocols and custom match/matchAll/replace/search hooks are evaluated. A RegExp engine and the four non-hook string fallbacks remain unsupported. [API, examples and limits](docs/compiler/swift-objects-017.de-DE.md). Package version: 0.17.0.
+
 ## Direct Swift output 0.16.0
 
 `ConvertMethodSource(..., {target: 'swift'})` now emits Swift for annotated methods with scalar values, UTF-16 strings and collections. `SwiftRuntimeSource` provides the companion Swift runtime. Includes numbers, booleans, control flow, 32-bit operations, raw UTF-16 and acyclic reference collections; classes and closures remain unsupported. Existing Swift-over-Rust bindings remain separate. [Examples and limits](docs/compiler/swift-direct-016.de-DE.md). Install: `npm install --save-dev --save-exact gulp-mu-js2xxl@0.16.0`.
@@ -269,6 +273,10 @@ MIT, copyright (c) 2026 Meinolf Amekudzi. See [LICENSE](LICENSE).
 See [release notes](RELEASES.json) and [migration guidance](RELEASE-NOTES.md), [exact tested combinations](COMPATIBILITY.json) and the [watcher/packaging guide](RELEASE-NOTES.md). The runtime APIs are unchanged.
 
 ---
+
+## Direkte Swift-Klassen und Closures 0.17.0
+
+ConvertClass unterstützt vorbereitete Instanzklassen; direkte Swift-Methoden können Closures mit gemeinsamen veränderlichen Captures und explizitem this erzeugen. Array-Prädikate, Methodenbindung und Schleifenbindungen sind durch native Vergleiche geprüft. ARC bleibt auf azyklische Zustände begrenzt; Einfache Vererbung, super, statische Mitglieder und Getter sind jetzt enthalten; Setter, statische Blöcke, Instanzfelder, private und berechnete Mitglieder sowie Symbol-/Objektschlüssel sind ebenfalls enthalten. Synchrone Iterator-, hasInstance-, toStringTag-, isConcatSpreadable- und split-Protokolle sowie eigene match/matchAll/replace/search-Hooks werden ausgewertet. Eine RegExp-Engine und die vier String-Fallbacks ohne Hook fehlen weiterhin. [API, Beispiele und Grenzen](docs/compiler/swift-objects-017.de-DE.md). Paketversion: 0.17.0.
 
 ## Direkte Swift-Ausgabe 0.16.0
 
@@ -544,6 +552,20 @@ MIT, copyright (c) 2026 Meinolf Amekudzi. See [LICENSE](LICENSE).
 
 English release notes generated from [RELEASES.json](RELEASES.json).
 
+### 0.17.0
+
+2026-12-30 16:38 UTC
+
+- Extend direct Swift output with prepared classes and owned closures with explicit acyclic captures and executable parity tests.
+- Add shared mutable lexical cells, escaping arrow and anonymous closures, dynamic receivers, call/bind, per-iteration let captures and array callback methods to direct Swift.
+- Preserve class identity, conditional own fields, typed field storage and non-enumerable shared methods; reject unsupported class shapes and cyclic ownership explicitly.
+- Extend direct Swift prepared classes with single inheritance, lexical super, inherited static members, ordered static fields and receiver-aware getters; preserve own-property enumeration and inherited field checks.
+- Add receiver-aware instance and static setters, lexical super writes and ordered static initialization blocks with isolated scopes to direct Swift; verify assignment results, descriptor masking and native JavaScript parity.
+- Extend direct Swift with ordered instance fields, lexical private instance/static fields, methods and accessors with brand checks, and once-evaluated primitive computed class keys; preserve initialization order, own-property behavior and checked acyclic ownership.
+- Add identity-preserving Symbol property keys, Symbol.for/keyFor/description and Symbol.toPrimitive to direct Swift; support object-to-key conversion with string-hint fallback, ordered own-symbol enumeration and JavaScript coercion timing.
+- Extend direct Swift with synchronous Symbol.iterator, hasInstance, toStringTag, isConcatSpreadable and split protocols; preserve iterator method caching, close on break/return, Array.from fallback, sparse concat semantics and hook receivers.
+- Direct Swift adds custom Symbol.match, Symbol.matchAll, Symbol.replace and Symbol.search dispatch with receiver identity, unchanged results and matchAll global-flag validation; built-in RegExp and non-hook fallbacks remain explicitly unsupported.
+
 ### 0.16.0
 
 2026-12-30 15:29 UTC
@@ -624,8 +646,8 @@ English release notes generated from [RELEASES.json](RELEASES.json).
 
 2026-12-29 21:17 UTC
 
-- Rename the product to µJS2XXL and migrate the npm package from gulp-mu-js2cs to gulp-mu-js2xxl without changing conversion rules or public exports.
-- Update installation, project paths, manuals and multi-target documentation, including µLib support and existing CS/UCS metadata compatibility.
+- Rename the product to ÂµJS2XXL and migrate the npm package from gulp-mu-js2cs to gulp-mu-js2xxl without changing conversion rules or public exports.
+- Update installation, project paths, manuals and multi-target documentation, including ÂµLib support and existing CS/UCS metadata compatibility.
 - Limit the npm test command to the current test suite so archived build worktrees are not executed as active tests.
 
 ### 0.6.0

@@ -96,7 +96,7 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
     const source = "(" + selected.source + "\n)";
     const comments = [];
     let node;
-    try { node = parse(source, { ecmaVersion: 2022, onComment: comments }).body[0].expression; }
+    try { node = parse(source, { ecmaVersion: 2022, onComment: comments, allowSuperOutsideMethod: swift && !!_context.swiftBase }).body[0].expression; }
     catch (error) { Fail("SOURCE_SYNTAX", error.message); }
     if (node.type !== "FunctionExpression" || node.async || node.generator) Fail("UNSUPPORTED_SIGNATURE");
     const parents = new WeakMap();

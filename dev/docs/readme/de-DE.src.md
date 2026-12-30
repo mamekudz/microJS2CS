@@ -1,3 +1,7 @@
+## Direkte Swift-Klassen und Closures 0.17.0
+
+ConvertClass unterstützt vorbereitete Instanzklassen; direkte Swift-Methoden können Closures mit gemeinsamen veränderlichen Captures und explizitem this erzeugen. Array-Prädikate, Methodenbindung und Schleifenbindungen sind durch native Vergleiche geprüft. ARC bleibt auf azyklische Zustände begrenzt; Einfache Vererbung, super, statische Mitglieder und Getter sind jetzt enthalten; Setter, statische Blöcke, Instanzfelder, private und berechnete Mitglieder sowie Symbol-/Objektschlüssel sind ebenfalls enthalten. Synchrone Iterator-, hasInstance-, toStringTag-, isConcatSpreadable- und split-Protokolle sowie eigene match/matchAll/replace/search-Hooks werden ausgewertet. Eine RegExp-Engine und die vier String-Fallbacks ohne Hook fehlen weiterhin. [API, Beispiele und Grenzen](docs/compiler/swift-objects-017.de-DE.md). Paketversion: 0.17.0.
+
 ## Direkte Swift-Ausgabe 0.16.0
 
 `ConvertMethodSource(..., {target: 'swift'})` erzeugt erstmals direkt Swift für annotierte Methoden mit skalaren Werten, UTF-16-Strings und Collections. `SwiftRuntimeSource` liefert die passende Swift-Laufzeit. Numerik, Bool, Kontrollfluss, 32-Bit-Operationen, rohe UTF-16-Codeeinheiten und azyklische Referenz-Collections sind enthalten; Klassen und Closures noch nicht. Die vorhandene Swift-Anbindung über Rust bleibt separat erhalten. [Beispiele und Grenzen](docs/compiler/swift-direct-016.de-DE.md). Installation: `npm install --save-dev --save-exact gulp-mu-js2xxl@0.16.0`.

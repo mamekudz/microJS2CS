@@ -2,6 +2,24 @@
   "releases": [
     {
       "main": 0,
+      "minor": 17,
+      "revision": 0,
+      "date": "2026-12-30 16:38",
+      "beta": false,
+      "info": [
+        "Extend direct Swift output with prepared classes and owned closures with explicit acyclic captures and executable parity tests.<context=\"release info\"/>",
+        "Add shared mutable lexical cells, escaping arrow and anonymous closures, dynamic receivers, call/bind, per-iteration let captures and array callback methods to direct Swift.<context=\"release info\"/>",
+        "Preserve class identity, conditional own fields, typed field storage and non-enumerable shared methods; reject unsupported class shapes and cyclic ownership explicitly.<context=\"release info\"/>",
+        "Extend direct Swift prepared classes with single inheritance, lexical super, inherited static members, ordered static fields and receiver-aware getters; preserve own-property enumeration and inherited field checks.<context=\"release info\"/>",
+        "Add receiver-aware instance and static setters, lexical super writes and ordered static initialization blocks with isolated scopes to direct Swift; verify assignment results, descriptor masking and native JavaScript parity.<context=\"release info\"/>",
+        "Extend direct Swift with ordered instance fields, lexical private instance/static fields, methods and accessors with brand checks, and once-evaluated primitive computed class keys; preserve initialization order, own-property behavior and checked acyclic ownership.<context=\"release info\"/>",
+        "Add identity-preserving Symbol property keys, Symbol.for/keyFor/description and Symbol.toPrimitive to direct Swift; support object-to-key conversion with string-hint fallback, ordered own-symbol enumeration and JavaScript coercion timing.<context=\"release info\"/>",
+        "Extend direct Swift with synchronous Symbol.iterator, hasInstance, toStringTag, isConcatSpreadable and split protocols; preserve iterator method caching, close on break/return, Array.from fallback, sparse concat semantics and hook receivers.<context=\"release info\"/>",
+        "Direct Swift adds custom Symbol.match, Symbol.matchAll, Symbol.replace and Symbol.search dispatch with receiver identity, unchanged results and matchAll global-flag validation; built-in RegExp and non-hook fallbacks remain explicitly unsupported.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
       "minor": 16,
       "revision": 0,
       "date": "2026-12-30 15:29",
@@ -119,8 +137,8 @@
       "date": "2026-12-29 21:17",
       "beta": false,
       "info": [
-        "Rename the product to µJS2XXL and migrate the npm package from gulp-mu-js2cs to gulp-mu-js2xxl without changing conversion rules or public exports.<context=\"release info\"/>",
-        "Update installation, project paths, manuals and multi-target documentation, including µLib support and existing CS/UCS metadata compatibility.<context=\"release info\"/>",
+        "Rename the product to ÂµJS2XXL and migrate the npm package from gulp-mu-js2cs to gulp-mu-js2xxl without changing conversion rules or public exports.<context=\"release info\"/>",
+        "Update installation, project paths, manuals and multi-target documentation, including ÂµLib support and existing CS/UCS metadata compatibility.<context=\"release info\"/>",
         "Limit the npm test command to the current test suite so archived build worktrees are not executed as active tests.<context=\"release info\"/>"
       ]
     },

@@ -10,7 +10,7 @@ public enum MuScalar {
         case .boolean(let b): return b ? 1 : 0
         case .text(let units): return MuScalar.parseNumber(units)
         case .null: return 0
-        case .reference, .iterator: return primitive.number
+        case .reference, .iterator: precondition(!isSymbol,"Cannot convert Symbol to number"); return primitive.number
         case .undefined, .hole: return .nan
         }
     }
@@ -25,6 +25,10 @@ public enum MuScalar {
     }
     public func checked(_ type: String) -> MuScalar {
         if type == "value" { return self }
+        if !["double","int","uint","bool","string"].contains(type) && MuScalar.shape(type) == nil {
+            if case .null = self { return self }
+            guard case .reference(let store) = self, store.kind == "object", store.classNames.contains(type) else { fatalError("Expected class instance") }; return self
+        }
         if type == "string" {
             if case .text = self { return self }
             if case .null = self { return self }
@@ -75,7 +79,7 @@ public enum MuScalar {
         case (.reference,.iterator),(.iterator,.reference): return false
         case (.null,.undefined),(.undefined,.null): return !strict
         default:
-            if strict { return false }
+            if strict || a.isSymbol || b.isSymbol { return false }
             if case .null = a { return false }; if case .null = b { return false }
             if case .undefined = a { return false }; if case .undefined = b { return false }
             return equalPrimitive(a.primitive,b.primitive)
@@ -167,6 +171,20 @@ public final class MuStore {
     let keyType: String
     let valueType: String
     var values: [MuScalar] = []
+    var methods: [(key: MuScalar, value: MuScalar)] = []
+    var className = ""
+    var classNames: [String] = []
+    var prototype: MuScalar?
+    var getters: [(key: MuScalar, value: MuScalar)] = []
+    var setters: [(key: MuScalar, value: MuScalar)] = []
+    var privateValues: [String:MuScalar] = [:]
+    var privateKinds: [String:String] = [:]
+    var privateGetters: [String:MuScalar] = [:]
+    var privateSetters: [String:MuScalar] = [:]
+    var propertyOrder: [MuScalar] = []
+    var methodsAreOwn = false
+    var fieldTypes: [String:String] = [:]
+    var callback: (([MuScalar], MuScalar, [MuScalar]) -> MuScalar)?
     var entries: [(key: MuScalar, value: MuScalar, active: Bool)] = []
     fileprivate init(_ kind: String, _ key: String, _ value: String) {
         self.kind = kind; keyType = key; valueType = value
@@ -185,9 +203,16 @@ public final class MuIterator {
     let mode: String
     var index = 0
     var exhausted = false
-    fileprivate init(_ owner: MuScalar, _ mode: String) { self.owner = owner; self.mode = mode }
+    private var nextMethod: MuScalar?
+    fileprivate init(_ owner: MuScalar, _ mode: String) { self.owner = owner; self.mode = mode; if mode == "custom" { nextMethod = owner.get(.text(Array("next".utf16))) } }
     public func next() -> MuScalar? {
         if exhausted { return nil }
+        if let method = nextMethod {
+            let result = method.call(owner,[])
+            precondition(!result.isPrimitive,"Iterator result must be object")
+            if result.get(.text(Array("done".utf16))).truth { exhausted = true; return nil }
+            return result.get(.text(Array("value".utf16)))
+        }
         switch owner {
         case .text(let units):
             if index < units.count {
@@ -214,6 +239,14 @@ public final class MuIterator {
         }
         exhausted = true; return nil
     }
+    public func close() {
+        if exhausted { return }
+        if mode == "custom" {
+            let method = owner.get(.text(Array("return".utf16)))
+            if !method.isNullish { let result = method.call(owner,[]); precondition(!result.isPrimitive,"Iterator return must be object") }
+        }
+    }
+    func reaches(_ target: MuStore, _ seen: inout Set<ObjectIdentifier>) -> Bool { owner.reaches(target,&seen) || (nextMethod?.reaches(target,&seen) ?? false) }
 }
 
 extension MuScalar {
@@ -233,6 +266,27 @@ extension MuScalar {
     func stringMethod(_ name: String, _ args: [MuScalar]) -> MuScalar {
         guard case .text(let s) = self else { fatalError("Expected string") }
         let a = MuScalar.arg(args,0), b = MuScalar.arg(args,1), length = s.count
+        if ["match","matchAll","replace","search"].contains(name) {
+            if !a.isNullish {
+                // String.matchAll validates IsRegExp/flags before looking up @@matchAll.
+                if name == "matchAll", !a.isPrimitive {
+                    let marker = a.protocolMethod(MuScalar.matchSymbol)
+                    if marker.truth {
+                        let flags = a.get(.text(Array("flags".utf16)))
+                        precondition(!flags.isNullish,"matchAll requires flags")
+                        precondition(flags.propertyKey().units.contains(103),"matchAll requires global flag")
+                    }
+                }
+                let key = name == "match" ? MuScalar.matchSymbol : name == "matchAll" ? MuScalar.matchAllSymbol : name == "replace" ? MuScalar.replaceSymbol : MuScalar.searchSymbol
+                let hook = a.protocolMethod(key)
+                if !hook.isNullish { return hook.call(a,name == "replace" ? [self,b] : [self]) }
+            }
+            fatalError("Swift RegExp fallback is not supported; provide a callable Symbol protocol")
+        }
+        if name == "split", !a.isNullish {
+            let hook = a.protocolMethod(MuScalar.splitSymbol)
+            if !hook.isNullish { return hook.call(a,[self,b]) }
+        }
         switch name {
         case "charAt","charCodeAt","codePointAt","at":
             var n = MuScalar.integer(a)
@@ -274,9 +328,9 @@ extension MuScalar {
             return name == "includes" ? .boolean(found >= 0) : .number(Double(found))
         case "split":
             let limit: Int; if case .undefined = b { limit = MuScalar.collectionLimit } else { limit = min(Int(MuScalar.uint32(b.number)),MuScalar.collectionLimit) }
+            if case .undefined = a { return MuScalar.array(limit == 0 ? [] : [self],"string") }
+            let separator = a.propertyKey().units
             if limit == 0 { return MuScalar.array([],"string") }
-            if case .undefined = a { return MuScalar.array([self],"string") }
-            let separator = a.units
             if separator.isEmpty { return MuScalar.array(s.prefix(limit).map { .text([$0]) },"string") }
             var result: [MuScalar] = [], start = 0, cursor = 0
             while cursor+separator.count <= length {
@@ -291,6 +345,32 @@ extension MuScalar {
         }
     }
     public func method(_ name: String, _ args: [MuScalar]) -> MuScalar {
+        if case .reference(let store) = self, store.kind == "object" || store.kind == "dictionary" || store.kind == "class", hasNamedProperty(.text(Array(name.utf16))) { return get(.text(Array(name.utf16))).call(self,args) }
+        if name == "call" { return call(MuScalar.arg(args,0),Array(args.dropFirst())) }
+        if name == "bind" {
+            guard case .reference(let store) = self, store.kind == "function" else { fatalError("Not callable") }
+            return MuScalar.function([self,MuScalar.arg(args,0)] + Array(args.dropFirst())) { env,_,values in env[0].call(env[1],Array(env.dropFirst(2))+values) }
+        }
+        if ["some","every","find","findIndex","filter","map","forEach"].contains(name) {
+            guard case .reference(let store) = self, store.kind == "array" else { fatalError("Expected array") }
+            let callback = MuScalar.arg(args,0), receiver = MuScalar.arg(args,1)
+            guard case .reference(let function) = callback, function.kind == "function" else { fatalError("Not callable") }
+            let length = store.values.count; var output: [MuScalar] = []
+            for i in 0..<length {
+                let value = i < store.values.count ? store.values[i] : .hole
+                if case .hole = value, name != "find" && name != "findIndex" { if name == "map" { output.append(.hole) }; continue }
+                let result = callback.call(receiver,[value.visible,.number(Double(i)),self])
+                if name == "some" && result.truth { return .boolean(true) }
+                if name == "every" && !result.truth { return .boolean(false) }
+                if (name == "find" || name == "findIndex") && result.truth { return name == "find" ? value.visible : .number(Double(i)) }
+                if name == "filter" && result.truth { output.append(value.visible) }
+                if name == "map" { output.append(result) }
+            }
+            if name == "some" || name == "every" { return .boolean(name == "every") }
+            if name == "find" || name == "forEach" { return .undefined }
+            if name == "findIndex" { return .number(-1) }
+            return MuScalar.array(output)
+        }
         if case .text = self { return stringMethod(name,args) }
         guard case .reference(let store) = self else { fatalError("Expected collection") }
         let a = MuScalar.arg(args,0), b = MuScalar.arg(args,1)
@@ -361,10 +441,16 @@ extension MuScalar {
                 switch item { case .undefined,.null,.hole: break; default: let text = item.units; MuScalar.bounded(units.count+text.count); units += text }
             }; return .text(units)
         case "concat":
-            var items = store.values
-            for item in args {
-                if case .reference(let other) = item, other.kind == "array" { MuScalar.bounded(items.count+other.values.count); items += other.values }
-                else { MuScalar.bounded(items.count+1); items.append(item) }
+            var items: [MuScalar] = []
+            for item in [self] + args {
+                let hook = item.isPrimitive ? MuScalar.undefined : item.protocolMethod(MuScalar.isConcatSpreadableSymbol)
+                let spread: Bool; if case .undefined = hook { spread = MuScalar.isArray(item).truth } else { spread = hook.truth }
+                if spread {
+                    let n = item.get(.text(Array("length".utf16))).number
+                    let length = n.isNaN || n <= 0 ? 0 : min(n.rounded(.towardZero),9007199254740991)
+                    precondition(length.isFinite && length <= Double(MuScalar.collectionLimit-items.count),"Swift collection limit")
+                    for i in 0..<Int(length) { let key = MuScalar.text(Array(String(i).utf16)); items.append(item.hasProperty(key) ? item.get(key) : .hole) }
+                } else { MuScalar.bounded(items.count+1); items.append(item) }
             }; return MuScalar.array(items,store.valueType)
         case "reverse": store.values.reverse(); return self
         case "fill":
@@ -384,6 +470,8 @@ extension MuScalar {
         case .number: return "number"
         case .boolean: return "boolean"
         case .text: return "string"
+        case .reference(let s) where s.kind == "function" || s.kind == "class": return "function"
+        case .reference(let s) where s.kind == "symbol": return "symbol"
         case .undefined,.hole: return "undefined"
         default: return "object"
         }
@@ -391,8 +479,9 @@ extension MuScalar {
     var primitive: MuScalar {
         switch self {
         case .reference(let store):
+            if store.kind == "symbol" { return self }
             if store.kind == "array" { return method("join",[]) }
-            return .text(Array((store.kind == "map" ? "[object Map]" : store.kind == "set" ? "[object Set]" : "[object Object]").utf16))
+            return objectTag()
         case .iterator: return .text(Array("[object Iterator]".utf16))
         default: return self
         }
@@ -406,7 +495,7 @@ extension MuScalar {
         case .boolean(let b): return Array((b ? "true" : "false").utf16)
         case .null: return Array("null".utf16)
         case .undefined,.hole: return Array("undefined".utf16)
-        default: return primitive.units
+        default: precondition(!isSymbol,"Cannot convert Symbol to string"); return primitive.units
         }
     }
     static func equalPrimitive(_ a: MuScalar, _ b: MuScalar) -> Bool {
@@ -506,13 +595,14 @@ extension MuScalar {
         }; return result
     }
     func reaches(_ target: MuStore, _ seen: inout Set<ObjectIdentifier>) -> Bool {
-        if case .iterator(let it) = self { return it.owner.reaches(target,&seen) }
+        if case .iterator(let it) = self { return it.reaches(target,&seen) }
         guard case .reference(let store) = self else { return false }
         if store === target { return true }
         if !seen.insert(ObjectIdentifier(store)).inserted { return false }
-        return store.values.contains { $0.reaches(target,&seen) } || store.entries.contains { $0.active && ($0.key.reaches(target,&seen) || $0.value.reaches(target,&seen)) }
+        return store.privateValues.values.contains { $0.reaches(target,&seen) } || store.privateGetters.values.contains { $0.reaches(target,&seen) } || store.privateSetters.values.contains { $0.reaches(target,&seen) } || (store.prototype?.reaches(target,&seen) ?? false) || store.setters.contains { $0.value.reaches(target,&seen) } || store.getters.contains { $0.value.reaches(target,&seen) } || store.methods.contains { $0.value.reaches(target,&seen) } || store.values.contains { $0.reaches(target,&seen) } || store.entries.contains { $0.active && ($0.key.reaches(target,&seen) || $0.value.reaches(target,&seen)) }
     }
     static func index(_ key: MuScalar) -> Int? {
+        if key.isSymbol { return nil }
         let units = key.units
         if units.isEmpty || units.count > 10 || (units.count > 1 && units[0] == 48) || units.contains(where: { $0 < 48 || $0 > 57 }) { return nil }
         let number = units.reduce(0) { $0 * 10 + Int($1-48) }
@@ -525,6 +615,26 @@ extension MuScalar {
         return Int(max(0,min(Double(length),result)))
     }
     public func get(_ key: MuScalar) -> MuScalar {
+        let key = key.propertyKey()
+        if case .iterator = self {
+            if key.sameKey(MuScalar.toStringTagSymbol) { let text = objectTag().units; return .text(Array(text.dropFirst(8).dropLast())) }
+            if key.sameKey(MuScalar.iteratorSymbol) { return MuScalar.iteratorIdentity }
+            if key.sameKey(.text(Array("next".utf16))) { return MuScalar.iteratorNext }
+            return .undefined
+        }
+        if key.sameKey(MuScalar.iteratorSymbol) {
+            if case .text = self { return MuScalar.builtinIterator }
+            if case .reference(let store) = self, ["array","map","set"].contains(store.kind) {
+                if store.kind == "array", hasNamedProperty(key) { return getWithReceiver(key,self) }
+                return MuScalar.builtinIterator
+            }
+        }
+        if key.sameKey(MuScalar.hasInstanceSymbol), case .reference(let store) = self, store.kind == "class" {
+            if hasNamedProperty(key) { return getWithReceiver(key,self) }; return MuScalar.ordinaryHasInstance
+        }
+        if key.sameKey(MuScalar.toStringTagSymbol), case .reference(let store) = self, ["map","set","symbol"].contains(store.kind) { return .text(Array((store.kind == "map" ? "Map" : store.kind == "set" ? "Set" : "Symbol").utf16)) }
+        if isSymbol { if key.isSymbol { return .undefined }; return key.units == Array("description".utf16) ? symbolDescription : .undefined }
+        if key.isSymbol { if case .reference(let store) = self, ["object","dictionary","class","array"].contains(store.kind) { return getWithReceiver(key,self) }; return .undefined }
         let name = key.units
         if case .text(let units) = self {
             if name == Array("length".utf16) { return .number(Double(units.count)) }
@@ -538,10 +648,12 @@ extension MuScalar {
         if store.kind == "map" || store.kind == "set" {
             return name == Array("size".utf16) ? .number(Double(store.entries.filter(\.active).count)) : .undefined
         }
-        return store.entry(.text(name)).map { store.entries[$0].value } ?? .undefined
+        return getWithReceiver(key,self)
     }
     @discardableResult public func put(_ key: MuScalar, _ value: MuScalar) -> MuScalar {
+        let key = key.propertyKey()
         guard case .reference(let store) = self else { fatalError("Property write on non-object") }
+        if key.isSymbol { return putSymbol(key,value) }
         if store.kind == "array" {
             if key.units == Array("length".utf16) {
                 let n = value.number; precondition(n.isFinite && n >= 0 && n <= Double(MuScalar.collectionLimit) && n.rounded(.towardZero) == n,"Array length")
@@ -554,16 +666,23 @@ extension MuScalar {
             if i >= store.values.count { store.values.append(contentsOf:Array(repeating:.hole,count:i+1-store.values.count)) }
             store.values[i] = checked; return value
         }
-        precondition(store.kind == "dictionary","Use collection methods")
+        precondition(store.kind == "dictionary" || store.kind == "object" || store.kind == "class","Use collection methods")
+        if let descriptor = accessor(key) {
+            guard let setter = descriptor else { fatalError("Getter has no setter") }; _ = setter.call(self,[value]); return value
+        }
         let units = key.units
         if store.keyType != "string" && store.keyType != "value" { _ = MuScalar.number(MuScalar.parseNumber(units)).checked(store.keyType) }
-        let checked = value.checked(store.valueType); store.checkEdge(checked)
+        let fieldType = store.fieldTypes[String(decoding:units,as:UTF16.self)] ?? store.valueType
+        let checked = value.checked(fieldType); store.checkEdge(checked)
         let property = MuScalar.text(units)
+        if store.methodsAreOwn, let i = store.methods.firstIndex(where: { $0.key.sameKey(.text(units)) }) { store.methods[i].value = checked; return value }
         if let i = store.entry(property) { store.entries[i].value = checked }
         else { MuScalar.bounded(store.entries.count+1); store.entries.append((property,checked,true)) }
         return value
     }
     public func hasOwn(_ key: MuScalar) -> Bool {
+        let key = key.propertyKey()
+        if key.isSymbol { guard case .reference(let store) = self, ["object","dictionary","class","array"].contains(store.kind) else { return false }; return store.entry(key) != nil || store.getters.contains { $0.key.sameKey(key) } || store.setters.contains { $0.key.sameKey(key) } || store.methodsAreOwn && store.methods.contains { $0.key.sameKey(key) } }
         if case .text(let units) = self { return key.units == Array("length".utf16) || (MuScalar.index(key).map { $0 < units.count } ?? false) }
         guard case .reference(let store) = self else { fatalError("Expected object") }
         if store.kind == "array" {
@@ -571,21 +690,34 @@ extension MuScalar {
             guard let i = MuScalar.index(key), i < store.values.count else { return false }
             if case .hole = store.values[i] { return false }; return true
         }
-        return store.kind == "dictionary" && store.entry(.text(key.units)) != nil
+        return (store.kind == "dictionary" || store.kind == "object" || store.kind == "class") && (store.entry(.text(key.units)) != nil || store.setters.contains { $0.key.sameKey(key) } || store.getters.contains { $0.key.sameKey(key) } || (store.methodsAreOwn && store.methods.contains { $0.key.sameKey(key) }))
     }
     public func deleteProperty(_ key: MuScalar) -> MuScalar {
+        let key = key.propertyKey()
         guard case .reference(let store) = self else { fatalError("Expected object") }
-        if store.kind == "array" {
+        if store.kind == "array" && !key.isSymbol {
             if key.units == Array("length".utf16) { return .boolean(false) }
             if let i = MuScalar.index(key), i < store.values.count { store.values[i] = .hole }
-        } else if store.kind == "dictionary", let i = store.entry(.text(key.units)) { store.entries[i] = (.undefined,.undefined,false) }
+        } else if store.kind == "dictionary" || store.kind == "object" || store.kind == "class" || store.kind == "array", let i = store.entry(key) { store.entries[i] = (.undefined,.undefined,false) }
+        store.propertyOrder.removeAll { $0.sameKey(key) }
+        store.setters.removeAll { $0.key.sameKey(key) }; store.getters.removeAll { $0.key.sameKey(key) }; if store.methodsAreOwn { store.methods.removeAll { $0.key.sameKey(key) } }
         return .boolean(true)
     }
     public func makeIterator(_ mode: String = "default") -> MuIterator {
+        if mode == "default", !isPrimitive {
+            let hook = protocolMethod(MuScalar.iteratorSymbol)
+            if !hook.isNullish {
+                let result = hook.call(self,[])
+                precondition(!result.isPrimitive,"Iterator method must return object")
+                if case .iterator(let iterator) = result { return iterator }
+                return MuIterator(result,"custom")
+            }
+            if case .reference(let store) = self, ["object","dictionary","class","array"].contains(store.kind), hasNamedProperty(MuScalar.iteratorSymbol) { fatalError("Not iterable") }
+        }
         if case .iterator(let iterator) = self { return iterator }
         if case .text = self { return MuIterator(self,"values") }
         guard case .reference(let store) = self, ["array","map","set"].contains(store.kind) else { fatalError("Not iterable") }
-        return MuIterator(self,mode == "default" ? (store.kind == "map" ? "entries" : "values") : mode)
+        return MuIterator(self,(mode == "default" || mode == "builtin") ? (store.kind == "map" ? "entries" : "values") : mode)
     }
     public func iterableValues() -> [MuScalar] {
         var values: [MuScalar] = []; let iterator = makeIterator()
@@ -596,11 +728,268 @@ extension MuScalar {
         if case .text(let units) = self { keys = units.indices.map { .text(Array(String($0).utf16)) } }
         else if case .reference(let store) = self {
             if store.kind == "array" { keys = store.values.indices.filter { if case .hole = store.values[$0] { return false }; return true }.map { .text(Array(String($0).utf16)) } }
-            if store.kind == "dictionary" {
-                let active = store.entries.filter(\.active).map(\.key)
+            if store.kind == "dictionary" || store.kind == "object" || store.kind == "class" {
+                let active = store.entries.filter { $0.active && !$0.key.isSymbol }.map(\.key)
                 keys = active.filter { MuScalar.index($0) != nil }.sorted { MuScalar.index($0)! < MuScalar.index($1)! } + active.filter { MuScalar.index($0) == nil }
             }
         } else { fatalError("Expected object") }
         return MuScalar.array(keys.map { mode == "values" ? get($0) : mode == "entries" ? MuScalar.array([$0,get($0)]) : $0 },mode == "keys" ? "string" : "value")
+    }
+}
+
+// Function captures and mutable lexical cells use the same checked ownership
+// graph as collections. Generated callbacks capture only their explicit env.
+extension MuScalar {
+    public static func cell(_ value: MuScalar? = nil) -> MuScalar {
+        let store = MuStore("cell","","value"); store.values = value.map { [$0] } ?? []; return .reference(store)
+    }
+    public var cellValue: MuScalar {
+        get { guard case .reference(let s) = self, s.kind == "cell" else { fatalError("Expected cell") }; precondition(!s.values.isEmpty,"Uninitialized lexical binding"); return s.values[0] }
+        nonmutating set { guard case .reference(let s) = self, s.kind == "cell" else { fatalError("Expected cell") }; s.checkEdge(newValue); if s.values.isEmpty { s.values.append(newValue) } else { s.values[0] = newValue } }
+    }
+    public static func function(_ captures: [MuScalar], _ callback: @escaping ([MuScalar],MuScalar,[MuScalar])->MuScalar) -> MuScalar {
+        let store = MuStore("function","","value"); store.values = captures; store.callback = callback; return .reference(store)
+    }
+    public func call(_ receiver: MuScalar = .undefined, _ args: [MuScalar] = []) -> MuScalar {
+        guard case .reference(let store) = self, store.kind == "function", let callback = store.callback else { fatalError("Not callable") }
+        return callback(store.values,receiver,args)
+    }
+    public func isInstance(_ name: String) -> MuScalar {
+        if case .reference(let store) = self { return .boolean(store.kind == "object" && store.classNames.contains(name)) }; return .boolean(false)
+    }
+    public static func instance(_ name: String, _ methods: [(MuScalar,MuScalar)], _ types: [String:String] = [:]) -> MuScalar {
+        let store = MuStore("object","string","value"); store.className = name; store.classNames = [name]; store.methods = methods; store.fieldTypes = types; return .reference(store)
+    }
+}
+
+extension MuScalar {
+    public func getWithReceiver(_ key: MuScalar, _ receiver: MuScalar) -> MuScalar {
+        let key = key.propertyKey()
+        guard case .reference(let store) = self else { fatalError("Property read on non-object") }
+        if let i = store.entry(key) { return store.entries[i].value }
+        if let method = store.methods.first(where: { $0.key.sameKey(key) }) { return method.value }
+        if let getter = store.getters.first(where: { $0.key.sameKey(key) }) { return getter.value.call(receiver,[]) }
+        if store.setters.contains(where: { $0.key.sameKey(key) }) { return .undefined }
+        return store.prototype?.getWithReceiver(key,receiver) ?? .undefined
+    }
+    func hasNamedProperty(_ key: MuScalar) -> Bool {
+        let key = key.propertyKey()
+        guard case .reference(let store) = self else { return false }
+        return store.entry(key) != nil || store.methods.contains { $0.key.sameKey(key) } || store.setters.contains { $0.key.sameKey(key) } || store.getters.contains { $0.key.sameKey(key) } || (store.prototype?.hasNamedProperty(key) ?? false)
+    }
+    // Outer nil means data/absent; inner nil means a getter-only descriptor.
+    func accessor(_ key: MuScalar) -> MuScalar?? {
+        let key = key.propertyKey()
+        guard case .reference(let store) = self else { return nil }
+        if store.entry(key) != nil || store.methods.contains(where: { $0.key.sameKey(key) }) { return nil }
+        if let setter = store.setters.first(where: { $0.key.sameKey(key) }) { return .some(setter.value) }
+        if store.getters.contains(where: { $0.key.sameKey(key) }) { return .some(nil) }
+        return store.prototype?.accessor(key) ?? nil
+    }
+    @discardableResult public func putWithReceiver(_ key: MuScalar, _ value: MuScalar, _ receiver: MuScalar) -> MuScalar {
+        let key = key.propertyKey()
+        if let descriptor = accessor(key) {
+            guard let setter = descriptor else { fatalError("Getter has no setter") }; _ = setter.call(receiver,[value]); return value
+        }
+        guard case .reference(let store) = receiver else { fatalError("Property write on non-object") }
+        if store.entry(key) == nil && (store.getters.contains { $0.key.sameKey(key) } || store.setters.contains { $0.key.sameKey(key) }) { fatalError("Receiver accessor blocks super data write") }
+        if store.entry(key) != nil || (store.methodsAreOwn && store.methods.contains { $0.key.sameKey(key) }) { return receiver.put(key,value) }
+        return receiver.defineField(key,value)
+    }
+    @discardableResult public func defineField(_ key: MuScalar, _ value: MuScalar) -> MuScalar {
+        let key = key.propertyKey()
+        guard case .reference(let store) = self, store.kind == "object" || store.kind == "class" else { fatalError("Expected class storage") }
+        let checked: MuScalar
+        if case .undefined = value { checked = value } else { checked = value.checked(key.isSymbol ? "value" : (store.fieldTypes[String(decoding:key.units,as:UTF16.self)] ?? "value")) }; store.checkEdge(checked); if !store.propertyOrder.contains(where: { $0.sameKey(key) }) { store.propertyOrder.append(key) }
+        store.methods.removeAll { $0.key.sameKey(key) }; store.getters.removeAll { $0.key.sameKey(key) }; store.setters.removeAll { $0.key.sameKey(key) }
+        if let i = store.entry(key) { store.entries[i].value = checked }
+        else { MuScalar.bounded(store.entries.count+1); store.entries.append((key,checked,true)) }; return value
+    }
+    public static func classStorage(_ name: String, _ parent: MuScalar?, _ methods: [(MuScalar,MuScalar)], _ getters: [(MuScalar,MuScalar)], _ types: [String:String], constructor: Bool = false, setters: [(MuScalar,MuScalar)] = []) -> MuScalar {
+        let store = MuStore(constructor ? "class" : "object","string","value")
+        store.className = name; store.prototype = parent; store.methods = methods; store.getters = getters; store.setters = setters; store.fieldTypes = (parent?.inheritedFieldTypes() ?? [:]).merging(types) { _, value in value }; store.methodsAreOwn = true
+        return .reference(store)
+    }
+    func inheritedFieldTypes() -> [String:String] { if case .reference(let store) = self { return store.fieldTypes }; return [:] }
+    public static func derivedInstance(_ names: [String], _ prototype: MuScalar, _ types: [String:String]) -> MuScalar {
+        let value = instance(names[0],[],prototype.inheritedFieldTypes().merging(types) { _, value in value })
+        if case .reference(let store) = value { store.classNames = names; store.prototype = prototype }; return value
+    }
+}
+
+
+extension MuScalar {
+    @discardableResult public func defineClassMember(_ key: MuScalar, _ value: MuScalar, _ kind: String) -> MuScalar {
+        let key = key.propertyKey()
+        guard case .reference(let store) = self else { fatalError("Expected class storage") }; store.checkEdge(value); if !store.propertyOrder.contains(where: { $0.sameKey(key) }) { store.propertyOrder.append(key) }
+        if let i = store.entry(key) { store.entries[i] = (.undefined,.undefined,false) }
+        store.methods.removeAll { $0.key.sameKey(key) }
+        if kind == "method" { store.getters.removeAll { $0.key.sameKey(key) }; store.setters.removeAll { $0.key.sameKey(key) }; store.methods.append((key,value)) }
+        else if kind == "get" { store.getters.removeAll { $0.key.sameKey(key) }; store.getters.append((key,value)) }
+        else { store.setters.removeAll { $0.key.sameKey(key) }; store.setters.append((key,value)) }; return value
+    }
+    public func privateHas(_ key: MuScalar) -> MuScalar {
+        guard case .reference(let store) = self else { fatalError("Private brand test requires object") }
+        return .boolean(store.privateKinds[String(decoding:key.units,as:UTF16.self)] != nil)
+    }
+    public func privateGet(_ key: MuScalar) -> MuScalar {
+        guard case .reference(let store) = self else { fatalError("Private brand mismatch") }
+        let name = String(decoding:key.units,as:UTF16.self)
+        guard let kind = store.privateKinds[name] else { fatalError("Private brand mismatch") }
+        if kind == "accessor" { guard let getter = store.privateGetters[name] else { fatalError("Private setter has no getter") }; return getter.call(self,[]) }
+        return store.privateValues[name]!
+    }
+    @discardableResult public func privatePut(_ key: MuScalar, _ value: MuScalar) -> MuScalar {
+        guard case .reference(let store) = self else { fatalError("Private brand mismatch") }
+        let name = String(decoding:key.units,as:UTF16.self)
+        guard let kind = store.privateKinds[name] else { fatalError("Private brand mismatch") }
+        if kind == "accessor" { guard let setter = store.privateSetters[name] else { fatalError("Private getter has no setter") }; _ = setter.call(self,[value]); return value }
+        precondition(kind == "field","Private method is not writable"); store.checkEdge(value); store.privateValues[name] = value; return value
+    }
+    @discardableResult public func privateDefine(_ key: MuScalar, _ value: MuScalar) -> MuScalar {
+        guard case .reference(let store) = self else { fatalError("Private brand mismatch") }
+        let name = String(decoding:key.units,as:UTF16.self); precondition(store.privateKinds[name] == nil,"Private element already initialized")
+        store.checkEdge(value); store.privateKinds[name] = "field"; store.privateValues[name] = value; return value
+    }
+    @discardableResult public func privateMember(_ key: MuScalar, _ value: MuScalar, _ kind: String) -> MuScalar {
+        guard case .reference(let store) = self else { fatalError("Private brand mismatch") }
+        let name = String(decoding:key.units,as:UTF16.self); store.checkEdge(value)
+        if kind == "method" { precondition(store.privateKinds[name] == nil,"Private element already initialized"); store.privateKinds[name] = "method"; store.privateValues[name] = value }
+        else { precondition(store.privateKinds[name] == nil || store.privateKinds[name] == "accessor","Private element already initialized"); store.privateKinds[name] = "accessor"; if kind == "get" { store.privateGetters[name] = value } else { store.privateSetters[name] = value } }; return value
+    }
+}
+
+
+extension MuScalar {
+    var isSymbol: Bool { if case .reference(let store) = self { return store.kind == "symbol" }; return false }
+    var isPrimitive: Bool { if isSymbol { return true }; switch self { case .reference, .iterator: return false; default: return true } }
+    var symbolDescription: MuScalar { guard case .reference(let store) = self, store.kind == "symbol" else { fatalError("Expected Symbol") }; return store.values.first ?? .undefined }
+    func sameKey(_ other: MuScalar) -> Bool { MuScalar.equal(self,other,strict:true) }
+    nonisolated(unsafe) private static var symbolRegistry: [[UInt16]:MuScalar] = [:]
+    nonisolated(unsafe) public static let toPrimitiveSymbol = MuScalar.symbol(.text(Array("Symbol.toPrimitive".utf16)))
+    public static func symbol(_ description: MuScalar = .undefined) -> MuScalar {
+        let store = MuStore("symbol","","value")
+        if case .undefined = description {} else { store.values = [.text(description.propertyKey().units)] }; return .reference(store)
+    }
+    public static func registeredSymbol(_ value: MuScalar) -> MuScalar {
+        let key = value.propertyKey().units
+        if let result = symbolRegistry[key] { return result }; let result = symbol(.text(key)); symbolRegistry[key] = result; return result
+    }
+    public static func symbolKey(_ value: MuScalar) -> MuScalar {
+        precondition(value.isSymbol,"Symbol.keyFor requires Symbol")
+        for (key,symbol) in symbolRegistry where sameValueZero(value,symbol) { return .text(key) }; return .undefined
+    }
+    public func propertyKey() -> MuScalar {
+        if isSymbol { return self }
+        if isPrimitive { return .text(units) }
+        if case .reference(let store) = self, store.kind == "map" || store.kind == "set" { return .text(primitive.units) }
+        let exotic = getWithReceiver(MuScalar.toPrimitiveSymbol,self)
+        if !exotic.isNullish {
+            let result = exotic.call(self,[.text(Array("string".utf16))])
+            precondition(result.isPrimitive,"Symbol.toPrimitive must return primitive")
+            return result.isSymbol ? result : .text(result.units)
+        }
+        for name in ["toString","valueOf"] {
+            let key = MuScalar.text(Array(name.utf16))
+            if hasNamedProperty(key) {
+                let method = getWithReceiver(key,self)
+                if case .reference(let store) = method, store.kind == "function" { let result = method.call(self,[]); if result.isPrimitive { return result.isSymbol ? result : .text(result.units) } }
+            } else if name == "toString" { if case .reference(let store) = self { precondition(store.kind != "function" && store.kind != "class","Function source keys unsupported") }; return .text(primitive.units) }
+        }
+        fatalError("Cannot convert object to property key")
+    }
+    var isNullish: Bool { switch self { case .null,.undefined: return true; default: return false } }
+    @discardableResult func putSymbol(_ key: MuScalar, _ value: MuScalar) -> MuScalar {
+        guard case .reference(let store) = self, ["object","dictionary","class","array"].contains(store.kind) else { fatalError("Unsupported Symbol property receiver") }
+        if let descriptor = accessor(key) { guard let setter = descriptor else { fatalError("Getter has no setter") }; _ = setter.call(self,[value]); return value }
+        let checked = value.checked(store.kind == "dictionary" ? store.valueType : "value"); store.checkEdge(checked); if !store.propertyOrder.contains(where: { $0.sameKey(key) }) { store.propertyOrder.append(key) }
+        if store.methodsAreOwn, let i = store.methods.firstIndex(where: { $0.key.sameKey(key) }) { store.methods[i].value = checked }
+        else if let i = store.entry(key) { store.entries[i].value = checked }
+        else { MuScalar.bounded(store.entries.count+1); store.entries.append((key,checked,true)) }; return value
+    }
+    public func ownSymbols() -> MuScalar {
+        precondition(!isNullish,"Expected object")
+        guard case .reference(let store) = self else { return .array([]) }
+        let keys = store.propertyOrder.filter { $0.isSymbol }
+        return .array(keys)
+    }
+}
+
+
+extension MuScalar {
+    nonisolated(unsafe) public static let iteratorSymbol = symbol(.text(Array("Symbol.iterator".utf16)))
+    nonisolated(unsafe) public static let hasInstanceSymbol = symbol(.text(Array("Symbol.hasInstance".utf16)))
+    nonisolated(unsafe) public static let toStringTagSymbol = symbol(.text(Array("Symbol.toStringTag".utf16)))
+    nonisolated(unsafe) public static let isConcatSpreadableSymbol = symbol(.text(Array("Symbol.isConcatSpreadable".utf16)))
+    nonisolated(unsafe) public static let matchSymbol = symbol(.text(Array("Symbol.match".utf16)))
+    nonisolated(unsafe) public static let matchAllSymbol = symbol(.text(Array("Symbol.matchAll".utf16)))
+    nonisolated(unsafe) public static let replaceSymbol = symbol(.text(Array("Symbol.replace".utf16)))
+    nonisolated(unsafe) public static let searchSymbol = symbol(.text(Array("Symbol.search".utf16)))
+    nonisolated(unsafe) public static let splitSymbol = symbol(.text(Array("Symbol.split".utf16)))
+    nonisolated(unsafe) static let ordinaryHasInstance = function([]) { _, receiver, args in
+        guard case .reference(let store) = receiver, store.kind == "class" else { fatalError("Expected prepared constructor") }
+        return MuScalar.arg(args,0).isInstance(store.className)
+    }
+    nonisolated(unsafe) static let builtinIterator = function([]) { _, receiver, _ in .iterator(receiver.makeIterator("builtin")) }
+    nonisolated(unsafe) static let iteratorIdentity = function([]) { _, receiver, _ in receiver }
+    nonisolated(unsafe) static let iteratorNext = function([]) { _, receiver, _ in
+        guard case .iterator(let iterator) = receiver else { fatalError("Expected iterator") }
+        let value = iterator.next()
+        return .dictionary([(.text(Array("value".utf16)),value ?? .undefined),(.text(Array("done".utf16)),.boolean(value == nil))])
+    }
+    func protocolMethod(_ key: MuScalar) -> MuScalar {
+        if case .reference(let store) = self, ["object","dictionary","class","array"].contains(store.kind) { return getWithReceiver(key,self) }
+        return .undefined
+    }
+    func hasProperty(_ key: MuScalar) -> Bool {
+        if hasOwn(key) { return true }
+        return hasNamedProperty(key)
+    }
+    public static func instanceOf(_ value: MuScalar, _ constructor: MuScalar) -> MuScalar {
+        precondition(!constructor.isPrimitive,"instanceof requires object")
+        let hook = constructor.protocolMethod(hasInstanceSymbol)
+        if !hook.isNullish { return .boolean(hook.call(constructor,[value]).truth) }
+        guard case .reference(let store) = constructor, store.kind == "class" else { fatalError("instanceof requires constructor or hook") }
+        return value.isInstance(store.className)
+    }
+    public func objectTag() -> MuScalar {
+        var name: String
+        switch self {
+        case .null: name = "Null"
+        case .undefined,.hole: name = "Undefined"
+        case .number: name = "Number"
+        case .boolean: name = "Boolean"
+        case .text: name = "String"
+        case .iterator(let iterator):
+            if case .reference(let store) = iterator.owner { name = store.kind == "array" ? "Array Iterator" : store.kind == "map" ? "Map Iterator" : store.kind == "set" ? "Set Iterator" : "Object" } else { name = "String Iterator" }
+        case .reference(let store): name = ["array":"Array","map":"Map","set":"Set","function":"Function","class":"Function","symbol":"Symbol"][store.kind] ?? "Object"
+        }
+        if !isPrimitive {
+            let tag = protocolMethod(MuScalar.toStringTagSymbol)
+            if case .text(let units) = tag { return .text(Array("[object ".utf16)+units+Array("]".utf16)) }
+        }
+        return .text(Array(("[object "+name+"]").utf16))
+    }
+}
+
+
+extension MuScalar {
+    public func arrayFromValues() -> [MuScalar] {
+        precondition(!isNullish,"Array.from requires value")
+        if case .reference(let store) = self, ["object","dictionary","class","array"].contains(store.kind) {
+            let hook = protocolMethod(MuScalar.iteratorSymbol)
+            if !hook.isNullish {
+                let result = hook.call(self,[]); precondition(!result.isPrimitive,"Iterator method must return object")
+                let iterator: MuIterator; if case .iterator(let value) = result { iterator = value } else { iterator = MuIterator(result,"custom") }
+                var values: [MuScalar] = []
+                while let value = iterator.next() { MuScalar.bounded(values.count+1); values.append(value) }; return values
+            }
+            let n = get(.text(Array("length".utf16))).number
+            let length = n.isNaN || n <= 0 ? 0 : min(n.rounded(.towardZero),9007199254740991)
+            precondition(length.isFinite && length <= Double(MuScalar.collectionLimit),"Swift collection limit")
+            return (0..<Int(length)).map { get(.text(Array(String($0).utf16))) }
+        }
+        if isPrimitive { if case .text = self {} else { return [] } }
+        return iterableValues()
     }
 }

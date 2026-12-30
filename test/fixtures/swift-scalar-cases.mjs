@@ -52,7 +52,7 @@ for (const seed of [0, 1, 12345]) {
 export const rejected = [
     'function(/*#string*/s)/*#string*/{return s.toUpperCase();}',
     'function()/*#double*/{return new WeakMap().size;}',
-    'function()/*#double*/{const f=()=>1;return f();}',
+    'function()/*#double*/{const f=async()=>1;return f();}',
     'function(/*#double*/x=1)/*#double*/{return x;}',
     'function()/*#double*/{return Math.random();}',
     'function()/*#double*/{return Math["abs"](-1);}',

@@ -1,3 +1,7 @@
+## Direct Swift classes and closures 0.17.0
+
+ConvertClass supports prepared instance classes; direct Swift methods can return closures with shared mutable captures and explicit receivers. Native comparisons cover array predicates, method binding and loop bindings. ARC remains limited to acyclic states; single inheritance, super, static members and getters are now supported; setters, static blocks, instance fields, private members, computed class keys, Symbol keys and object-to-key coercion are also supported. Synchronous iterator, hasInstance, toStringTag, isConcatSpreadable and split protocols and custom match/matchAll/replace/search hooks are evaluated. A RegExp engine and the four non-hook string fallbacks remain unsupported. [API, examples and limits](docs/compiler/swift-objects-017.de-DE.md). Package version: 0.17.0.
+
 ## Direct Swift output 0.16.0
 
 `ConvertMethodSource(..., {target: 'swift'})` now emits Swift for annotated methods with scalar values, UTF-16 strings and collections. `SwiftRuntimeSource` provides the companion Swift runtime. Includes numbers, booleans, control flow, 32-bit operations, raw UTF-16 and acyclic reference collections; classes and closures remain unsupported. Existing Swift-over-Rust bindings remain separate. [Examples and limits](docs/compiler/swift-direct-016.de-DE.md). Install: `npm install --save-dev --save-exact gulp-mu-js2xxl@0.16.0`.
