@@ -19,7 +19,7 @@ assert.equal(installed.version, version);
 await writeFile(join(directory, "smoke.mjs"), `import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import * as api from "gulp-mu-js2xxl";
-assert.deepEqual(Object.keys(api), ["ConvertClass", "ConvertMethod", "ConvertMethodSource", "CppRuntimeHeader", "CsRuntimeSource", "RustRuntimeSource", "SelectSource"]);
+assert.deepEqual(Object.keys(api), ["ConvertClass", "ConvertMethod", "ConvertMethodSource", "CppRuntimeHeader", "CsRuntimeSource", "JavaRuntimeSource", "RustRuntimeSource", "SelectSource"]);
 function Scale(_value) {
     //@CS:{types:{_value:"double",factor:"double"},returnType:"double"}
     const factor = 2;
@@ -38,6 +38,8 @@ const { readFile } = await import("node:fs/promises");
 assert.match(await readFile(api.CppRuntimeHeader, "utf8"), /namespace mu_js/);
 assert.match(await readFile(api.CsRuntimeSource, "utf8"), /namespace MuJs/);
 assert.match(await readFile(api.RustRuntimeSource, "utf8"), /pub mod mu_js/);
+assert.match(await readFile(api.JavaRuntimeSource, "utf8"), /public final class MuJs/);
+assert.match(api.ConvertMethodSource("Java", "function(){return;}", {target:"java"}), /public static void mu_Java/);
 assert.match(api.ConvertMethodSource("Round", "function(\/*#double*\/_value)\/*#double*\/{return Math.round(_value);}", { target: "cpp" }), /mu_js::round/);
 `);
 execFileSync(process.execPath, ["smoke.mjs"], { cwd: directory, stdio: "inherit", windowsHide: true });

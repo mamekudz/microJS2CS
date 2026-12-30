@@ -1,6 +1,6 @@
 {
   "name": "gulp-mu-js2xxl",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "keywords": [
     "javascript",
     "csharp",
@@ -13,9 +13,11 @@
     "shared-logic",
     "rust",
     "webassembly",
-    "wasm"
+    "wasm",
+    "java",
+    "jvm"
   ],
-  "description": "Comment-driven JavaScript translation to C#, C++20, Rust and WebAssembly, with annotated methods, composed classes and shared collections.",
+  "description": "Comment-driven JavaScript translation to C#, C++20, Rust, WebAssembly and Java/JVM, with annotated methods, composed classes and shared collections.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mamekudz/microJS2XXL.git"
@@ -63,7 +65,8 @@
     "test/fixtures/rust-class-artifact.json",
     "test/class-argument-types.test.mjs",
     "dev/verify-rust-language.mjs",
-    "test/fixtures/rust-language-cases.mjs"
+    "test/fixtures/rust-language-cases.mjs",
+    "dev/verify-java.mjs"
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
@@ -87,7 +90,8 @@
     "prepack": "npm run check:release",
     "verify:rust-all": "node dev/verify-rust-all.mjs",
     "verify:package-browser": "node dev/verify-package-browser.mjs",
-    "verify:rust-language": "node dev/verify-rust-language.mjs"
+    "verify:rust-language": "node dev/verify-rust-language.mjs",
+    "verify:java": "node dev/verify-java.mjs"
   },
   "engines": {
     "node": ">=20"

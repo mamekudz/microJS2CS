@@ -3,10 +3,12 @@ import { parse } from "acorn";
 import { ConvertMethodSource, Fail, Name, Type } from "./source.mjs";
 import { CppType, CppParameterType, CppReferenceCollection } from "./cpp-types.mjs";
 import { EmitRustClass } from "./backends/rust-class.mjs";
+import { EmitJavaClass } from "./backends/java-class.mjs";
 
 /** Lower a µVary class artifact. Composition and qualified method ownership stay with µVary. */
 export function ConvertClass(_artifact, _options = {}) {
     const rust = ["rust", "wasm"].includes(_options.target);
+    const java = _options.target === "java", reference = rust || java;
     const metadata = _artifact?.metadata;
     if (!metadata || typeof _artifact.annotatedSource !== "string") Fail("INVALID_CLASS_ARTIFACT");
     const className = Name(metadata.className);
@@ -18,7 +20,7 @@ export function ConvertClass(_artifact, _options = {}) {
     const constructor = factory.body.body.find(n => n.type === "FunctionDeclaration" && n.id.name === className);
     if (!constructor) Fail("INVALID_CLASS_ARTIFACT");
     const fields = new Map(), methods = new Map();
-    if(rust)for(const name of metadata.fields??[])fields.set(Name(name),{static:false,value:null,constructor:true});
+    if(reference)for(const name of metadata.fields??[])fields.set(Name(name),{static:false,value:null,constructor:true});
     const GetName = n => n.computed ? n.property.value : n.property.name;
     const Read = n => _artifact.annotatedSource.slice(n.start, n.end);
     const ConstructorFields = n => {
@@ -34,8 +36,8 @@ export function ConvertClass(_artifact, _options = {}) {
         if(n.type==='ReturnStatement'&&n.argument)Fail('UNSUPPORTED_CONSTRUCTOR_RETURN');
         for(const v of Object.values(n))for(const child of Array.isArray(v)?v:[v])if(child?.type)ConstructorFields(child);
     };
-    if(rust)ConstructorFields(constructor.body);
-    for (const statement of rust?[]:constructor.body.body) {
+    if(reference)ConstructorFields(constructor.body);
+    for (const statement of reference?[]:constructor.body.body) {
         const expression = statement.expression;
         const target = expression?.type === "AssignmentExpression" ? expression.left : expression;
         if (target?.type !== "MemberExpression" || target.object.type !== "ThisExpression") Fail("UNSUPPORTED_CONSTRUCTOR");
@@ -110,7 +112,7 @@ export function ConvertClass(_artifact, _options = {}) {
             fields.set(name, { static: false, value: null });
         }
     }
-    if(rust) return EmitRustClass({className,constructor,fields,methods,types,context:{...context,variants:_options.variants??(_options.target==='wasm'?['RUST','WASM']:['RUST'])},read:Read,
+    if(reference) return (java ? EmitJavaClass : EmitRustClass)({className,constructor,fields,methods,types,context:{...context,javaClassFields:{..._options.javaClassFields,[className]:Object.fromEntries([...fields].filter(([,f])=>!f.static).map(([n])=>[n,types[n]]))},variants:_options.variants??(java?['JAVA']:_options.target==='wasm'?['RUST','WASM']:['RUST'])},read:Read,
         convert:(name,source,options)=>{
             try{return ConvertMethodSource(name,_artifact.sourceOrigins?.[name]&&!_options.targetMethods?.[name]?_MatchedSource(_artifact.sourceOrigins[name],source):source,options);}
             catch(error){error.method=name;throw error;}
