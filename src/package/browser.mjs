@@ -17,7 +17,11 @@ export async function LoadBytes(_source, { policy = "encrypted", key, resolveKey
         if (!source.ok) throw new PackageError("HTTP_ERROR");
         declaredEncrypted = source.headers.get("content-type")?.split(";")[0].trim().toLowerCase() === PACKAGE_MIME_TYPE;
         const size = source.headers.get("content-length");
-        if (size !== null && (!/^\d+$/.test(size) || Number(size) > packageLimit)) {
+        // Fetch exposes decoded bytes, but Content-Length describes the encoded
+        // representation. Only identity responses permit an early size comparison.
+        const encoding = source.headers.get("content-encoding");
+        const identity = !encoding || encoding.split(",").every(value => value.trim().toLowerCase() === "identity");
+        if (size !== null && (!/^\d+$/.test(size) || (identity && Number(size) > packageLimit))) {
             await source.body?.cancel(); throw new PackageError("SIZE_LIMIT");
         }
         const reader = source.body?.getReader();

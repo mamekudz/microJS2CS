@@ -90,6 +90,24 @@ pub mod mu_js {
         value
     }
     impl Value {
+        pub fn require_sequence(&self) {assert!(matches!(self,Value::Sequence(_)),"Expected sequence");}
+        pub fn require_data_object(&self) {assert!(matches!(self,Value::Dictionary(_)|Value::Object(_)),"Expected data object");}
+        pub fn pattern_index(&self,index:usize)->Value {match self{Value::Sequence(s)=>s.borrow().values.get(index).cloned().unwrap_or(Value::Undefined),_=>panic!("Expected sequence")}}
+        pub fn spread(&self)->Vec<Value> {match self{Value::Sequence(s)=>s.borrow().values.clone(),_=>panic!("Expected sequence")}}
+        pub fn push_all(&self,items:Vec<Value>)->Value {self.require_sequence();for item in items {self.push(item);}self.length()}
+        pub fn includes(&self,item:&Value,from:Value)->Value {
+            let values=self.spread();let len=values.len();let n=from.number();
+            let start=if n.is_nan(){0}else if n>=0.0{n.trunc().min(len as f64) as usize}else{(len as f64+n.trunc()).max(0.0) as usize};
+            Value::Bool(values.iter().skip(start).any(|v|v.same(item)||matches!((v,item),(Value::Number(a),Value::Number(b)) if a.is_nan()&&b.is_nan())))
+        }
+        pub fn map(&self,kind:&str,mut callback:impl FnMut(Value,Value,Value)->Value)->Value {
+            self.require_sequence();let len=index(&self.length());let mut output=Vec::with_capacity(len);let element=element_type(kind);
+            for i in 0..len {
+                let item=match self{Value::Sequence(s)=>s.borrow().values.get(i).cloned().expect("Sparse map result unsupported"),_=>unreachable!()};
+                output.push(convert(callback(item,number(i as f64),self.clone()),&element));
+            }
+            sequence(kind,output)
+        }
         pub fn is_nullish(&self)->bool {matches!(self,Value::Null|Value::Undefined)}
         // Optional property access observes absence, not a dictionary's typed default.
         pub fn property(&self,key:&Value)->Value {

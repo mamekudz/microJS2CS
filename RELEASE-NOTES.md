@@ -1,3 +1,7 @@
+## 0.11.0 — Rust/Wasm core language and HTTP encoding
+
+Adds typed destructuring, bounded synchronous local arrow calls, map, includes and spread push. Browser LoadBytes retains decoded-stream and package limits without comparing compressed Content-Length against decoded limits. Existing package framing and cryptography are unchanged. [Scope and acceptance](docs/compiler/rust-core-011.de-DE.md).
+
 ## 0.10.0 — Java/JVM
 
 Adds target java for annotated methods, prepared/composed classes and shared collections, including the 0.9.0 language contract. JavaRuntimeSource supplies the companion Java 17 runtime; generated members belong inside a host Java class. Native JVM verification covers the existing JS reference cases and six million RNG outputs. Existing targets and file-encryption APIs remain unchanged. See [setup, host bindings and limits](docs/compiler/java-jvm.de-DE.md). Install `gulp-mu-js2xxl@0.10.0` with an exact version.

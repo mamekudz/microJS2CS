@@ -13,6 +13,16 @@ export function EmitRustCompatibility(node, options) {
     const text=s=>'mu_js::text(&['+Array.from({length:s.length},(_,i)=>s.charCodeAt(i)+'u16').join(',')+'])';
     const resolveType=kind=>context.rustTypes?.[kind]??kind;
     const typeOf=id=>resolveType(metadata.types[id.name]??before(id)??'double');
+    const bindingNames=n=>{
+        if(n.type==='Identifier')return [n];
+        if(n.type==='AssignmentPattern')return bindingNames(n.left);
+        if(n.type==='ArrayPattern')return n.elements.filter(Boolean).flatMap(bindingNames);
+        if(n.type==='ObjectPattern')return n.properties.flatMap(p=>{
+            if(p.type!=='Property'||p.computed||p.kind!=='init')fail('RUST_UNSUPPORTED_PATTERN');
+            return bindingNames(p.value);
+        });
+        fail('RUST_UNSUPPORTED_PATTERN',n.type);
+    };
     const declare=(id,kind,type,scope=scopes.at(-1))=>{
         if(scope.has(id.name)){if(kind==='var'&&['var','parameter'].includes(scope.get(id.name).kind))return scope.get(id.name);fail('RUST_DUPLICATE_BINDING',id.name);}
         const value={name:localPrefix+serial++,type,kind,ready:kind==='var'||kind==='parameter'};scope.set(id.name,value);variables.push(value);return value;
@@ -26,8 +36,10 @@ export function EmitRustCompatibility(node, options) {
     const type=n=>{
         if(n.type==='ThisExpression')return context.className??'';
         if(n.type==='ChainExpression')return type(n.expression);
-        if(n.type==='ArrayExpression')return before(n)??'';
+        if(n.type==='ArrayExpression')return before(n)??(n.elements.length&&n.elements.every(e=>e?.type==='Literal'&&typeof e.value==='number')?'double[]':'');
         if(n.type==='NewExpression')return before(n)??n.callee.name??'';
+        if(n.type==='ConditionalExpression')return type(n.consequent)||type(n.alternate);
+        if(n.type==='LogicalExpression')return type(n.left)||type(n.right);
         if(n.type==='CallExpression'&&n.callee.type==='MemberExpression'&&memberName(n.callee)==='filter')return type(n.callee.object);
         if(n.type==='Identifier')return lookup(n.name)?.type??metadata.types[n.name]??'';
         if(n.type==='MemberExpression'){
@@ -40,7 +52,7 @@ export function EmitRustCompatibility(node, options) {
     const collect=n=>{
         if(!n||typeof n!=='object')return;
         if(['FunctionExpression','ArrowFunctionExpression','FunctionDeclaration'].includes(n.type))return;
-        if(n.type==='VariableDeclaration'&&n.kind==='var')for(const d of n.declarations){if(d.id.type!=='Identifier')fail('UNSUPPORTED_DECLARATION');declare(d.id,'var',typeOf(d.id),scopes[0]);}
+        if(n.type==='VariableDeclaration'&&n.kind==='var')for(const d of n.declarations)for(const id of bindingNames(d.id))declare(id,'var',typeOf(id),scopes[0]);
         for(const v of Object.values(n)){if(Array.isArray(v))v.forEach(collect);else if(v&&typeof v==='object')collect(v);}
     };
     collect(node.body);
@@ -72,14 +84,15 @@ export function EmitRustCompatibility(node, options) {
             return '{ let '+receiver+' = '+v+'; '+(n.optional?'if '+receiver+'.is_nullish() { mu_js::Value::Undefined } else { ':'')+next(access)+(n.optional?' }':'')+' }';
         });
         if(n.type==='CallExpression')return chain(n.callee,v=>{
-            if(n.callee.type==='MemberExpression'&&['some','filter','push','pop','shift','indexOf','removeAt'].includes(memberName(n.callee))&&/\[\]$|^List</.test(type(n.callee.object)))fail('RUST_OPTIONAL_INTRINSIC');
+            if(n.callee.type==='MemberExpression'&&['some','filter','map','includes','push','pop','shift','indexOf','removeAt'].includes(memberName(n.callee))&&/\[\]$|^List</.test(type(n.callee.object)))fail('RUST_OPTIONAL_INTRINSIC');
+            if(n.callee.type==='MemberExpression'&&!n.callee.computed&&/\[\]$|^(List|Queue|Stack)</.test(type(n.callee.object)))fail('RUST_UNSUPPORTED_SEQUENCE_METHOD',memberName(n.callee));
             const callable='mu_chain_'+serial++;
             return '{ let '+callable+' = '+v+'; '+(n.optional?'if '+callable+'.is_nullish() { mu_js::Value::Undefined } else { ':'')+next(callable+'.call('+args(n.arguments)+')')+(n.optional?' }':'')+' }';
         });
         return next(expr(n));
     };
     let predicateDepth=0;
-    const predicate=(n,element,collection)=>{
+    const predicate=(n,element,collection,output='value')=>{
         if(n?.type!=='ArrowFunctionExpression'||n.async||n.params.length>3||n.params.some(p=>p.type!=='Identifier'))fail('RUST_PREDICATE_REQUIRED');
         // These closures are synchronous and cannot escape. Borrowed captures
         // therefore see writes and do not introduce ownership cycles.
@@ -87,9 +100,26 @@ export function EmitRustCompatibility(node, options) {
         inspect(n.body);
         scopes.push(new Map());const bindings=n.params.map((p,i)=>declare(p,'parameter',[element,'double',collection][i]));
         const outerControls=controls.splice(0);predicateDepth++;
-        const body=n.body.type==='BlockStatement'?block(n.body.body)+'\nmu_js::Value::Undefined':expr(n.body);
+        const outerResult=callbackResult;callbackResult=output;
+        const body=n.body.type==='BlockStatement'?block(n.body.body)+'\nmu_js::Value::Undefined':expr(n.body,output);
+        callbackResult=outerResult;
         predicateDepth--;controls.push(...outerControls);scopes.pop();
         return '|mu_item, mu_index, mu_array| { '+bindings.map((v,i)=>'let mut '+v.name+' = '+checked(['mu_item','mu_index','mu_array'][i],v.type)+';').join(' ')+' '+body+' }';
+    };
+    let callbackResult='value';
+    const localCall=(binding,n)=>{
+        const fn=binding.localFunction;
+        if(fn.active)fail('RUST_RECURSIVE_LOCAL_FUNCTION');
+        if(n.arguments.some(a=>a.type==='SpreadElement'))fail('RUST_LOCAL_FUNCTION_ARGUMENTS');
+        const values=n.arguments.map((a,i)=>expr(a,metadata.types[fn.node.params[i]?.name]??(fn.node.params[i]&&before(fn.node.params[i]))??''));
+        const kinds=fn.node.params.map((p,i)=>resolveType((metadata.types[p.name]??before(p)??(n.arguments[i]&&type(n.arguments[i])))||'value'));
+        const input='mu_call_args_'+serial++;
+        const outerScopes=scopes.splice(0,scopes.length,...fn.scopes.map(s=>new Map(s))),outerControls=controls.splice(0),outerResult=callbackResult;
+        scopes.push(new Map());fn.active=true;predicateDepth++;callbackResult='value';
+        const bindings=fn.node.params.map((p,i)=>declare(p,'parameter',kinds[i]));
+        const body=fn.node.body.type==='BlockStatement'?block(fn.node.body.body)+'\nmu_js::Value::Undefined':expr(fn.node.body);
+        predicateDepth--;callbackResult=outerResult;fn.active=false;scopes.splice(0,scopes.length,...outerScopes);controls.push(...outerControls);
+        return '{ let '+input+': Vec<mu_js::Value> = vec!['+values.join(',')+']; (|| { '+bindings.map((v,i)=>'let mut '+v.name+' = '+checked(input+'.get('+i+').cloned().unwrap_or(mu_js::Value::Undefined)',v.type)+';').join(' ')+' '+body+' })() }';
     };
     const expr=(n,expected='')=>{
         const marker=n&&before(n);
@@ -106,7 +136,7 @@ export function EmitRustCompatibility(node, options) {
             if(n.regex||typeof n.value==='bigint')fail('UNSUPPORTED_LITERAL');
             return n.value===null?'mu_js::Value::Null':typeof n.value==='string'?text(n.value):typeof n.value==='boolean'?'mu_js::Value::Bool('+n.value+')':'mu_js::number('+(Number.isFinite(n.value)?String(n.value)+'_f64':'f64::INFINITY')+')';
         case 'Identifier':{
-            const local=read(n);if(local)return local.name+'.clone()';
+            const local=read(n);if(local){if(local.localFunction)fail('RUST_LOCAL_FUNCTION_ESCAPE',n.name);return local.name+'.clone()';}
             if(n.name==='undefined')return 'mu_js::Value::Undefined';
             if(n.name==='NaN'||n.name==='Infinity')return 'mu_js::number(f64::'+(n.name==='NaN'?'NAN':'INFINITY')+')';
             if(n.name===context.className)return context.rustStaticInitialization?'mu_this.clone()':'mu_'+context.className+'_statics()';
@@ -117,7 +147,7 @@ export function EmitRustCompatibility(node, options) {
         }
         case 'ThisExpression':return 'mu_this.clone()';
         case 'ArrayExpression':{
-            const kind=resolveType(before(n)??expected).replace(/^new /,'');if(!kind || !/\[\]$|^(List|Queue|Stack)</.test(kind))fail('MISSING_ARRAY_TYPE');
+            const kind=resolveType(before(n)??(expected||type(n))).replace(/^new /,'');if(!kind || !/\[\]$|^(List|Queue|Stack)</.test(kind))fail('MISSING_ARRAY_TYPE');
             const elem=kind.endsWith('[]')?kind.slice(0,-2):kind.slice(kind.indexOf('<')+1,-1);
             return 'mu_js::sequence('+quote(kind)+', vec!['+n.elements.map(e=>{if(!e)fail('SPARSE_ARRAY');return expr(e,elem);}).join(', ')+'])';
         }
@@ -157,7 +187,8 @@ export function EmitRustCompatibility(node, options) {
             if(n.callee.type==='Identifier'){
                 if(raw?.has(n.callee.name))fail('NATIVE_EXPRESSION');
                 if(['eval','Function'].includes(n.callee.name))fail('UNSUPPORTED_CALL');
-                const local=lookup(n.callee.name);
+                const local=read(n.callee);
+                if(local?.localFunction)return localCall(local,n);
                 if(local)return expr(n.callee)+'.call('+args(n.arguments)+')';
                 if(n.callee.name==='isFinite')return 'mu_js::Value::Bool('+expr(n.arguments[0])+'.number().is_finite())';
                 return (context.rustFunctions?.[n.callee.name]??'mu_'+n.callee.name+'_value')+'(mu_js::Value::Undefined, '+args(n.arguments)+')';
@@ -178,17 +209,33 @@ export function EmitRustCompatibility(node, options) {
                     return 'mu_js::math('+quote(field)+', '+args(n.arguments)+')';
                 }
                 const receiver=owner(m);
-                if(field==='some'||field==='filter'){
+                if(field==='some'||field==='filter'||field==='map'){
                     if(n.arguments.length!==1)fail('RUST_PREDICATE_REQUIRED');
-                    const element=sequenceElement(m.object);
-                    const callback=predicate(n.arguments[0],element,resolveType(type(m.object)));
+                    const element=sequenceElement(m.object),output=resolveType(before(n)??expected);
+                    if(field==='map'&&!/\[\]$|^List<.*>$/.test(output))fail('RUST_MAP_RESULT_TYPE');
+                    const mapped=field==='map'?(output.endsWith('[]')?output.slice(0,-2):output.slice(5,-1)):'value';
+                    const callback=predicate(n.arguments[0],element,resolveType(type(m.object)),mapped);
+                    if(field==='map')return '{ let mu_sequence = '+receiver+'; mu_sequence.map('+quote(output)+', '+callback+') }';
                     return '{ let mu_sequence = '+receiver+'; mu_sequence.select('+(field==='some')+', '+callback+') }';
                 }
                 if(field==='hasOwnProperty')return 'mu_js::Value::Bool('+receiver+'.contains(&'+expr(n.arguments[0])+'))';
-                if(field==='push')return receiver+'.push('+expr(n.arguments[0],(type(m.object)||'').slice((type(m.object)||'').indexOf('<')+1,-1))+')';
+                if(field==='push'){
+                    const kind=resolveType(type(m.object)),element=kind.endsWith('[]')?kind.slice(0,-2):SplitTypes(kind.slice(kind.indexOf('<')+1,-1)).at(-1);
+                    const target='mu_push_target_'+serial++,items='mu_push_items_'+serial++;
+                    const values=n.arguments.map(a=>{
+                        if(a.type==='SpreadElement'){sequenceElement(a.argument);return items+'.extend('+expr(a.argument)+'.spread());';}
+                        return items+'.push('+expr(a,element)+');';
+                    }).join(' ');
+                    return '{ let '+target+' = '+receiver+'; let mut '+items+': Vec<mu_js::Value> = vec![]; '+values+' '+target+'.push_all('+items+') }';
+                }
+                if(field==='includes'){
+                    sequenceElement(m.object);if(n.arguments.length<1||n.arguments.length>2)fail('UNSUPPORTED_CALL');
+                    return receiver+'.includes(&'+expr(n.arguments[0])+', '+(n.arguments[1]?expr(n.arguments[1]):'mu_js::number(0.0)')+')';
+                }
                 if(field==='pop'||field==='shift')return receiver+'.pop('+(field==='shift')+')';
                 if(field==='indexOf')return receiver+'.index_of(&'+expr(n.arguments[0])+')';
                 if(field==='removeAt')return '{ '+receiver+'.remove_at(&'+expr(n.arguments[0])+'); mu_js::Value::Undefined }';
+                if(/\[\]$|^(List|Queue|Stack)</.test(resolveType(type(m.object))))fail('RUST_UNSUPPORTED_SEQUENCE_METHOD',field);
                 return receiver+'.get(&'+key(m)+').call('+args(n.arguments)+')';
             }
             fail('UNSUPPORTED_CALL');break;
@@ -212,7 +259,7 @@ export function EmitRustCompatibility(node, options) {
     };
     const predeclare=nodes=>{
         const locals=[];
-        for(const n of nodes)if(n.type==='VariableDeclaration'&&n.kind!=='var')for(const d of n.declarations){if(d.id.type!=='Identifier')fail('UNSUPPORTED_DECLARATION');locals.push(declare(d.id,n.kind,typeOf(d.id)));}
+        for(const n of nodes)if(n.type==='VariableDeclaration'&&n.kind!=='var')for(const d of n.declarations)for(const id of bindingNames(d.id))locals.push(declare(id,n.kind,typeOf(id)));
         return locals.map(v=>'let mut '+v.name+' = mu_js::Value::Undefined;').join('\n');
     };
     const block=nodes=>{
@@ -221,19 +268,42 @@ export function EmitRustCompatibility(node, options) {
         const body=statements(nodes);scopes.pop();
         return '{\n'+declarations+'\n'+body+'\n}';
     };
+    const bindPattern=(n,value)=>{
+        if(n.type==='Identifier'){
+            const v=lookup(n.name);if(!v)fail('RUST_UNBOUND_NAME',n.name);
+            v.ready=true;return v.name+' = '+checked(value,v.type)+';';
+        }
+        const item='mu_pattern_'+serial++;
+        if(n.type==='AssignmentPattern')return 'let '+item+' = '+value+'; '+bindPattern(n.left,'if matches!('+item+',mu_js::Value::Undefined) { '+expr(n.right,lookup(n.left.name)?.type??'')+' } else { '+item+' }');
+        if(n.type==='ArrayPattern')return 'let '+item+' = '+value+'; '+item+'.require_sequence(); '+n.elements.map((e,i)=>e?bindPattern(e,item+'.pattern_index('+i+')'):'').join(' ');
+        if(n.type==='ObjectPattern')return 'let '+item+' = '+value+'; '+item+'.require_data_object(); '+n.properties.map(p=>bindPattern(p.value,item+'.property(&'+text(String(p.key.name??p.key.value))+')')).join(' ');
+        fail('RUST_UNSUPPORTED_PATTERN');
+    };
     const statement=n=>{
         switch(n.type){
         case 'BlockStatement':return block(n.body);
         case 'EmptyStatement':return ';';
-        case 'VariableDeclaration':return n.declarations.map(d=>{const v=lookup(d.id.name);if(!v)fail('RUST_UNBOUND_NAME',d.id.name);const value=d.init?expr(d.init,v.type):'mu_js::Value::Undefined';v.ready=true;return d.init?v.name+' = '+checked(value,v.type)+';':'';}).join('\n');
+        case 'VariableDeclaration':return n.declarations.map(d=>{
+            if(d.id.type!=='Identifier'){
+                const kind=type(d.init)||(d.id.type==='ArrayPattern'?'double[]':'Dictionary<string,value>');
+                return bindPattern(d.id,expr(d.init,kind));
+            }
+            const v=lookup(d.id.name);if(!v)fail('RUST_UNBOUND_NAME',d.id.name);
+            if(d.init?.type==='ArrowFunctionExpression'){
+                if(n.kind!=='const'||d.init.async||d.init.params.some(p=>p.type!=='Identifier'))fail('RUST_LOCAL_FUNCTION_SIGNATURE');
+                const inspect=n=>{if(n.type==='VariableDeclaration'&&n.kind==='var')fail('RUST_PREDICATE_VAR');for(const v of Object.values(n))for(const child of Array.isArray(v)?v:[v])if(child?.type)inspect(child);};inspect(d.init.body);
+                v.localFunction={node:d.init,scopes:scopes.map(s=>new Map(s)),active:false};v.ready=true;return '';
+            }
+            const value=d.init?expr(d.init,v.type):'mu_js::Value::Undefined';v.ready=true;return d.init?v.name+' = '+checked(value,v.type)+';':'';
+        }).join('\n');
         case 'ExpressionStatement':
             if(n.expression.type==='CallExpression'&&raw?.has(n.expression.callee.name))return native(raw.get(n.expression.callee.name));
             return 'let _ = '+expr(n.expression)+';';
-        case 'ReturnStatement':return 'return '+(n.argument?checked(expr(n.argument,predicateDepth?'value':result),predicateDepth?'value':result):'mu_js::Value::Undefined')+';';
+        case 'ReturnStatement':return 'return '+(n.argument?checked(expr(n.argument,predicateDepth?callbackResult:result),predicateDepth?callbackResult:result):'mu_js::Value::Undefined')+';';
         case 'IfStatement':return 'if '+expr(n.test)+'.boolean() { '+statement(n.consequent)+' }'+(n.alternate?' else { '+statement(n.alternate)+' }':'');
         case 'ForStatement':case 'WhileStatement':case 'DoWhileStatement':{
             const id=label++;scopes.push(new Map());let pre='';
-            if(n.init?.type==='VariableDeclaration'&&n.init.kind!=='var')for(const d of n.init.declarations){const v=declare(d.id,n.init.kind,typeOf(d.id));pre+='let mut '+v.name+' = mu_js::Value::Undefined;\n';}
+            if(n.init?.type==='VariableDeclaration'&&n.init.kind!=='var')for(const d of n.init.declarations)for(const id of bindingNames(d.id)){const v=declare(id,n.init.kind,typeOf(id));pre+='let mut '+v.name+' = mu_js::Value::Undefined;\n';}
             if(n.init)pre+=n.init.type==='VariableDeclaration'?statement(n.init):'let _ = '+expr(n.init)+';';
             controls.push({id,loop:true});const body=statement(n.body);controls.pop();
             const condition=n.test?expr(n.test)+'.boolean()':'true',update=n.update?'let _ = '+expr(n.update)+';':'';scopes.pop();

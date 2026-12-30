@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDecipheriv, hkdfSync } from "node:crypto";
+import { createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
+import { gzipSync } from "node:zlib";
+import { createServer } from "node:http";
+import { once } from "node:events";
 import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,6 +15,47 @@ import { EncryptFile, DecryptFile } from "gulp-mu-js2xxl/node";
 const metadata = { keyId: "test-key", packageId: "sample", release: "1", contentType: "application/octet-stream" };
 const options = () => ({ key: GenerateKey(), metadata });
 const code = expected => error => error.code === expected;
+
+test("gzip Content-Length measures the wire representation, including real Fetch decoding", async () => {
+    const config = options(), plain = randomBytes(16 * 1024 * 1024);
+    const packed = await EncryptBytes(plain, config), gzip = gzipSync(packed);
+    assert.ok(gzip.length > plain.length + 60 + 4096 + 16);
+    const headers = { "content-encoding": "gzip", "content-length": String(gzip.length), "content-type": PACKAGE_MIME_TYPE };
+    const loaded = await LoadBytes(new Response(packed, { headers }), { key: config.key, expected: metadata, maxBytes: plain.length });
+    assert.deepEqual(loaded.bytes, new Uint8Array(plain));
+    const server = createServer((request, response) => { response.writeHead(200, headers); response.end(gzip); });
+    server.listen(0, "127.0.0.1"); await once(server, "listening");
+    try {
+        const actual = await LoadBytes(`http://127.0.0.1:${server.address().port}/package`, { key: config.key, expected: metadata, maxBytes: plain.length });
+        assert.deepEqual(actual.bytes, new Uint8Array(plain));
+    } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test("encoded responses retain stream, plaintext, authentication and context boundaries", async () => {
+    for (const encoding of ["gzip", "br", "GZip, br"]) {
+        let cancelled = false;
+        const response = new Response(new ReadableStream({ pull(c) { c.enqueue(new Uint8Array(5000)); }, cancel() { cancelled = true; } }),
+            { headers: { "content-encoding": encoding, "content-length": "1" } });
+        await assert.rejects(LoadBytes(response, { maxBytes: 1 }), code("SIZE_LIMIT"));
+        assert.equal(cancelled, true);
+    }
+    const config = options(), packed = await EncryptBytes(new Uint8Array([7, 8]), config);
+    const response = bytes => new Response(bytes, { headers: { "content-encoding": "gzip", "content-length": "9999999999" } });
+    await assert.rejects(LoadBytes(response(packed), { key: config.key, maxBytes: 1 }), code("SIZE_LIMIT"));
+    await assert.rejects(LoadBytes(response(packed), { key: config.key, expected: { release: "wrong" } }), code("CONTEXT_MISMATCH"));
+    const damaged = packed.slice(); damaged[damaged.length - 1] ^= 1;
+    await assert.rejects(LoadBytes(response(damaged), { key: config.key, policy: "allow-plaintext" }), code("AUTHENTICATION_FAILED"));
+    await assert.rejects(LoadBytes(response(new Uint8Array([1, 2])), { policy: "allow-plaintext", maxBytes: 1 }), code("SIZE_LIMIT"));
+    assert.equal((await LoadBytes(response(new Uint8Array([1])), { policy: "allow-plaintext", maxBytes: 1 })).authenticated, false);
+    await assert.rejects(LoadBytes(response(new Uint8Array([1]))), code("ENCRYPTED_PACKAGE_REQUIRED"));
+    const controller = new AbortController(); let cancelled = false;
+    const pending = LoadBytes(new Response(new ReadableStream({ cancel() { cancelled = true; } }), { headers: { "content-encoding": "gzip" } }), { signal: controller.signal });
+    controller.abort(); await assert.rejects(pending, { name: "AbortError" }); assert.equal(cancelled, true);
+    await assert.rejects(LoadBytes(new Response(null, { status: 403, headers: { "content-encoding": "gzip" } })), code("HTTP_ERROR"));
+    for (const encoding of ["identity", "IDENTITY, identity"])
+        await assert.rejects(LoadBytes(new Response(packed, { headers: { "content-encoding": encoding, "content-length": "9999999999" } })), code("SIZE_LIMIT"));
+    await assert.rejects(LoadBytes(new Response(packed, { headers: { "content-encoding": "gzip", "content-length": "invalid" } })), code("SIZE_LIMIT"));
+});
 
 test("arbitrary bytes, empty files, typed subviews and imported keys round trip", async () => {
     const config = options();
