@@ -64,7 +64,7 @@ export const runtimeRejected = {
 };
 export const rejected = [
     'function()/*#value*/{return /x/;}',
-    'function()/*#value*/{return [1].map(x=>x);}',
+    'function()/*#value*/{return [1].flatMap(x=>[x]);}',
     'function()/*#value*/{return new WeakMap();}',
     'function()/*#value*/{return {get x(){return 1;}};}',
     'function()/*#value*/{return {__proto__:null};}',

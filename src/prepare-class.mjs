@@ -5,13 +5,20 @@ import {Fail,Name,Type} from './source.mjs';
  * Field and constructor parameter types are explicit; method annotations stay intact.
  * This adapter is for the Rust/Wasm/Java class contract, not general ESM evaluation.
  */
-export function PrepareClassArtifact(_source, {types = {}, fields = [], bases = {}, _chain = []} = {}) {
+export function PrepareClassArtifact(_source, {types = {}, fields = [], bases = {}, _chain = [], target} = {}) {
     if(typeof _source !== 'string')Fail('INVALID_CLASS_SOURCE');
     const program=parse(_source,{ecmaVersion:2022,sourceType:'module'});
     const declarations=program.body.map(n=>n.type.startsWith('Export')?n.declaration:n);
     if(declarations.length!==1||declarations[0]?.type!=='ClassDeclaration')Fail('SINGLE_CLASS_REQUIRED');
     const cls=declarations[0];
     if(!cls.id)Fail('UNSUPPORTED_CLASS_INHERITANCE');
+    if(target === 'swift') {
+        const className=Name(cls.id.name);
+        for(const [name,type] of Object.entries(types)){Name(name);Type(type);}
+        if(fields.length)Fail('SWIFT_EXPLICIT_FIELDS_UNSUPPORTED');
+        return {preparedTarget:'swift',annotatedSource:'export default function CreateClass(){function '+className+'(){}return '+className+';}',metadata:{className,types:{...types},fields:[],signatures:{},getters:{}},swiftClass:{source:_source,bases:{...bases}}};
+    }
+
     if(cls.superClass){
         if(cls.superClass.type!=='Identifier'||!bases[cls.superClass.name])Fail('CLASS_BASE_SOURCE_REQUIRED');
         const parent=cls.superClass.name;if(_chain.includes(parent))Fail('CYCLIC_CLASS_INHERITANCE');
@@ -52,7 +59,7 @@ export function PrepareClassArtifact(_source, {types = {}, fields = [], bases = 
             own=own.replace('function '+cls.id.name+'() {}','function '+cls.id.name+signature+'{this.__base_'+parent+'_constructor('+ctor.params.map(p=>(p.left??p).name).join(',')+');}');
         }
         const ownFactory=parse(own,{ecmaVersion:2022,sourceType:'module'}).body[0].declaration;const finish=ownFactory.body.body.findLast(n=>n.type==='ReturnStatement');own=own.slice(0,finish.start)+additions.join('\n')+'\n'+own.slice(finish.start);
-        return {...prepared,annotatedSource:own,metadata:{...prepared.metadata,baseClasses:[parent,...(base.metadata.baseClasses??[])],fields:[...new Set([...inheritedFields,...prepared.metadata.fields])],getters:{...base.metadata.getters,...prepared.metadata.getters}}};
+        return {...prepared,swiftClass:{source:_source,bases:{...bases}},annotatedSource:own,metadata:{...prepared.metadata,baseClasses:[parent,...(base.metadata.baseClasses??[])],fields:[...new Set([...inheritedFields,...prepared.metadata.fields])],getters:{...base.metadata.getters,...prepared.metadata.getters}}};
     }
     const className=Name(cls.id.name),methods=[],getters={},names=new Set();let constructor='() {}';
     for(const member of cls.body.body){
@@ -67,5 +74,5 @@ export function PrepareClassArtifact(_source, {types = {}, fields = [], bases = 
     }
     for(const [name,type] of Object.entries(types)){Name(name);Type(type);}
     for(const field of fields){Name(field);if(!types[field])Fail('MISSING_FIELD_TYPE',field);}
-    return {annotatedSource:'export default function CreateClass(){\nfunction '+className+constructor+'\n'+methods.join('\n')+'\nreturn '+className+';\n}',metadata:{className,types:{...types},fields:[...fields],signatures:{},getters}};
+    return {annotatedSource:'export default function CreateClass(){\nfunction '+className+constructor+'\n'+methods.join('\n')+'\nreturn '+className+';\n}',metadata:{className,types:{...types},fields:[...fields],signatures:{},getters},swiftClass:{source:_source,bases:{...bases}}};
 }

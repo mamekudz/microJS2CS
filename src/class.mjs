@@ -1,3 +1,4 @@
+import { EmitSwiftClass, EmitPreparedSwiftClass } from './backends/swift-class.mjs';
 import { EmitReferenceClass } from './backends/reference-class.mjs';
 import { CppParameterAttribute } from "./backends/cpp-parameters.mjs";
 import { parse } from "acorn";
@@ -8,11 +9,14 @@ import { EmitJavaClass } from "./backends/java-class.mjs";
 
 /** Lower a µVary class artifact. Composition and qualified method ownership stay with µVary. */
 export function ConvertClass(_artifact, _options = {}) {
-    if (_options.target === "swift") Fail("SWIFT_CLASSES_UNSUPPORTED");
+    if (_artifact?.preparedTarget && _artifact.preparedTarget !== _options.target) Fail("PREPARED_TARGET_MISMATCH");
+    const swift = _options.target === "swift";
+    if (swift && _artifact?.plan) Fail("SWIFT_CLASS_COMPOSITION_UNSUPPORTED");
+    if (swift && _artifact?.swiftClass) return EmitPreparedSwiftClass(_artifact, _options, ConvertMethodSource, Fail);
     const rust = ["rust", "wasm"].includes(_options.target);
     const nativeReference=!!_options.referenceCompatibility;
     if(nativeReference && _options.target && !["cs","cpp"].includes(_options.target)) Fail("UNSUPPORTED_REFERENCE_TARGET");
-    const java = _options.target === "java", reference = rust || java || nativeReference;
+    const java = _options.target === "java", reference = rust || java || nativeReference || swift;
     const metadata = _artifact?.metadata;
     if (!metadata || typeof _artifact.annotatedSource !== "string") Fail("INVALID_CLASS_ARTIFACT");
     const className = Name(metadata.className);
@@ -118,7 +122,7 @@ export function ConvertClass(_artifact, _options = {}) {
             fields.set(name, { static: false, value: null });
         }
     }
-    if(reference) return (nativeReference ? EmitReferenceClass : java ? EmitJavaClass : EmitRustClass)({className,constructor,fields,methods,types,context:{...context,javaClassFields:{..._options.javaClassFields,[className]:Object.fromEntries([...fields].filter(([,f])=>!f.static).map(([n])=>[n,types[n]]))},variants:_options.variants??(nativeReference?(cpp?['CPP']:['UCS']):java?['JAVA']:_options.target==='wasm'?['RUST','WASM']:['RUST'])},read:Read,
+    if(reference) return (swift ? EmitSwiftClass : nativeReference ? EmitReferenceClass : java ? EmitJavaClass : EmitRustClass)({className,constructor,fields,methods,types,context:{...context,javaClassFields:{..._options.javaClassFields,[className]:Object.fromEntries([...fields].filter(([,f])=>!f.static).map(([n])=>[n,types[n]]))},variants:_options.variants??(nativeReference?(cpp?['CPP']:['UCS']):java?['JAVA']:_options.target==='wasm'?['RUST','WASM']:['RUST'])},read:Read,
         convert:(name,source,options)=>{
             try{return ConvertMethodSource(name,_artifact.sourceOrigins?.[name]&&!_options.targetMethods?.[name]?_MatchedSource(_artifact.sourceOrigins[name],source):source,options);}
             catch(error){error.method=name;throw error;}

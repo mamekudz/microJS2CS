@@ -1,3 +1,7 @@
+## 0.17.0: Direkte Swift-Klassen und Closures
+
+Vorbereitete Instanzklassen und entkommende Closures mit gemeinsamen Bindungszellen implementiert. Array-Callbacks, this und Schleifenbindungen ergänzen die native Prüfung. [Vertrag](docs/compiler/swift-objects-017.de-DE.md). Vererbung, super, statische Mitglieder und Getter sind ergänzt. Setter, statische Blöcke, Instanzfelder, private/berechnete Mitglieder, Symbol-/Objektschlüssel sowie synchrone Symbol- und RegExp-Hooks sind enthalten. Weiter offen: RegExp-Engine und String-Fallbacks ohne Hook, zyklische Ownership mit GC, breitere Sprache und Apple-Abnahme. Kein Go-Emitter und keine Spieleänderung in diesem Schritt.
+
 ## 0.16.0: Direkte Swift-Ausgabe
 
 Erster Swift-Emitter mit Swift-Laufzeit, explizitem skalarem Vertrag und nativem
@@ -242,3 +246,5 @@ Speicherung und vorbereitete Klassenidentität/instanceof. Zehn Rust-/WASM-Gates
 prüfen den Vertrag; vollständige Spielmethoden, Hostbrücken, Save/Restore,
 Browserpausen und Speicherbudgets bleiben offen. Details stehen im
 [Rust-Erweiterungsvertrag](docs/compiler/rust-extended-012.de-DE.md).
+
+Direktes Swift 0.17.0 ergänzt eigene Symbol.match/matchAll/replace/search-Hooks einschließlich matchAll-Globalprüfung. RegExp-Engine und String-Fallbacks ohne Hook bleiben zukünftige Arbeiten; sie sind keine Voraussetzung für eine Veröffentlichung des dokumentierten Teilumfangs.

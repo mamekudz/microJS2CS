@@ -16,6 +16,8 @@ export interface MethodSignature {
     returnType: string; parameters: {name: string; type: string; default?: string}[];
 }
 export interface ClassArtifact {
+    preparedTarget?: "swift";
+    swiftClass?: { source: string; bases: Record<string,string> };
     annotatedSource: string;
     metadata: {
         className: string; types?: Record<string, string>; fields?: string[];
@@ -47,6 +49,8 @@ export interface ConvertOptions {
     rustCompatibility?: boolean; rustClosures?: boolean; rustDynamicValues?: boolean;
     rustTypes?: Record<string, string>; rustGlobals?: Record<string, string>;
     rustFunctions?: Record<string, string>; rustConstructors?: Record<string, string>;
+    /** Known direct-Swift instance class factories emitted by ConvertClass. */
+    swiftInstanceTypes?: string[];
     rustInstanceTypes?: string[]; rustRandom?: string;
     rustClassFields?: Record<string, Record<string, string>>;
     javaTypes?: Record<string, string>; javaGlobals?: Record<string, string>;
@@ -65,5 +69,5 @@ export const CsRuntimeSource: URL;
 export const RustRuntimeSource: URL;
 export const JavaRuntimeSource: URL;
 
-/** Companion runtime for direct Swift values, raw UTF16 and acyclic reference collections. */
+/** Companion runtime for direct Swift values, raw UTF16, acyclic collections, classes and closures. */
 export const SwiftRuntimeSource: URL;

@@ -13,5 +13,5 @@ test('Direct Swift scalar methods use a Swift companion runtime', () => {
 });
 test('Direct Swift rejects unsupported source and class contracts', () => {
     for (const source of rejected) assert.throws(() => ConvertMethodSource('Probe', source, { target: 'swift' }), SyntaxError);
-    assert.throws(() => ConvertClass({}, { target: 'swift' }), { code: 'SWIFT_CLASSES_UNSUPPORTED' });
+    assert.throws(() => ConvertClass({}, { target: 'swift' }), { code: 'INVALID_CLASS_ARTIFACT' });
 });
