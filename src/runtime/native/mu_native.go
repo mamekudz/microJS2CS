@@ -17,6 +17,7 @@ import (
 	"sync"
 	"unicode/utf16"
 	"unicode/utf8"
+	"unsafe"
 )
 
 type Argument struct {
@@ -127,18 +128,25 @@ func (c *Core) request(op string, fields map[string]any, out any) error {
 		return errors.New("request size limit")
 	}
 	C.mu_native_begin()
-	for _, unit := range units {
-		if C.mu_native_append(C.uint32_t(unit)) != 1 {
-			return errors.New("native request rejected")
-		}
+	var input *C.uint16_t
+	if len(units) > 0 {
+		input = (*C.uint16_t)(unsafe.Pointer(&units[0]))
 	}
+	if C.mu_native_append_units(input, C.uint32_t(len(units))) != 1 {
+		return errors.New("native request rejected")
+	}
+	runtime.KeepAlive(units)
 	count := uint32(C.mu_native_run())
 	if count > 1048576 {
 		return errors.New("invalid native response size")
 	}
 	resultUnits := make([]uint16, int(count))
-	for i := range resultUnits {
-		resultUnits[i] = uint16(C.mu_native_unit(C.uint32_t(i)))
+	var output *C.uint16_t
+	if len(resultUnits) > 0 {
+		output = (*C.uint16_t)(unsafe.Pointer(&resultUnits[0]))
+	}
+	if uint32(C.mu_native_copy_output(output, C.uint32_t(len(resultUnits)))) != count {
+		return errors.New("native response copy failed")
 	}
 	var response struct {
 		OK    bool            `json:"ok"`

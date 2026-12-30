@@ -192,7 +192,7 @@
       "limits": [
         "Native Rust contract; no direct source emitter",
         "Explicit close; no host callbacks",
-        "1 Mi UTF-16 transport units; not bulk FFI",
+        "1 Mi UTF-16 transport units; block transfer since 0.15.0, still JSON/copy based",
         "Linux x64 gate; Apple devices and other platforms require separate acceptance",
         "Swift 6, Foundation; synchronous thread-affine values, not Sendable"
       ]
@@ -206,10 +206,62 @@
       "limits": [
         "Native Rust contract; no direct source emitter",
         "Explicit close; no host callbacks",
-        "1 Mi UTF-16 transport units; not bulk FFI",
+        "1 Mi UTF-16 transport units; block transfer since 0.15.0, still JSON/copy based",
         "Linux x64 gate; Apple devices and other platforms require separate acceptance",
         "Dedicated locked OS-thread worker per core; explicit Close required"
       ]
+    }
+  },
+  "featureCoverage015": {
+    "meaning": "Explicit bounded evidence. not-verified is neither implemented nor unsupported. Host bindings inherit their backend contract.",
+    "constructor-own-property-presence": {
+      "rust": "verified",
+      "wasm": "verified",
+      "cs": "not-verified",
+      "cpp": "not-verified",
+      "java": "not-verified",
+      "gate": "verify:rust-corrections",
+      "scope": "Conditional assignments, late assignment, prepared inheritance and data descriptors"
+    },
+    "dynamic-size-property": {
+      "rust": "verified",
+      "wasm": "verified",
+      "cs": "not-verified",
+      "cpp": "not-verified",
+      "java": "not-verified",
+      "gate": "verify:rust-corrections",
+      "scope": "Data objects, prepared getter and Map/Set; dot and computed reads"
+    },
+    "throw-syntax-error": {
+      "rust": "verified",
+      "wasm": "verified",
+      "cs": "not-verified",
+      "cpp": "not-verified",
+      "java": "not-verified",
+      "gate": "verify:rust-corrections",
+      "scope": "Direct throw new SyntaxError/throw SyntaxError evaluates arguments then panics; WASM traps. No JS catch/error object model"
+    },
+    "array-unshift": {
+      "rust": "verified",
+      "wasm": "verified",
+      "cs": "not-verified",
+      "cpp": "not-verified",
+      "java": "not-verified",
+      "scope": "Array insertion order, returned length, spread, holes, aliases, cycles and computed calls; no generic array-like receiver contract"
+    },
+    "native-block-transport": {
+      "python": "verified",
+      "swift": "verified",
+      "go": "verified",
+      "gates": [
+        "verify:bindings",
+        "verify:swift-go"
+      ],
+      "scope": "Additive ABI 1 UTF16 block functions, caller-owned buffers; Python retains legacy scalar fallback"
+    },
+    "apple-device-host": {
+      "swift": "not-verified",
+      "scope": "Requires macOS/iOS SDKs and real device acceptance; Linux gate is not Apple acceptance"
     }
   }
 }

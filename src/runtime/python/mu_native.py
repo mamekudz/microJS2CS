@@ -29,6 +29,12 @@ class NativeCore:
         for name, (args, result) in signatures.items():
             fn = getattr(self._lib, "mu_py_" + name)
             fn.argtypes, fn.restype = args, result
+        self._bulk = hasattr(self._lib, "mu_py_append_units") and hasattr(self._lib, "mu_py_copy_output")
+        if self._bulk:
+            for name in ["mu_py_append_units", "mu_py_copy_output"]:
+                fn = getattr(self._lib, name)
+                fn.argtypes = [ctypes.POINTER(ctypes.c_uint16), ctypes.c_uint32]
+                fn.restype = ctypes.c_uint32
         if self._lib.mu_py_abi() != 1:
             raise NativeError("Unsupported native ABI")
 
@@ -76,13 +82,24 @@ class NativeCore:
         if len(data) > 2 * 1048576:
             raise ValueError("Request size limit")
         self._lib.mu_py_begin()
-        for (unit,) in struct.iter_unpack("<H", data):
-            if not self._lib.mu_py_append(unit):
+        if self._bulk:
+            units = (ctypes.c_uint16 * (len(data) // 2))(*[unit for (unit,) in struct.iter_unpack("<H", data)])
+            if not self._lib.mu_py_append_units(units, len(units)):
                 raise NativeError("Native request rejected")
+        else:
+            for (unit,) in struct.iter_unpack("<H", data):
+                if not self._lib.mu_py_append(unit):
+                    raise NativeError("Native request rejected")
         length = self._lib.mu_py_run()
         if length > 1048576:
             raise NativeError("Invalid native response size")
-        raw = b"".join(struct.pack("<H", self._lib.mu_py_unit(i)) for i in range(length))
+        if self._bulk:
+            output = (ctypes.c_uint16 * length)()
+            if self._lib.mu_py_copy_output(output, length) != length:
+                raise NativeError("Native response copy failed")
+            raw = b"".join(struct.pack("<H", unit) for unit in output)
+        else:
+            raw = b"".join(struct.pack("<H", self._lib.mu_py_unit(i)) for i in range(length))
         result = json.loads(raw.decode("utf-16-le", errors="surrogatepass"))
         if not result["ok"]:
             raise NativeError(result["value"])

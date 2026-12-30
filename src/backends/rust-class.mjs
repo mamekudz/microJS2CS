@@ -8,7 +8,9 @@ export function EmitRustClass({className,constructor,fields,methods,types,contex
     for(const [name,field] of fields){
         if(!types[name])fail('MISSING_FIELD_TYPE',name);
         const target=field.static?statics:instance;
-        target.push('mu_object.set('+text(name)+', '+(field.constructor&&!field.declaration?'mu_js::Value::Undefined':'mu_js::default_value('+JSON.stringify(types[name])+')')+');');
+        // Inferred constructor assignments are type information, not declarations.
+        // Their property must appear only when that assignment actually executes.
+        if(field.static || !field.constructor || field.declaration)target.push('mu_object.set('+text(name)+', mu_js::default_value('+JSON.stringify(types[name])+'));');
         if(field.value!==null && (field.static || !constructorNames.has(name))){
             const helper='mu_'+className+'_field_'+name;
             output.push(convert('Value','function()/*#'+types[name].replace(/^const /,'')+'*/{return '+field.value+';}',{...context,rustInternal:true,rustValueName:helper,rustStaticInitialization:field.static}));

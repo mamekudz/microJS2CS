@@ -44,12 +44,13 @@ public final class MuCore {
         let units = Array(String(decoding: data, as: UTF8.self).utf16)
         guard units.count <= 1_048_576 else { throw MuNativeError("Request size limit") }
         mu_native_begin()
-        for unit in units {
-            guard mu_native_append(UInt32(unit)) == 1 else { throw MuNativeError("Native request rejected") }
-        }
+        let accepted = units.withUnsafeBufferPointer { mu_native_append_units($0.baseAddress, UInt32($0.count)) }
+        guard accepted == 1 else { throw MuNativeError("Native request rejected") }
         let count = mu_native_run()
         guard count <= 1_048_576 else { throw MuNativeError("Invalid native response size") }
-        let resultUnits = (0..<count).map { UInt16(truncatingIfNeeded: mu_native_unit($0)) }
+        var resultUnits = [UInt16](repeating: 0, count: Int(count))
+        let copied = resultUnits.withUnsafeMutableBufferPointer { mu_native_copy_output($0.baseAddress, UInt32($0.count)) }
+        guard copied == count else { throw MuNativeError("Native response copy failed") }
         let resultData = Data(String(decoding: resultUnits, as: UTF16.self).utf8)
         guard let result = try JSONSerialization.jsonObject(with: resultData) as? [String: Any],
               let ok = result["ok"] as? Bool, let value = result["value"] else {
