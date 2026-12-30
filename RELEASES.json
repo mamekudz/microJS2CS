@@ -2,6 +2,16 @@
   "releases": [
     {
       "main": 0,
+      "minor": 13,
+      "revision": 0,
+      "date": "2026-12-30 13:48",
+      "beta": false,
+      "info": [
+        "Add Kotlin/JVM and native Python integration generators plus TypeScript declarations for public package entry points.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
       "minor": 12,
       "revision": 0,
       "date": "2026-12-30 11:21",

@@ -1,3 +1,7 @@
+## 0.13.0 — Host bindings and API declarations
+
+Adds GenerateJvmBindings and GeneratePythonBindings through /bindings: Kotlin/JVM consumes generated Java and MuJs.Value; Python uses a generated Rust cdylib through a pointer-free ctypes transport with explicit native references, thread affinity and recoverable operation errors. TypeScript ESM declarations cover all seven public entry points with NodeNext/Bundler resolution. No new source emitter, Python callbacks, automatic compilation or cross-language encryption implementation. [Build examples and limits](docs/compiler/host-bindings-013.de-DE.md).
+
 ## 0.12.0 — Shared core and Rust/Wasm data contracts
 
 Adds opt-in dynamic Rust/Wasm values, sparse arrays, UTF-16 string operations, JSON save states with recoverable host errors, bounded literal RegExp, checked i128 BigInt arithmetic and ephemeron-aware WeakMap. The eleven Rust/Wasm gates include data and lifetime checks. Complete gameplay, browser adapters and replay acceptance remain consumer responsibilities. [Contracts and explicit limits](docs/compiler/rust-extended-012.de-DE.md).

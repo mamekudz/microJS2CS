@@ -1,6 +1,6 @@
 {
   "name": "gulp-mu-js2xxl",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "keywords": [
     "javascript",
     "csharp",
@@ -25,12 +25,34 @@
   "homepage": "https://github.com/mamekudz/microJS2XXL#readme",
   "type": "module",
   "exports": {
-    ".": "./src/index.mjs",
-    "./package": "./src/package/index.mjs",
-    "./node": "./src/package/node.mjs",
-    "./browser": "./src/package/browser.mjs",
-    "./class": "./src/prepare-class.mjs",
-    "./reference": "./src/reference.mjs"
+    ".": {
+      "types": "./src/index.d.mts",
+      "default": "./src/index.mjs"
+    },
+    "./package": {
+      "types": "./src/package/index.d.mts",
+      "default": "./src/package/index.mjs"
+    },
+    "./node": {
+      "types": "./src/package/node.d.mts",
+      "default": "./src/package/node.mjs"
+    },
+    "./browser": {
+      "types": "./src/package/browser.d.mts",
+      "default": "./src/package/browser.mjs"
+    },
+    "./class": {
+      "types": "./src/prepare-class.d.mts",
+      "default": "./src/prepare-class.mjs"
+    },
+    "./reference": {
+      "types": "./src/reference.d.mts",
+      "default": "./src/reference.mjs"
+    },
+    "./bindings": {
+      "types": "./src/bindings.d.mts",
+      "default": "./src/bindings.mjs"
+    }
   },
   "files": [
     "src",
@@ -82,7 +104,11 @@
     "test/fixtures/rust-data-cases.mjs",
     "test/rust-data.test.mjs",
     "test/fixtures/rust-extended-cases.mjs",
-    "test/rust-extended.test.mjs"
+    "test/rust-extended.test.mjs",
+    "dev/verify-bindings.mjs",
+    "dev/verify-types.mjs",
+    "test/fixtures/bindings-cases.mjs",
+    "test/fixtures/types-consumer.mts"
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
@@ -112,7 +138,9 @@
     "verify:native-core": "node dev/verify-native-core.mjs",
     "verify:rust-data": "node dev/verify-rust-data.mjs",
     "verify:rust-cycles": "node dev/verify-rust-cycles.mjs",
-    "verify:rust-extended": "node dev/verify-rust-extended.mjs"
+    "verify:rust-extended": "node dev/verify-rust-extended.mjs",
+    "verify:bindings": "node dev/verify-bindings.mjs",
+    "verify:types": "node dev/verify-types.mjs"
   },
   "engines": {
     "node": ">=20"
@@ -120,7 +148,8 @@
   "devDependencies": {
     "gulp": "5.0.1",
     "gulp-mu-gulp-api": "0.3.12",
-    "gulp-mu-vary": "0.2.0"
+    "gulp-mu-vary": "0.2.0",
+    "typescript": "7.1.2"
   },
   "microgulp": {
     "ready": true,
@@ -135,5 +164,6 @@
     "notes": "RELEASES.json",
     "compatibility": "COMPATIBILITY.json",
     "guide": "RELEASE-NOTES.md"
-  }
+  },
+  "types": "./src/index.d.mts"
 }
