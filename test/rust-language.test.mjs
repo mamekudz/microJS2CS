@@ -15,7 +15,7 @@ for(const target of ['rust','wasm']){
     });
     test(target+': unsupported language contracts reject explicitly',()=>{
         for(const [body,code] of [
-            ['var /*#int[]*/a=[1];var /*#value*/f=x=>x;','UNSUPPORTED_EXPRESSION'],
+            ['var /*#int[]*/a=[1];var /*#value*/f=x=>x;','RUST_LOCAL_FUNCTION_SIGNATURE'],
             ['var /*#int[]*/a=[1];a.some(function(x){return x;});','RUST_PREDICATE_REQUIRED'],
             ['var /*#int[]*/a=[1];a.some(async x=>x);','RUST_PREDICATE_REQUIRED'],
             ['var /*#int[]*/a=[1];a.some(x=>{var y=1;return y;});','RUST_PREDICATE_VAR'],

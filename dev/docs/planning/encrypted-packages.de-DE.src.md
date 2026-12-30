@@ -136,6 +136,7 @@ und Klartextlänge. Erst DecryptBytes authentifiziert Header und Inhalt.
 Standardlimit sind 64 MB Klartext (1024-basiert). `maxBytes` setzt ein explizites
 Limit zwischen 0 und 4294967295. Ein hohes Limit ist keine Speicherzusage. Der
 Loader begrenzt auch Antworten ohne Content-Length während des Einlesens.
+Ab 0.11.0 berücksichtigt die frühe Content-Length-Prüfung HTTP-Content-Encoding: kodierte Übertragungsgrößen werden nicht mit dekodierten Bytegrenzen verglichen. Die laufende Begrenzung dekodierter Bytes bleibt bestehen.
 Verschlüsselte Dateien werden vollständig geprüft und entschlüsselt, bevor ihre
 Bytes verwendet werden. Keine direkte Netzwerk-Streaming-Kompilierung von WASM.
 

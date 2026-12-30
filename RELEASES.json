@@ -2,6 +2,17 @@
   "releases": [
     {
       "main": 0,
+      "minor": 11,
+      "revision": 0,
+      "date": "2026-12-30 10:57",
+      "beta": false,
+      "info": [
+        "Extend the Rust/Wasm compatibility path with typed destructuring, synchronous local calls, map, spread push and includes.<context=\"release info\"/>",
+        "Respect HTTP content encoding in browser loader preflight limits while retaining decoded-stream and package limits.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
       "minor": 10,
       "revision": 0,
       "date": "2026-12-30 00:55",

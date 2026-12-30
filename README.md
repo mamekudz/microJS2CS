@@ -1,6 +1,10 @@
+## Rust/Wasm core language and HTTP loader 0.11.0
+
+Adds bounded typed destructuring, synchronous local arrow calls, map, includes and spread push to the Rust/Wasm compatibility path. The browser loader now distinguishes encoded HTTP Content-Length from decoded byte limits. Existing Java, C# and C++ syntax contracts remain unchanged. [Contracts, examples and acceptance](docs/compiler/rust-core-011.de-DE.md). Install gulp-mu-js2xxl@0.11.0 with an exact version.
+
 ## Java/JVM 0.10.0
 
-Adds `target: 'java'` to ConvertMethodSource/ConvertClass and the additive `JavaRuntimeSource` export. The bounded annotated methods/classes/collections contract now runs on Java 17+, including the 0.9.0 language additions. Generated members go inside a host Java class with MuJs.java. Install `gulp-mu-js2xxl@0.10.0` with an exact version, or test the matching local archive. [Setup, APIs, limitations and native acceptance](docs/compiler/java-jvm.de-DE.md).
+Adds `target: 'java'` to ConvertMethodSource/ConvertClass and the additive `JavaRuntimeSource` export. The bounded annotated methods/classes/collections contract now runs on Java 17+, including the 0.9.0 language additions. Generated members go inside a host Java class with MuJs.java. Install `gulp-mu-js2xxl@0.11.0` with an exact version, or test the matching local archive. [Setup, APIs, limitations and native acceptance](docs/compiler/java-jvm.de-DE.md).
 
 ## Rust/Wasm 0.9.0
 
@@ -18,10 +22,10 @@ Version 0.7.0 continues `gulp-mu-js2cs` as `gulp-mu-js2xxl`. The project and rep
 
 ```sh
 npm uninstall gulp-mu-js2cs
-npm install --save-dev --save-exact gulp-mu-js2xxl@0.10.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@0.11.0
 ```
 
-Change imports in application code and `gulpfile.mjs` to `import { ConvertMethodSource } from 'gulp-mu-js2xxl';`. Existing `ConvertMethod`, `ConvertMethodSource`, `ConvertClass`, `SelectSource` and runtime-source exports retain their names and signatures. `//@CS:`, compatible `//@UCS:` metadata and µBuildFilter's annotated/structured handoff stay unchanged. There was no package CLI to rename; existing Gulp task names remain available. Previously published `gulp-mu-js2cs` versions remain separate and available; installing the new name does not redirect an old import automatically. For isolated archive tests, the matching `gulp-mu-js2xxl-0.10.0.tgz` can also be installed.
+Change imports in application code and `gulpfile.mjs` to `import { ConvertMethodSource } from 'gulp-mu-js2xxl';`. Existing `ConvertMethod`, `ConvertMethodSource`, `ConvertClass`, `SelectSource` and runtime-source exports retain their names and signatures. `//@CS:`, compatible `//@UCS:` metadata and µBuildFilter's annotated/structured handoff stay unchanged. There was no package CLI to rename; existing Gulp task names remain available. Previously published `gulp-mu-js2cs` versions remain separate and available; installing the new name does not redirect an old import automatically. For isolated archive tests, the matching `gulp-mu-js2xxl-0.11.0.tgz` can also be installed.
 
 ## µLib support and common tasks
 
@@ -75,7 +79,7 @@ C# and C++20 generation are implemented today for the documented subset. Rust an
 ## Automatic translation quickstart
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@0.10.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@0.11.0
 ```
 
 ```javascript
@@ -129,7 +133,7 @@ Comment-based typing and JavaScript translation each have established precedents
 µJS2XXL generates C# from annotated JavaScript functions. Install with Node.js 20 or later:
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@0.10.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@0.11.0
 ```
 
 µJS2XXL converts a supported annotated JavaScript subset; Unity integration requires its own application and tests. Version 0.1.0 exports individual methods with a limited shared language subset.
@@ -238,9 +242,13 @@ See [release notes](RELEASES.json) and [migration guidance](RELEASE-NOTES.md), [
 
 ---
 
+## Rust/WASM-Kernsprache und HTTP-Loader 0.11.0
+
+Ergänzt begrenzte typisierte Destrukturierung, synchrone lokale Arrow-Aufrufe, map, includes und Spread bei push im Rust/WASM-Kompatibilitätspfad. Der Browserloader unterscheidet kodierte HTTP-Content-Length von dekodierten Bytegrenzen. Die bisherigen Java-, C#- und C++-Syntaxverträge bleiben unverändert. [Verträge, Beispiele und Abnahme](docs/compiler/rust-core-011.de-DE.md). gulp-mu-js2xxl@0.11.0 mit exakter Version installieren.
+
 ## Java/JVM 0.10.0
 
-Ergänzt `target: 'java'` für ConvertMethodSource/ConvertClass und den zusätzlichen Export `JavaRuntimeSource`. Der begrenzte annotierte Methoden-/Klassen-/Collection-Vertrag läuft damit auch auf Java 17+, einschließlich der Erweiterungen aus 0.9.0. Generierte Mitglieder gehören in eine umgebende Java-Klasse mit MuJs.java. `gulp-mu-js2xxl@0.10.0` mit exakter Version installieren oder das passende lokale Archiv testen. [Einstieg, APIs, Grenzen und JVM-Abnahme](docs/compiler/java-jvm.de-DE.md).
+Ergänzt `target: 'java'` für ConvertMethodSource/ConvertClass und den zusätzlichen Export `JavaRuntimeSource`. Der begrenzte annotierte Methoden-/Klassen-/Collection-Vertrag läuft damit auch auf Java 17+, einschließlich der Erweiterungen aus 0.9.0. Generierte Mitglieder gehören in eine umgebende Java-Klasse mit MuJs.java. `gulp-mu-js2xxl@0.11.0` mit exakter Version installieren oder das passende lokale Archiv testen. [Einstieg, APIs, Grenzen und JVM-Abnahme](docs/compiler/java-jvm.de-DE.md).
 
 ## Rust/Wasm 0.9.0
 
@@ -258,10 +266,10 @@ Version 0.7.0 führt `gulp-mu-js2cs` als `gulp-mu-js2xxl` weiter. Projekt und Re
 
 ```sh
 npm uninstall gulp-mu-js2cs
-npm install --save-dev --save-exact gulp-mu-js2xxl@0.10.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@0.11.0
 ```
 
-Imports im Anwendungscode und in `gulpfile.mjs` auf `import { ConvertMethodSource } from 'gulp-mu-js2xxl';` umstellen. `ConvertMethod`, `ConvertMethodSource`, `ConvertClass`, `SelectSource` und die Runtime-Quellpfade behalten Namen und Signaturen. `//@CS:`, kompatible `//@UCS:`-Metadaten und die annotierte/strukturierte Übergabe von µBuildFilter bleiben erhalten. Es gab keine eigene Paket-CLI; vorhandene Gulp-Tasknamen bleiben verfügbar. Frühere Versionen von `gulp-mu-js2cs` bleiben als separates Paket verfügbar; die Installation des neuen Namens leitet alte Imports nicht automatisch um. Für isolierte Archivtests kann auch das passende Archiv `gulp-mu-js2xxl-0.10.0.tgz` installiert werden.
+Imports im Anwendungscode und in `gulpfile.mjs` auf `import { ConvertMethodSource } from 'gulp-mu-js2xxl';` umstellen. `ConvertMethod`, `ConvertMethodSource`, `ConvertClass`, `SelectSource` und die Runtime-Quellpfade behalten Namen und Signaturen. `//@CS:`, kompatible `//@UCS:`-Metadaten und die annotierte/strukturierte Übergabe von µBuildFilter bleiben erhalten. Es gab keine eigene Paket-CLI; vorhandene Gulp-Tasknamen bleiben verfügbar. Frühere Versionen von `gulp-mu-js2cs` bleiben als separates Paket verfügbar; die Installation des neuen Namens leitet alte Imports nicht automatisch um. Für isolierte Archivtests kann auch das passende Archiv `gulp-mu-js2xxl-0.11.0.tgz` installiert werden.
 
 ## µLib-Unterstützung und typische Aufgaben
 
@@ -315,7 +323,7 @@ C#- und C++20-Erzeugung sind für den dokumentierten Teilumfang bereits implemen
 ## Automatische Übersetzung: Schnellstart
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@0.10.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@0.11.0
 ```
 
 ```javascript
@@ -367,7 +375,7 @@ Typisierung durch Kommentare und die Übersetzung von JavaScript haben etabliert
 µJS2XXL erzeugt C# aus annotierten JavaScript-Funktionen. Installiere das Paket mit Node.js ab Version 20:
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@0.10.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@0.11.0
 ```
 
 µJS2XXL konvertiert einen unterstützten annotierten JavaScript-Teilumfang; eine Unity-Anbindung benötigt ein eigenes Zielprojekt und eigene Prüfungen. Version 0.1.0 exportiert einzelne Methoden mit einem begrenzten gemeinsamen Sprachumfang.
@@ -479,6 +487,13 @@ MIT, copyright (c) 2026 Meinolf Amekudzi. See [LICENSE](LICENSE).
 ## Release history
 
 English release notes generated from [RELEASES.json](RELEASES.json).
+
+### 0.11.0
+
+2026-12-30 10:57 UTC
+
+- Extend the Rust/Wasm compatibility path with typed destructuring, synchronous local calls, map, spread push and includes.
+- Respect HTTP content encoding in browser loader preflight limits while retaining decoded-stream and package limits.
 
 ### 0.10.0
 

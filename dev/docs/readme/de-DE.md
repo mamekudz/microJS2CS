@@ -1,6 +1,10 @@
+## Rust/WASM-Kernsprache und HTTP-Loader 0.11.0
+
+Ergänzt begrenzte typisierte Destrukturierung, synchrone lokale Arrow-Aufrufe, map, includes und Spread bei push im Rust/WASM-Kompatibilitätspfad. Der Browserloader unterscheidet kodierte HTTP-Content-Length von dekodierten Bytegrenzen. Die bisherigen Java-, C#- und C++-Syntaxverträge bleiben unverändert. [Verträge, Beispiele und Abnahme](docs/compiler/rust-core-011.de-DE.md). gulp-mu-js2xxl@0.11.0 mit exakter Version installieren.
+
 ## Java/JVM 0.10.0
 
-Ergänzt `target: 'java'` für ConvertMethodSource/ConvertClass und den zusätzlichen Export `JavaRuntimeSource`. Der begrenzte annotierte Methoden-/Klassen-/Collection-Vertrag läuft damit auch auf Java 17+, einschließlich der Erweiterungen aus 0.9.0. Generierte Mitglieder gehören in eine umgebende Java-Klasse mit MuJs.java. `gulp-mu-js2xxl@0.10.0` mit exakter Version installieren oder das passende lokale Archiv testen. [Einstieg, APIs, Grenzen und JVM-Abnahme](docs/compiler/java-jvm.de-DE.md).
+Ergänzt `target: 'java'` für ConvertMethodSource/ConvertClass und den zusätzlichen Export `JavaRuntimeSource`. Der begrenzte annotierte Methoden-/Klassen-/Collection-Vertrag läuft damit auch auf Java 17+, einschließlich der Erweiterungen aus 0.9.0. Generierte Mitglieder gehören in eine umgebende Java-Klasse mit MuJs.java. `gulp-mu-js2xxl@0.11.0` mit exakter Version installieren oder das passende lokale Archiv testen. [Einstieg, APIs, Grenzen und JVM-Abnahme](docs/compiler/java-jvm.de-DE.md).
 
 ## Rust/Wasm 0.9.0
 
@@ -18,10 +22,10 @@ Version 0.7.0 führt `gulp-mu-js2cs` als `gulp-mu-js2xxl` weiter. Projekt und Re
 
 ```sh
 npm uninstall gulp-mu-js2cs
-npm install --save-dev --save-exact gulp-mu-js2xxl@0.10.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@0.11.0
 ```
 
-Imports im Anwendungscode und in `gulpfile.mjs` auf `import { ConvertMethodSource } from 'gulp-mu-js2xxl';` umstellen. `ConvertMethod`, `ConvertMethodSource`, `ConvertClass`, `SelectSource` und die Runtime-Quellpfade behalten Namen und Signaturen. `//@CS:`, kompatible `//@UCS:`-Metadaten und die annotierte/strukturierte Übergabe von µBuildFilter bleiben erhalten. Es gab keine eigene Paket-CLI; vorhandene Gulp-Tasknamen bleiben verfügbar. Frühere Versionen von `gulp-mu-js2cs` bleiben als separates Paket verfügbar; die Installation des neuen Namens leitet alte Imports nicht automatisch um. Für isolierte Archivtests kann auch das passende Archiv `gulp-mu-js2xxl-0.10.0.tgz` installiert werden.
+Imports im Anwendungscode und in `gulpfile.mjs` auf `import { ConvertMethodSource } from 'gulp-mu-js2xxl';` umstellen. `ConvertMethod`, `ConvertMethodSource`, `ConvertClass`, `SelectSource` und die Runtime-Quellpfade behalten Namen und Signaturen. `//@CS:`, kompatible `//@UCS:`-Metadaten und die annotierte/strukturierte Übergabe von µBuildFilter bleiben erhalten. Es gab keine eigene Paket-CLI; vorhandene Gulp-Tasknamen bleiben verfügbar. Frühere Versionen von `gulp-mu-js2cs` bleiben als separates Paket verfügbar; die Installation des neuen Namens leitet alte Imports nicht automatisch um. Für isolierte Archivtests kann auch das passende Archiv `gulp-mu-js2xxl-0.11.0.tgz` installiert werden.
 
 ## µLib-Unterstützung und typische Aufgaben
 
@@ -75,7 +79,7 @@ C#- und C++20-Erzeugung sind für den dokumentierten Teilumfang bereits implemen
 ## Automatische Übersetzung: Schnellstart
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@0.10.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@0.11.0
 ```
 
 ```javascript
@@ -127,7 +131,7 @@ Typisierung durch Kommentare und die Übersetzung von JavaScript haben etabliert
 µJS2XXL erzeugt C# aus annotierten JavaScript-Funktionen. Installiere das Paket mit Node.js ab Version 20:
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@0.10.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@0.11.0
 ```
 
 µJS2XXL konvertiert einen unterstützten annotierten JavaScript-Teilumfang; eine Unity-Anbindung benötigt ein eigenes Zielprojekt und eigene Prüfungen. Version 0.1.0 exportiert einzelne Methoden mit einem begrenzten gemeinsamen Sprachumfang.

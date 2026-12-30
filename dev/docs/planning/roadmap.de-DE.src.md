@@ -1,3 +1,7 @@
+## 0.11.0: Weitere Kernsprache und HTTP-Inhaltskodierung implementiert
+
+Rust/WASM: Destrukturierung, begrenzte lokale synchrone Funktionen, map, includes und Spread-push ergänzt und nativ geprüft. Loadergrenzen berücksichtigen Content-Encoding. Vollspiel-/Browserabnahme bleibt beim Verbraucher. [Vertrag](docs/compiler/rust-core-011.de-DE.md).
+
 ## 0.10.0: Java/JVM implementiert
 
 Eigener AST-Emitter, JavaRuntimeSource und geprüfte Referenzwert-Laufzeit für den annotierten Methoden-/Klassen-/Collection-Umfang einschließlich der Rust/WASM-Sprachergänzungen aus 0.9.0. Native javac/JVM-Abnahme mit Referenzfällen und sechs Millionen RNG-Ausgaben. Android, Engineadapter, Gesamtspiel- und Performanceabnahme bleiben offen. [Vertrag](docs/compiler/java-jvm.de-DE.md). Die nachstehenden früheren Planungsstände sind historisch.
