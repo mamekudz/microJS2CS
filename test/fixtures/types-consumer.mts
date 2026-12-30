@@ -1,0 +1,46 @@
+import {ConvertMethod, ConvertMethodSource, ConvertClass, SelectSource, RustRuntimeSource, JavaRuntimeSource, CppRuntimeHeader, CsRuntimeSource, type AnnotatedSource, type ConvertOptions} from 'gulp-mu-js2xxl';
+import {PrepareClassArtifact} from 'gulp-mu-js2xxl/class';
+import {CsReferenceRuntimeSource, CppReferenceRuntimeHeader} from 'gulp-mu-js2xxl/reference';
+import {GenerateJvmBindings, GeneratePythonBindings} from 'gulp-mu-js2xxl/bindings';
+import {GenerateKey, ImportKey, EncryptBytes, DecryptBytes, InspectPackage, IsEncryptedPackage, ByteLimit, ByteView, PackageError, PACKAGE_VERSION, DEFAULT_MAX_BYTES} from 'gulp-mu-js2xxl/package';
+import {EncryptFile, DecryptFile} from 'gulp-mu-js2xxl/node';
+import {LoadBytes, PACKAGE_MIME_TYPE} from 'gulp-mu-js2xxl/browser';
+const options: ConvertOptions={target:'wasm',rustCompatibility:true,rustDynamicValues:true,rustClosures:true,rustRandom:'random',sourceMap:[]};
+const source: AnnotatedSource={kind:'mu.annotated-source',schemaVersion:1,sourceId:'unit',original:'function(){}',text:'function(){}',mappings:[{generatedStart:0,generatedEnd:12,originalStart:0,originalEnd:12,line:1,column:1}]};
+const code: string=ConvertMethodSource('Test',source,options);
+ConvertMethod('Method',function(){}); SelectSource('function(){}',['JS']).raw.get('key');
+const artifact=PrepareClassArtifact('class Item {}',{types:{x:'double'},fields:['x']});
+ConvertClass(artifact,{target:'java',javaGlobals:{X:'globalX'}});
+ConvertClass({...artifact,staticBindings:['shared'],plan:{libraries:['geometry'],dispatch:{},models:{}}},{libraries:{geometry:{methods:{Read:{body:{source:'function(){}'}}}}}});
+const urls: URL[]=[RustRuntimeSource,JavaRuntimeSource,CppRuntimeHeader,CsRuntimeSource,CsReferenceRuntimeSource,CppReferenceRuntimeHeader];
+GenerateJvmBindings({className:'ExampleCore',methods:{Read:'function(){}'},classes:[artifact]}).kotlinSource.toUpperCase();
+GeneratePythonBindings({methods:{Read:'function(){}'},options:{rustClosures:true}}).rustSource.toUpperCase();
+const key=GenerateKey();const imported=await ImportKey(key);
+const metadata={keyId:'k',packageId:'p',release:'1',contentType:'x'};
+const bytes=await EncryptBytes(key,{key:imported,metadata});
+const plain=await DecryptBytes(bytes,{key,expected:{packageId:'p'}});
+const authenticated: true=plain.authenticated;
+const info=InspectPackage(bytes);const untrusted: false=info.authenticated;
+IsEncryptedPackage(bytes);ByteLimit();ByteView(new DataView(new ArrayBuffer(4)));
+const errorCode: string=new PackageError('CODE').code;
+await EncryptFile(new URL('file:///input'), 'output', {key,metadata});
+await DecryptFile('input','output',{key});
+const loaded=await LoadBytes(new Blob([new Uint8Array([1])]),{policy:'allow-plaintext',resolveKey:async(id,info,{signal})=>{signal?.throwIfAborted();return key;},fetchOptions:{credentials:'include'}});
+if(loaded.encrypted){const id: string=loaded.metadata.packageId;}else{const missing: null=loaded.metadata;}
+// @ts-expect-error Kotlin is a consumer, not a conversion target.
+ConvertMethodSource('No','function(){}',{target:'kotlin'});
+// @ts-expect-error No numeric input source.
+ConvertMethodSource('No',42);
+// @ts-expect-error Encryption metadata is mandatory.
+EncryptBytes(bytes,{key});
+// @ts-expect-error Header inspection cannot assert authenticity.
+const trusted: true=info.authenticated;
+// @ts-expect-error No implicit plaintext fallback policy.
+LoadBytes(bytes,{policy:'auto'});
+// @ts-expect-error Key resolver must return bytes or a CryptoKey.
+LoadBytes(bytes,{resolveKey:async()=>123});
+// @ts-expect-error Binding generators own the output target.
+GeneratePythonBindings({options:{target:'wasm'}});
+// @ts-expect-error Class preparation needs JavaScript source.
+PrepareClassArtifact(123);
+void [code,urls,authenticated,untrusted,errorCode,PACKAGE_VERSION,DEFAULT_MAX_BYTES,PACKAGE_MIME_TYPE];

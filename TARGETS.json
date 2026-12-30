@@ -70,9 +70,9 @@
     ]
   },
   "planned": {
-    "kotlin": "JVM integration through generated Java first",
-    "python": "native core bindings first",
-    "typescript": "API declarations first; input frontend separate",
+    "kotlin": "Direct emitter and Kotlin Native not implemented; JVM binding available in bindings013",
+    "python": "Direct emitter and binary distribution not implemented; native Rust binding available in bindings013",
+    "typescript": "TypeScript input frontend remains separate; API declarations available in bindings013",
     "swift": "new emitter after shared-core consolidation",
     "go": "new emitter after Swift and concrete server consumer"
   },
@@ -142,5 +142,44 @@
       "WeakMap keys must be registered reference values",
       "No ArrayBuffer, typed buffer views, browser APIs or complete consumer acceptance"
     ]
+  },
+  "bindings013": {
+    "kotlin": {
+      "implemented": true,
+      "mode": "Kotlin/JVM facade over generated Java",
+      "entry": "gulp-mu-js2xxl/bindings",
+      "generator": "GenerateJvmBindings",
+      "gate": "verify:bindings",
+      "limits": [
+        "Java target contract; no Kotlin emitter or Kotlin Native",
+        "Java 17+; tested JVM desktop only",
+        "Explicit MuJs.Value interop; single-threaded state"
+      ]
+    },
+    "python": {
+      "implemented": true,
+      "mode": "ctypes over generated native Rust cdylib",
+      "entry": "gulp-mu-js2xxl/bindings",
+      "generator": "GeneratePythonBindings",
+      "gate": "verify:bindings",
+      "limits": [
+        "Python 3.10+; Rust panic=unwind required",
+        "Thread-affine handles; explicit close/context managers",
+        "JSON copies or native references; no Python callbacks",
+        "1 Mi UTF-16 request/response transport; not a bulk-data fast path",
+        "Windows x64 tested; no claim of Linux/macOS wheel acceptance"
+      ]
+    },
+    "typescript": {
+      "implemented": true,
+      "mode": "ESM public API declarations",
+      "gate": "verify:types",
+      "entryPoints": 7,
+      "limits": [
+        "NodeNext and Bundler resolution",
+        "ES2022 and DOM type libraries for Web Crypto/URL/Fetch types",
+        "No TypeScript input frontend"
+      ]
+    }
   }
 }

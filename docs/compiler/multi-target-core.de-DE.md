@@ -77,6 +77,14 @@ Prüfungen betreffen vollständige RNG-Sequenzen, Numerik, Klassen und Collectio
 Prüfkommandos: npm test, npm run verify:java, npm run verify:rust-all und npm run verify:native-core.
 Nicht installierte Toolchains gelten als fehlende Abnahme, niemals als Erfolg.
 
+## Umsetzung der Hostanbindungen in 0.13.0
+
+Kotlin/JVM und Python sind als Anbindungen implementiert, API-Typdeklarationen für
+TypeScript sind vorhanden. Details und Abnahmegrenzen im
+[Hostvertrag](host-bindings-013.de-DE.md). Das erweitert nicht die Liste der
+ConvertMethodSource-target-Werte. Die folgende Reihenfolge bleibt historischer
+Plan und Orientierung für spätere direkte Emitter.
+
 ## Beschlossene weitere Reihenfolge
 
 1. Gemeinsamen Vertrag schrittweise konsolidieren; C#/C++-Lücken anhand derselben
