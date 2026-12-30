@@ -10,3 +10,16 @@ export function GenerateJvmBindings(manifest?: BindingManifest & {className?: st
 export function GeneratePythonBindings(manifest?: BindingManifest): {
     rustSource: string; pythonSource: string; abiVersion: 1;
 };
+export interface NativeBindingArtifact {
+    rustSource: string;
+    headerSource: string;
+    abiVersion: 1;
+}
+export function GenerateSwiftBindings(manifest?: BindingManifest): NativeBindingArtifact & {
+    swiftSource: string;
+    moduleMapSource: string;
+};
+export function GenerateGoBindings(manifest?: BindingManifest & {packageName?: string}): NativeBindingArtifact & {
+    goSource: string;
+    packageName: string;
+};

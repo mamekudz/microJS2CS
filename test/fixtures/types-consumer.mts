@@ -1,7 +1,7 @@
 import {ConvertMethod, ConvertMethodSource, ConvertClass, SelectSource, RustRuntimeSource, JavaRuntimeSource, CppRuntimeHeader, CsRuntimeSource, type AnnotatedSource, type ConvertOptions} from 'gulp-mu-js2xxl';
 import {PrepareClassArtifact} from 'gulp-mu-js2xxl/class';
 import {CsReferenceRuntimeSource, CppReferenceRuntimeHeader} from 'gulp-mu-js2xxl/reference';
-import {GenerateJvmBindings, GeneratePythonBindings} from 'gulp-mu-js2xxl/bindings';
+import {GenerateJvmBindings, GeneratePythonBindings, GenerateSwiftBindings, GenerateGoBindings} from 'gulp-mu-js2xxl/bindings';
 import {GenerateKey, ImportKey, EncryptBytes, DecryptBytes, InspectPackage, IsEncryptedPackage, ByteLimit, ByteView, PackageError, PACKAGE_VERSION, DEFAULT_MAX_BYTES} from 'gulp-mu-js2xxl/package';
 import {EncryptFile, DecryptFile} from 'gulp-mu-js2xxl/node';
 import {LoadBytes, PACKAGE_MIME_TYPE} from 'gulp-mu-js2xxl/browser';
@@ -44,3 +44,12 @@ GeneratePythonBindings({options:{target:'wasm'}});
 // @ts-expect-error Class preparation needs JavaScript source.
 PrepareClassArtifact(123);
 void [code,urls,authenticated,untrusted,errorCode,PACKAGE_VERSION,DEFAULT_MAX_BYTES,PACKAGE_MIME_TYPE];
+
+const swiftArtifact = GenerateSwiftBindings({methods:{Echo:'function(/*#value*/x)/*#value*/{return x;}'}});
+const swiftHeader: string = swiftArtifact.headerSource;
+const goArtifact = GenerateGoBindings({packageName:'core'});
+const goAbi: 1 = goArtifact.abiVersion;
+// @ts-expect-error native generators own the conversion target
+GenerateSwiftBindings({options:{target:'swift'}});
+// @ts-expect-error package names are strings
+GenerateGoBindings({packageName:42});

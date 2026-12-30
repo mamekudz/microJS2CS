@@ -51,8 +51,8 @@ ${constructors.join('\n')}
     };
 }
 
-/** Generate a Rust cdylib and a Python ctypes client. Compilation is caller-owned. */
-export function GeneratePythonBindings(_manifest = {}) {
+/** Shared Rust dispatch generation; each host selects its own transport ABI. */
+function GenerateRustBindingSource(_manifest, bridgeName) {
     const { methods, classes, options } = Validate(_manifest);
     const context = { rustClosures: true, rustDynamicValues: true, ...options, target: 'rust', rustCompatibility: true };
     const members = Object.entries(methods).map(([name, source]) => ConvertMethodSource(name, source, { ...context, rustInternal: true }));
@@ -61,9 +61,43 @@ export function GeneratePythonBindings(_manifest = {}) {
     const constructors = classes.map(c => `${JSON.stringify(c.metadata.className)} => Ok(mu_${c.metadata.className}_new_value(args)),`).join('\n');
     const dispatch = `fn mu_binding_call(name:&str,args:Vec<mu_js::Value>)->Result<mu_js::Value,String>{match name{${functions}_=>Err("Unknown generated function".into())}}
 fn mu_binding_create(name:&str,args:Vec<mu_js::Value>)->Result<mu_js::Value,String>{match name{${constructors}_=>Err("Unknown generated class".into())}}`;
+    return '#![allow(unused_variables)]\n#[cfg(not(panic="unwind"))] compile_error!("Native bindings require panic=unwind");\n' + readFileSync(RustRuntimeSource, 'utf8') + '\n' + members.join('\n') + '\n' + dispatch + '\n' + readFileSync(new URL('./runtime/' + bridgeName + '/bridge.rs', import.meta.url), 'utf8');
+}
+
+/** Generate a Rust cdylib and a Python ctypes client. Compilation is caller-owned. */
+export function GeneratePythonBindings(_manifest = {}) {
     return {
-        rustSource: '#![allow(unused_variables)]\n#[cfg(not(panic="unwind"))] compile_error!("Python bindings require panic=unwind");\n' + readFileSync(RustRuntimeSource, 'utf8') + '\n' + members.join('\n') + '\n' + dispatch + '\n' + readFileSync(new URL('./runtime/python/bridge.rs', import.meta.url), 'utf8'),
+        rustSource: GenerateRustBindingSource(_manifest, 'python'),
         pythonSource: readFileSync(new URL('./runtime/python/mu_native.py', import.meta.url), 'utf8'),
         abiVersion: 1
+    };
+}
+
+function GenerateNativeBindings(_manifest) {
+    return {
+        rustSource: GenerateRustBindingSource(_manifest, 'native'),
+        headerSource: readFileSync(new URL('./runtime/native/mu_native.h', import.meta.url), 'utf8'),
+        abiVersion: 1
+    };
+}
+
+/** Generate a synchronous, thread-affine Swift facade over the native Rust core. */
+export function GenerateSwiftBindings(_manifest = {}) {
+    return {
+        ...GenerateNativeBindings(_manifest),
+        swiftSource: readFileSync(new URL('./runtime/native/MuNative.swift', import.meta.url), 'utf8'),
+        moduleMapSource: 'module MuNativeABI { header "mu_native.h" export * }\n'
+    };
+}
+
+/** Generate a Go/cgo facade with a dedicated locked OS thread per core. */
+export function GenerateGoBindings(_manifest = {}) {
+    const packageName = _manifest.packageName ?? 'munative';
+    const reserved = new Set('break default func interface select case defer go map struct chan else goto package switch const fallthrough if range type continue for import return var _'.split(' '));
+    if (typeof packageName !== 'string' || !/^[a-z][a-z0-9_]*$/.test(packageName) || reserved.has(packageName)) throw new TypeError('Invalid Go package name');
+    return {
+        ...GenerateNativeBindings(_manifest),
+        packageName,
+        goSource: readFileSync(new URL('./runtime/native/mu_native.go', import.meta.url), 'utf8').replace('package munative', 'package ' + packageName)
     };
 }

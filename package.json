@@ -1,6 +1,6 @@
 {
   "name": "gulp-mu-js2xxl",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "keywords": [
     "javascript",
     "csharp",
@@ -108,7 +108,10 @@
     "dev/verify-bindings.mjs",
     "dev/verify-types.mjs",
     "test/fixtures/bindings-cases.mjs",
-    "test/fixtures/types-consumer.mts"
+    "test/fixtures/types-consumer.mts",
+    "dev/verify-swift-go.mjs",
+    "test/fixtures/swift-host.swift",
+    "test/fixtures/go-host.go"
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
@@ -140,7 +143,8 @@
     "verify:rust-cycles": "node dev/verify-rust-cycles.mjs",
     "verify:rust-extended": "node dev/verify-rust-extended.mjs",
     "verify:bindings": "node dev/verify-bindings.mjs",
-    "verify:types": "node dev/verify-types.mjs"
+    "verify:types": "node dev/verify-types.mjs",
+    "verify:swift-go": "node dev/verify-swift-go.mjs"
   },
   "engines": {
     "node": ">=20"

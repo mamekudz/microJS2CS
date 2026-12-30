@@ -1,3 +1,7 @@
+## 0.14.0 — Swift/Go native host bindings
+
+Adds GenerateSwiftBindings and GenerateGoBindings through /bindings, sharing native Rust generation with Python. Swift uses a C module and explicit thread-affine handles; Go uses cgo and a serialized worker locked to one OS thread. Both preserve binary64 and raw UTF-16, support JSON copies and explicit native ownership. No new source emitters or Apple-device acceptance. [Build examples and limits](docs/compiler/swift-go-014.de-DE.md).
+
 ## 0.13.0 — Host bindings and API declarations
 
 Adds GenerateJvmBindings and GeneratePythonBindings through /bindings: Kotlin/JVM consumes generated Java and MuJs.Value; Python uses a generated Rust cdylib through a pointer-free ctypes transport with explicit native references, thread affinity and recoverable operation errors. TypeScript ESM declarations cover all seven public entry points with NodeNext/Bundler resolution. No new source emitter, Python callbacks, automatic compilation or cross-language encryption implementation. [Build examples and limits](docs/compiler/host-bindings-013.de-DE.md).

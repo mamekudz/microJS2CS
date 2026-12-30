@@ -181,5 +181,35 @@
         "No TypeScript input frontend"
       ]
     }
+  },
+  "bindings014": {
+    "swift": {
+      "implemented": true,
+      "mode": "Swift over C ABI",
+      "entry": "gulp-mu-js2xxl/bindings",
+      "generator": "GenerateSwiftBindings",
+      "gate": "verify:swift-go",
+      "limits": [
+        "Native Rust contract; no direct source emitter",
+        "Explicit close; no host callbacks",
+        "1 Mi UTF-16 transport units; not bulk FFI",
+        "Linux x64 gate; Apple devices and other platforms require separate acceptance",
+        "Swift 6, Foundation; synchronous thread-affine values, not Sendable"
+      ]
+    },
+    "go": {
+      "implemented": true,
+      "mode": "Go/cgo over C ABI",
+      "entry": "gulp-mu-js2xxl/bindings",
+      "generator": "GenerateGoBindings",
+      "gate": "verify:swift-go",
+      "limits": [
+        "Native Rust contract; no direct source emitter",
+        "Explicit close; no host callbacks",
+        "1 Mi UTF-16 transport units; not bulk FFI",
+        "Linux x64 gate; Apple devices and other platforms require separate acceptance",
+        "Dedicated locked OS-thread worker per core; explicit Close required"
+      ]
+    }
   }
 }
