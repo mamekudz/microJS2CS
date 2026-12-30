@@ -16,7 +16,7 @@ test('Java runtime URL and class API',()=>{
 });
 test('Java rejects unsupported contracts before compilation',()=>{
     for(const [body,code] of [
-        ['var /*#int[]*/a=[1];var /*#value*/f=x=>x;','UNSUPPORTED_EXPRESSION'],
+        ['var /*#int[]*/a=[1];var /*#value*/f=x=>x;','JAVA_LOCAL_FUNCTION_SIGNATURE'],
         ['var /*#int[]*/a=[1];a.some(function(x){return x;});','JAVA_PREDICATE_REQUIRED'],
         ['var /*#int[]*/a=[1];a.some(async x=>x);','JAVA_PREDICATE_REQUIRED'],
         ['var /*#int[]*/a=[1];a.some(x=>{var y=1;return y;});','JAVA_PREDICATE_VAR'],

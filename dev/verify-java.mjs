@@ -1,3 +1,4 @@
+import {coreCases,RunCoreCase,coreClassSource,coreClassCase,coreRuntimeFailures} from '../test/fixtures/core-cases.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
@@ -20,6 +21,7 @@ const options={target:'java',javaGlobals:{MODELS:'mu_models()'}};
 const convert=(name,source,extra={})=>ConvertMethodSource(name,source,{...options,...extra});
 const nativeSource=s=>s.replace('/*@ONLY_ANY_OF:RUST\nx = mu_js::number(x.number()+4.0);','/*@ONLY_ANY_OF:JAVA\nx = MuJs.number(x.number()+4.0);');
 const cases=[...collectionCases,...compatibilityCases].map(c=>({...c,expected:RunCollectionCase(c),methods:Object.fromEntries(Object.entries(c.methods).map(([n,s])=>[n,nativeSource(s)]))}));
+for(const c of coreCases){assert.ok(Object.is(RunCoreCase(c),c.expected),c.name+' JS');cases.push(c);}
 for(const c of languageCases){assert.ok(Object.is(RunLanguageCase(c),c.expected),c.name+' JS');cases.push({...c,methods:{Run:c.source}});}
 for(const c of classCases){assert.ok(Object.is(RunClassCase(c),c.expected),c.name+' JS');cases.push({...c,methods:{Run:'function()/*#double*/{'+c.body+'}'}});}
 const javaCases=[
@@ -29,12 +31,13 @@ const javaCases=[
 ];
 for(const c of javaCases){assert.equal(Function('return ('+SelectSource(c.source,['JS']).source+')')()(),c.expected);cases.push({...c,methods:{Run:c.source}});}
 const modules=cases.map((c,i)=>'static class Case_'+i+' {\n'+Object.entries(c.methods).map(([n,s])=>convert(n,s,c.name==='GlobalBound'?{javaGlobals:{TABLE:'MuJs.sequence("double[]",MuJs.number(7))'}}:{})).join('\n')+'\n}').join('\n');
-const classes=ConvertClass(PrepareClassArtifact(counterSource,{types:counterTypes,fields:['active']}),options)+'\n'+ConvertClass(PrepareClassArtifact(stoneSource,{types:stoneTypes}),options)+'\n'+ConvertClass(collectionClass,options)+'\n'+ConvertClass(composition,{...classOptions,...options});
+const coreClass=ConvertClass(PrepareClassArtifact(coreClassSource,{types:{x:'double'}}),options)+'\n'+convert('CoreClassCase',coreClassCase,{types:{x:'double'}});
+const classes=coreClass+'\n'+ConvertClass(PrepareClassArtifact(counterSource,{types:counterTypes,fields:['active']}),options)+'\n'+ConvertClass(PrepareClassArtifact(stoneSource,{types:stoneTypes}),options)+'\n'+ConvertClass(collectionClass,options)+'\n'+ConvertClass(composition,{...classOptions,...options});
 const modelsSource=convert('Models','function()/*#Dictionary<string,Dictionary<string,value>>*/{return '+JSON.stringify(models)+';}')+'\nstatic class Models {static final MuJs.Value VALUE=mu_Models();} static MuJs.Value mu_models(){return Models.VALUE;}';
 const abi=convert('Bool','function(/*#bool*/x)/*#bool*/{return !x;}')+'\n'+convert('UInt','function(/*#uint*/x)/*#uint*/{return x;}')+'\n'+convert('ULong','function(/*#ulong*/x)/*#ulong*/{return x;}')+'\n'+convert('Text','function(/*#string*/x)/*#string*/{return x;}')+'\n'+ConvertClass(PrepareClassArtifact('class AliasClass {constructor(/*#Real*/x){this.amount=x;} }',{types:{amount:'Real',x:'Real'}}),{target:'java',javaTypes:{Real:'double'}});
 const numeric=Object.entries({...methods,Overflow:'function(/*#int*/a)/*#int*/{return a+1;}',ShiftOverflow:'function(/*#int*/a)/*#int*/{return a>>>=0;}'}).map(([n,s])=>convert(n,s)).join('\n');
 const numericJs=Object.fromEntries(Object.entries(methods).map(([n,s])=>[n,Function('return ('+s+')')()]));
-const failures={NonCallable:'var /*#value*/f=3;return f?.(1);',BrokenChain:'var /*#Dictionary<string,value>*/a={b:null};return a?.b.c??9;',NullAssign:'var /*#Dictionary<string,double>*/a=null;Object.assign(a,{x:1});return 0;',WrongAssignField:'var /*#Counter*/c=new Counter();Object.assign(c,{active:3});return 0;',UnknownAssignField:'var /*#Counter*/c=new Counter();Object.assign(c,{unknown:3});return 0;',ReadonlyAssignField:'var /*#Counter*/c=new Counter();Object.assign(c,{active:true});return 0;',WrongOptionalKey:'var /*#Dictionary<string,double>*/a={};return a?.[1]??9;'};
+const failures={...coreRuntimeFailures,NonCallable:'var /*#value*/f=3;return f?.(1);',BrokenChain:'var /*#Dictionary<string,value>*/a={b:null};return a?.b.c??9;',NullAssign:'var /*#Dictionary<string,double>*/a=null;Object.assign(a,{x:1});return 0;',WrongAssignField:'var /*#Counter*/c=new Counter();Object.assign(c,{active:3});return 0;',UnknownAssignField:'var /*#Counter*/c=new Counter();Object.assign(c,{unknown:3});return 0;',ReadonlyAssignField:'var /*#Counter*/c=new Counter();Object.assign(c,{active:true});return 0;',WrongOptionalKey:'var /*#Dictionary<string,double>*/a={};return a?.[1]??9;'};
 const negative=Object.entries(failures).map(([n,b])=>convert(n,'function()/*#double*/{'+b+'}',{javaClassFields:{Counter:n==='ReadonlyAssignField'?{active:'const bool'}:counterTypes}})).join('\n');
 const powerValues=[NaN,-Infinity,Infinity,-0,0,-1,1,-2,2,-4,4,0.5,-0.5,Number.MAX_VALUE,Number.MIN_VALUE,9007199254740991,9007199254740992];
 const exponents=[NaN,-Infinity,Infinity,-0,0,-1,1,-2,2,-3,3,0.5,1.5,-0.5,9007199254740991,9007199254740992];
@@ -45,6 +48,7 @@ for(const [x,y] of powers){input.writeDoubleBE(x,offset);input.writeDoubleBE(y,o
 const classChecks=`
 static void check(boolean value){if(!value)throw new AssertionError("Class/reference contract");}
 static void classes(){
+ for(int i=0;i<1000;i++)check(mu_CoreClassCase()==7);
  check(mu_AliasClass_new(4).get(MuJs.text("amount")).number()==4);
  check(mu_Bool(true)==false);check(mu_UInt(4294967295L)==4294967295L);
  check(mu_ULong(new java.math.BigInteger("9223372036854775808")).equals(new java.math.BigInteger("9223372036854775808")));
@@ -86,4 +90,4 @@ const sfcJs=Function('return ('+sfc+')')();for(const seed of seeds)for(let slot=
 const rng=readFileSync(join(root,'rng.bin')),arrayJs=Function('return ('+arrayMethods.Sfc+')')();let rngOffset=0;
 for(const seed of seeds){const expected=Buffer.alloc(8000000),state=[...seed];for(let i=0;i<1000000;i++)expected.writeDoubleBE(arrayJs(state),i*8);for(let mode=0;mode<2;mode++){assert.deepEqual(rng.subarray(rngOffset,rngOffset+expected.length),expected,'Full RNG sequence '+seed+' mode '+mode);rngOffset+=expected.length;}}
 assert.equal(rngOffset,rng.length);
-const report={rngOutputs:6000000,status:'passed',target:'Java/JVM',cases:cases.length,numericCases:calls.length,powerPairs:powers.length,finiteApproximationComparisons:approximate,rejectedBoundaries:Object.keys(failures).length,numericRejectedBoundaries:9,sfcIterations:15000000,sfcObservations:15,javac:Run('javac',['-version']).trim()};writeFileSync(join(root,'acceptance.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));
+const report={rngOutputs:6000000,status:'passed',target:'Java/JVM',cases:cases.length,sharedCoreCases:coreCases.length,coreClassRepeats:1000,sharedCoreRuntimeFailures:Object.keys(coreRuntimeFailures).length,numericCases:calls.length,powerPairs:powers.length,finiteApproximationComparisons:approximate,rejectedBoundaries:Object.keys(failures).length,numericRejectedBoundaries:9,sfcIterations:15000000,sfcObservations:15,javac:Run('javac',['-version']).trim()};writeFileSync(join(root,'acceptance.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));

@@ -1,3 +1,13 @@
+## 0.12.0 — Shared core and Rust/Wasm data contracts
+
+Adds opt-in dynamic Rust/Wasm values, sparse arrays, UTF-16 string operations, JSON save states with recoverable host errors, bounded literal RegExp, checked i128 BigInt arithmetic and ephemeron-aware WeakMap. The eleven Rust/Wasm gates include data and lifetime checks. Complete gameplay, browser adapters and replay acceptance remain consumer responsibilities. [Contracts and explicit limits](docs/compiler/rust-extended-012.de-DE.md).
+
+Adds cooperative cycle collection for registered Rust/Wasm state and traced closures, callback parameter patterns, object spread, hypot/atan2, bounded Uint16Array storage, prepared class identity and pre-super preparation. Hosts explicitly collect at lifecycle boundaries; opaque native callback cycles and complete game integration remain outside this acceptance. [Runtime APIs and limits](docs/compiler/rust-extended-012.de-DE.md).
+
+Adds switch/for-in and further C#/C++ reference contracts, plus Rust/Wasm ordered collections, descriptors, prepared inheritance/getters and opt-in owned closures. Complete consumer-game acceptance remains separate. [Extended contracts](docs/compiler/rust-extended-012.de-DE.md).
+
+Extends Java/JVM with typed binding patterns, bounded local arrow calls, map, includes and spread push. Shares syntax validation and executable reference cases with Rust/WASM. TARGETS.json distinguishes implemented contracts from planned language integrations. C#/C++ add an opt-in checked reference-value path (`referenceCompatibility: true`) with companion runtimes from /reference and native parity gates. Default ABI and file encryption remain unchanged. [Contract](docs/compiler/multi-target-core.de-DE.md).
+
 ## 0.11.0 — Rust/Wasm core language and HTTP encoding
 
 Adds typed destructuring, bounded synchronous local arrow calls, map, includes and spread push. Browser LoadBytes retains decoded-stream and package limits without comparing compressed Content-Length against decoded limits. Existing package framing and cryptography are unchanged. [Scope and acceptance](docs/compiler/rust-core-011.de-DE.md).

@@ -29,5 +29,5 @@ for(const target of ['rust','wasm']){
     });
 }
 test('ES class preparation rejects unsupported class shapes',()=>{
-    for(const source of ['class A extends B {}','class A {x=1;}','class A {static F(){}}','class A {get x(){return 1;}}','class A {#x=1;}'])assert.throws(()=>PrepareClassArtifact(source),SyntaxError);
+    for(const source of ['class A extends B {}','class A {x=1;}','class A {static F(){}}','class A {#x=1;}'])assert.throws(()=>PrepareClassArtifact(source),SyntaxError);
 });

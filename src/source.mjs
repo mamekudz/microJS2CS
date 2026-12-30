@@ -1,3 +1,4 @@
+import { EmitReference } from './backends/reference.mjs';
 import { ValidateSourceArtifact } from "./source-artifact.mjs";
 import { CppParameterAttribute } from "./backends/cpp-parameters.mjs";
 import { parse } from "acorn";
@@ -120,15 +121,22 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
         if (c && (c.value === _context.className || _context.legacyTypeComments?.includes(c.value))) return c.value;
     };
     const signatureEnd = source.lastIndexOf(")", node.body.start);
-    const result = Type(metadata.returnType ?? comments.find(c => c.start > signatureEnd && c.end <= node.body.start && c.value.startsWith("#"))?.value.slice(1) ?? "void");
+    const result = Type(metadata.returnType ?? comments.find(c => c.start > signatureEnd && c.end <= node.body.start && c.value.startsWith("#"))?.value.slice(1) ?? (rust && _context.rustDynamicValues ? "value" : "void"));
     const types = new Map(Object.entries(metadata.types));
-    const parameters = node.params.map(p => {
+    const parameters = node.params.map((p, parameterIndex) => {
         const id = p.type === "AssignmentPattern" ? p.left : p;
-        if (id.type !== "Identifier") Fail("UNSUPPORTED_PARAMETER");
-        const type = Type(metadata.types[id.name] ?? Before(id));
+        if (id.type !== "Identifier") {
+            if(rust && _context.rustDynamicValues && ["ObjectPattern","ArrayPattern"].includes(id.type))return {name:"mu_parameter_"+parameterIndex,type:"value",value:p.type==="AssignmentPattern"?p.right:null};
+            Fail("UNSUPPORTED_PARAMETER");
+        }
+        const type = Type(metadata.types[id.name] ?? Before(id) ?? (rust && _context.rustDynamicValues ? "value" : undefined));
         types.set(id.name, type);
         return { name: Name(id.name), type, value: p.type === "AssignmentPattern" ? p.right : null };
     });
+    if (_context.referenceCompatibility) {
+        if (_context.target && !['cs','cpp'].includes(_context.target)) Fail('UNSUPPORTED_REFERENCE_TARGET');
+        return EmitReference(node, { name: _name, source, before: Before, metadata, parameters, result, fail: Fail, context: _context, raw: selected.raw });
+    }
     if (java) return EmitJava(node, { name: _name, source, before: Before, metadata, parameters, result, fail: Fail, context: _context, raw: selected.raw });
     // Null defaults are portable; allocating defaults need a separate C# contract.
     for (const p of parameters) if (cpp && CppReferenceCollection(p.type, _context) && p.value && !(p.value.type === "Literal" && p.value.value === null)) Fail("UNSUPPORTED_CPP_COLLECTION_DEFAULT", p.name);

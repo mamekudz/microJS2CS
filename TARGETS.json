@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "meaning": "Declared bounded contracts, not full ECMAScript support. Native gates and consumer acceptance are separate.",
+  "targets": {
+    "cs": {
+      "implemented": true,
+      "profile": "annotated-static",
+      "runtime": "src/runtime/cs/MuJsRuntime.cs",
+      "nativeGate": "verify:numeric-native",
+      "sharedCore012": false,
+      "referenceProfile": {
+        "option": "referenceCompatibility: true",
+        "profile": "checked-reference-values",
+        "runtime": "src/runtime/cs/MuJsCore.cs",
+        "nativeGate": "verify:native-core",
+        "sharedCore012": true
+      }
+    },
+    "cpp": {
+      "implemented": true,
+      "profile": "annotated-static",
+      "runtime": "src/runtime/cpp/mu_js_runtime.hpp",
+      "nativeGate": "verify:numeric-native",
+      "sharedCore012": false,
+      "referenceProfile": {
+        "option": "referenceCompatibility: true",
+        "profile": "checked-reference-values",
+        "runtime": "src/runtime/cpp/mu_js_core.hpp",
+        "nativeGate": "verify:native-core",
+        "sharedCore012": true
+      }
+    },
+    "rust": {
+      "implemented": true,
+      "profile": "checked-reference-values",
+      "runtime": "src/runtime/rust/mu_js_runtime.rs",
+      "nativeGate": "verify:rust-all",
+      "sharedCore012": true
+    },
+    "wasm": {
+      "implemented": true,
+      "profile": "checked-reference-values",
+      "runtime": "src/runtime/rust/mu_js_runtime.rs",
+      "nativeGate": "verify:rust-all",
+      "sharedCore012": true
+    },
+    "java": {
+      "implemented": true,
+      "profile": "checked-reference-values",
+      "runtime": "src/runtime/java/MuJs.java",
+      "nativeGate": "verify:java",
+      "sharedCore012": true
+    }
+  },
+  "sharedCore012": {
+    "fixture": "test/fixtures/core-cases.mjs",
+    "features": [
+      "typed-binding-patterns",
+      "bounded-synchronous-local-arrows",
+      "typed-map",
+      "spread-push",
+      "includes-same-value-zero"
+    ],
+    "limits": [
+      "dense typed sequences",
+      "explicit reference and boolean annotations",
+      "no escaping or recursive local functions",
+      "no parameter, assignment, rest or computed binding patterns",
+      "no sparse map results"
+    ]
+  },
+  "planned": {
+    "kotlin": "JVM integration through generated Java first",
+    "python": "native core bindings first",
+    "typescript": "API declarations first; input frontend separate",
+    "swift": "new emitter after shared-core consolidation",
+    "go": "new emitter after Swift and concrete server consumer"
+  },
+  "notImplied": [
+    "DOM or rendering adapters",
+    "Android or Apple device acceptance",
+    "cross-language cryptographic API implementation",
+    "complete consumer-game parity",
+    "identical feature coverage across all targets"
+  ],
+  "rustExtensions012": {
+    "runtimeGate": "verify:rust-extended",
+    "features": [
+      "ordered-map-set",
+      "live-iterators",
+      "reduce",
+      "stable-comparator-sort",
+      "for-of-patterns",
+      "data-descriptors",
+      "prepared-explicit-base-classes",
+      "prepared-getters",
+      "every",
+      "at",
+      "object-entries-values",
+      "cooperative-cycle-collection",
+      "traced-closure-environments",
+      "callback-parameter-patterns",
+      "object-spread",
+      "math-hypot-atan2",
+      "uint16-array-length-copy-index-iteration",
+      "prepared-class-instanceof",
+      "pre-super-preparation"
+    ],
+    "ownedClosuresOption": "rustClosures: true",
+    "limits": [
+      "Explicit collection boundary; opaque native callback cycles remain conservative",
+      "No complete game-core acceptance",
+      "Explicit type and host contracts still required"
+    ],
+    "cycleGate": "verify:rust-cycles"
+  },
+  "rustData012": {
+    "options": [
+      "rustCompatibility: true",
+      "rustClosures: true",
+      "rustDynamicValues: true"
+    ],
+    "runtimeGate": "verify:rust-data",
+    "features": [
+      "dynamic-value-defaults",
+      "utf16-string-operations",
+      "sparse-value-arrays",
+      "uint8-uint16-uint32-sequences",
+      "formal-and-assignment-patterns",
+      "json-parse-stringify",
+      "recoverable-host-json-errors",
+      "bounded-literal-regexp",
+      "checked-i128-bigint",
+      "weakmap-ephemerons",
+      "explicit-random-host"
+    ],
+    "limits": [
+      "Not full ECMAScript: unsupported forms fail conversion or checked runtime execution",
+      "JSON one argument only; depth 256 and 16777216 UTF-16 units",
+      "RegExp literals: no flags or g; captures only, eager matchAll; no result metadata",
+      "BigInt limited to signed i128 and documented operations, not arbitrary precision",
+      "WeakMap keys must be registered reference values",
+      "No ArrayBuffer, typed buffer views, browser APIs or complete consumer acceptance"
+    ]
+  }
+}

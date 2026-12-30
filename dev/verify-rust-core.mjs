@@ -4,12 +4,9 @@ import {execFileSync} from 'node:child_process';
 import {resolve,join} from 'node:path';
 import {ConvertMethodSource,ConvertClass,RustRuntimeSource} from 'gulp-mu-js2xxl';
 import {PrepareClassArtifact} from 'gulp-mu-js2xxl/class';
-import {coreCases,rejectedCoreCases,RunCoreCase} from '../test/fixtures/rust-core-cases.mjs';
+import {coreCases,rejectedCoreCases,RunCoreCase,coreClassSource as classSource,coreClassCase as classCase,coreRuntimeFailures as failures} from '../test/fixtures/core-cases.mjs';
 const root=resolve('build/rust-core');mkdirSync(root,{recursive:true});copyFileSync(RustRuntimeSource,join(root,'runtime.rs'));
 for(const c of coreCases)assert.ok(Object.is(RunCoreCase(c),c.expected),c.name+' JS fixture');
-const classSource='class Item {constructor(/*#double*/x){this.x=x;} Read()/*#double*/{return this.x;}}';
-const classCase='function()/*#double*/{var /*#Item*/a=new Item(3);var /*#Item[]*/items=[a];var /*#Item[]*/mapped=items.map(x=>x);mapped[0].x=7;return mapped.includes(a)?a.Read():0;}';
-const failures={NullPattern:'const [x]=null;return x;',WrongMap:'var /*#double[]*/a=[1];var /*#double[]*/b=a.map(x=>true);return 0;',ShrinkMap:'var /*#double[]*/a=[1,2];var /*#double[]*/b=a.map(x=>{a.pop();return x;});return 0;'};
 const lifetime=`fn lifetime(){
  let item=mu_js::Value::object();let weak=if let mu_js::Value::Object(o)=&item{std::rc::Rc::downgrade(o)}else{unreachable!()};
  let items=mu_js::sequence("value[]",vec![item.clone()]);let mapped=items.map("value[]",|x,_,_|x);let copied=mu_js::sequence("value[]",vec![]);copied.push_all(mapped.spread());

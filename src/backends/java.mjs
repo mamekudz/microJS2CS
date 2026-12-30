@@ -1,3 +1,4 @@
+import {BindingNames, ValidateLocalArrow} from './core-contract.mjs';
 import {SplitTypes} from './rust-compat.mjs';
 
 export const JavaType=type=>({void:'void',double:'double',float:'float',int:'int',uint:'long',long:'long',ulong:'java.math.BigInteger',bool:'boolean'}[type]??'MuJs.Value');
@@ -7,13 +8,14 @@ export const JavaText=s=>'MuJs.text(new char[]{'+Array.from({length:s.length},(_
 
 /** Bound annotated AST -> Java. Mutable cells permit synchronous predicate captures. */
 export function EmitJava(node,{name,source,before,metadata,parameters,result,fail,context,raw}) {
-    let serial=0,label=0,predicateDepth=0;
+    let serial=0,label=0,predicateDepth=0,callbackResult='value';
     const fresh=stem=>'mu_'+stem+'_'+serial++;
     const quote=JSON.stringify,scopes=[new Map()],variables=[],controls=[];
     const resolve=type=>type.startsWith('const ')?'const '+(context.javaTypes?.[type.slice(6)]??type.slice(6)):(context.javaTypes?.[type]??type);
     const checked=(value,type)=>'MuJs.convert('+value+','+quote(resolve(type))+')';
     const cell=v=>'final MuJs.Cell '+v.name+' = new MuJs.Cell(MuJs.UNDEFINED);';
     const typeOf=id=>resolve(metadata.types[id.name]??before(id)??'double');
+    const bindingNames=n=>BindingNames(n,()=>fail('JAVA_UNSUPPORTED_PATTERN',n.type));
     const declare=(id,kind,type,scope=scopes.at(-1))=>{
         if(scope.has(id.name)){if(kind==='var'&&['var','parameter'].includes(scope.get(id.name).kind))return scope.get(id.name);fail('JAVA_DUPLICATE_BINDING',id.name);}
         const v={name:fresh('local'),type,kind,ready:kind==='var'||kind==='parameter'};scope.set(id.name,v);variables.push(v);return v;
@@ -24,7 +26,9 @@ export function EmitJava(node,{name,source,before,metadata,parameters,result,fai
     const type=n=>{
         if(n.type==='ThisExpression')return context.className??'';
         if(n.type==='ChainExpression')return type(n.expression);
-        if(n.type==='ArrayExpression')return before(n)??'';
+        if(n.type==='ArrayExpression')return before(n)??(n.elements.length&&n.elements.every(e=>e?.type==='Literal'&&typeof e.value==='number')?'double[]':'');
+        if(n.type==='ConditionalExpression')return type(n.consequent)||type(n.alternate);
+        if(n.type==='LogicalExpression')return type(n.left)||type(n.right);
         if(n.type==='NewExpression')return before(n)??n.callee.name??'';
         if(n.type==='CallExpression'&&n.callee.type==='MemberExpression'&&member(n.callee)==='filter')return type(n.callee.object);
         if(n.type==='Identifier')return lookup(n.name)?.type??metadata.types[n.name]??'';
@@ -36,7 +40,7 @@ export function EmitJava(node,{name,source,before,metadata,parameters,result,fai
     const params=parameters.map((p,i)=>declare(node.params[i].type==='AssignmentPattern'?node.params[i].left:node.params[i],'parameter',resolve(p.type)));
     const collect=n=>{
         if(!n||typeof n!=='object'||['FunctionExpression','ArrowFunctionExpression','FunctionDeclaration'].includes(n.type))return;
-        if(n.type==='VariableDeclaration'&&n.kind==='var')for(const d of n.declarations){if(d.id.type!=='Identifier')fail('UNSUPPORTED_DECLARATION');declare(d.id,'var',typeOf(d.id),scopes[0]);}
+        if(n.type==='VariableDeclaration'&&n.kind==='var')for(const d of n.declarations)for(const id of bindingNames(d.id))declare(id,'var',typeOf(id),scopes[0]);
         for(const v of Object.values(n))for(const child of Array.isArray(v)?v:[v])if(child?.type)collect(child);
     };collect(node.body);
     const owner=n=>n.object.type==='ThisExpression'&&context.staticMembers?.includes(member(n))&&!context.javaStaticInitialization?'mu_'+context.className+'_statics()':expr(n.object);
@@ -58,18 +62,33 @@ export function EmitJava(node,{name,source,before,metadata,parameters,result,fai
             return evaluate('final MuJs.Value '+receiver+' = '+v+';',n.optional?receiver+'.nullish() ? MuJs.UNDEFINED : '+next(access):next(access));
         });
         if(n.type==='CallExpression')return chain(n.callee,v=>{
-            if(n.callee.type==='MemberExpression'&&['some','filter','push','pop','shift','indexOf','removeAt'].includes(member(n.callee))&&/\[\]$|^List</.test(type(n.callee.object)))fail('JAVA_OPTIONAL_INTRINSIC');
+            if(n.callee.type==='MemberExpression'&&['some','filter','map','includes','push','pop','shift','indexOf','removeAt'].includes(member(n.callee))&&/\[\]$|^List</.test(type(n.callee.object)))fail('JAVA_OPTIONAL_INTRINSIC');
+            if(n.callee.type==='MemberExpression'&&!n.callee.computed&&/\[\]$|^(List|Queue|Stack)</.test(type(n.callee.object)))fail('JAVA_UNSUPPORTED_SEQUENCE_METHOD',member(n.callee));
             const callable=fresh('chain');return evaluate('final MuJs.Value '+callable+' = '+v+';',n.optional?callable+'.nullish() ? MuJs.UNDEFINED : '+next(callable+'.call('+list(n.arguments)+')'):next(callable+'.call('+list(n.arguments)+')'));
         });return next(expr(n));
     };
-    const predicate=(n,element,collection)=>{
+    const predicate=(n,element,collection,output='value')=>{
         if(n?.type!=='ArrowFunctionExpression'||n.async||n.params.length>3||n.params.some(p=>p.type!=='Identifier'))fail('JAVA_PREDICATE_REQUIRED');
         const inspect=n=>{if(n.type==='VariableDeclaration'&&n.kind==='var')fail('JAVA_PREDICATE_VAR');for(const v of Object.values(n))for(const child of Array.isArray(v)?v:[v])if(child?.type)inspect(child);};inspect(n.body);
         scopes.push(new Map());const bindings=n.params.map((p,i)=>declare(p,'parameter',[element,'double',collection][i]));
-        const values=[fresh('item'),fresh('index'),fresh('array')],outside=controls.splice(0);predicateDepth++;
-        const body=n.body.type==='BlockStatement'?block(n.body.body)+'\nreturn MuJs.UNDEFINED;':'return '+expr(n.body)+';';
-        predicateDepth--;controls.push(...outside);scopes.pop();
+        const values=[fresh('item'),fresh('index'),fresh('array')],outside=controls.splice(0),outsideResult=callbackResult;predicateDepth++;callbackResult=output;
+        const body=n.body.type==='BlockStatement'?block(n.body.body)+'\nreturn MuJs.UNDEFINED;':'return '+expr(n.body,output)+';';
+        predicateDepth--;callbackResult=outsideResult;controls.push(...outside);scopes.pop();
         return '('+values.join(',')+') -> { '+bindings.map((v,i)=>'final MuJs.Cell '+v.name+' = new MuJs.Cell('+checked(values[i],v.type)+');').join(' ')+' '+body+' }';
+    };
+    const localCall=(binding,n)=>{
+        const fn=binding.localFunction;
+        if(fn.active)fail('JAVA_RECURSIVE_LOCAL_FUNCTION');
+        if(n.arguments.some(a=>a.type==='SpreadElement'))fail('JAVA_LOCAL_FUNCTION_ARGUMENTS');
+        const values=n.arguments.map((a,i)=>expr(a,metadata.types[fn.node.params[i]?.name]??(fn.node.params[i]&&before(fn.node.params[i]))??''));
+        const kinds=fn.node.params.map((p,i)=>resolve((metadata.types[p.name]??before(p)??(n.arguments[i]&&type(n.arguments[i])))||'value'));
+        const input=fresh('callArgs');
+        const outerScopes=scopes.splice(0,scopes.length,...fn.scopes.map(s=>new Map(s))),outerControls=controls.splice(0),outerResult=callbackResult;
+        scopes.push(new Map());fn.active=true;predicateDepth++;callbackResult='value';
+        const bindings=fn.node.params.map((p,i)=>declare(p,'parameter',kinds[i]));
+        const body=fn.node.body.type==='BlockStatement'?block(fn.node.body.body)+'\nreturn MuJs.UNDEFINED;':'return '+expr(fn.node.body)+';';
+        predicateDepth--;callbackResult=outerResult;fn.active=false;scopes.splice(0,scopes.length,...outerScopes);controls.push(...outerControls);
+        return 'MuJs.eval(() -> { final MuJs.Value[] '+input+' = new MuJs.Value[]{'+values.join(',')+'}; return MuJs.eval(() -> { '+bindings.map((v,i)=>'final MuJs.Cell '+v.name+' = new MuJs.Cell('+checked(input+'.length > '+i+' ? '+input+'['+i+'] : MuJs.UNDEFINED',v.type)+');').join(' ')+' '+body+' }); })';
     };
     const parents=new WeakMap();
     const tree=n=>{for(const v of Object.values(n))for(const child of Array.isArray(v)?v:[v])if(child?.type){parents.set(child,n);tree(child);}};tree(node);
@@ -86,7 +105,7 @@ export function EmitJava(node,{name,source,before,metadata,parameters,result,fai
             if(n.regex||typeof n.value==='bigint')fail('UNSUPPORTED_LITERAL');
             return n.value===null?'MuJs.NULL':typeof n.value==='string'?JavaText(n.value):typeof n.value==='boolean'?'MuJs.bool('+n.value+')':'MuJs.number('+(Number.isFinite(n.value)?String(n.value)+'d':'Double.POSITIVE_INFINITY')+')';
         case 'Identifier':{
-            const v=read(n);if(v)return v.name+'.value';
+            const v=read(n);if(v){if(v.localFunction)fail('JAVA_LOCAL_FUNCTION_ESCAPE',n.name);return v.name+'.value';}
             if(n.name==='undefined')return 'MuJs.UNDEFINED';
             if(n.name==='NaN'||n.name==='Infinity')return 'MuJs.number(Double.'+(n.name==='NaN'?'NaN':'POSITIVE_INFINITY')+')';
             if(n.name===context.className)return context.javaStaticInitialization?'muThis':'mu_'+context.className+'_statics()';
@@ -96,7 +115,7 @@ export function EmitJava(node,{name,source,before,metadata,parameters,result,fai
         }
         case 'ThisExpression':return 'muThis';
         case 'ArrayExpression':{
-            const kind=resolve(before(n)??expected).replace(/^new /,'');if(!kind||!/\[\]$|^(List|Queue|Stack)</.test(kind))fail('MISSING_ARRAY_TYPE');
+            const kind=resolve(before(n)??(expected||type(n))).replace(/^new /,'');if(!kind||!/\[\]$|^(List|Queue|Stack)</.test(kind))fail('MISSING_ARRAY_TYPE');
             const element=kind.endsWith('[]')?kind.slice(0,-2):kind.slice(kind.indexOf('<')+1,-1);
             return 'MuJs.sequence('+quote(kind)+',new MuJs.Value[]{'+n.elements.map(e=>{if(!e)fail('SPARSE_ARRAY');return expr(e,element);}).join(',')+'})';
         }
@@ -130,7 +149,8 @@ export function EmitJava(node,{name,source,before,metadata,parameters,result,fai
         case 'CallExpression':{
             if(n.callee.type==='Identifier'){
                 if(raw?.has(n.callee.name))fail('NATIVE_EXPRESSION');if(['eval','Function'].includes(n.callee.name))fail('UNSUPPORTED_CALL');
-                if(lookup(n.callee.name))return expr(n.callee)+'.call('+list(n.arguments)+')';
+                const local=read(n.callee);if(local?.localFunction)return localCall(local,n);
+                if(local)return expr(n.callee)+'.call('+list(n.arguments)+')';
                 if(n.callee.name==='isFinite')return 'MuJs.bool(Double.isFinite('+expr(n.arguments[0])+'.number()))';
                 return (context.javaFunctions?.[n.callee.name]??'mu_'+n.callee.name+'_value')+'(MuJs.UNDEFINED,'+list(n.arguments)+')';
             }
@@ -148,15 +168,31 @@ export function EmitJava(node,{name,source,before,metadata,parameters,result,fai
                     return 'MuJs.math('+quote(field)+','+list(n.arguments)+')';
                 }
                 const receiver=owner(m);
-                if(field==='some'||field==='filter'){
-                    if(n.arguments.length!==1)fail('JAVA_PREDICATE_REQUIRED');const element=sequenceElement(m.object),callback=predicate(n.arguments[0],element,resolve(type(m.object)));
+                if(field==='some'||field==='filter'||field==='map'){
+                    if(n.arguments.length!==1)fail('JAVA_PREDICATE_REQUIRED');const element=sequenceElement(m.object),output=resolve(before(n)??expected);
+                    if(field==='map'&&!/\[\]$|^List<.*>$/.test(output))fail('JAVA_MAP_RESULT_TYPE');
+                    const mapped=field==='map'?(output.endsWith('[]')?output.slice(0,-2):output.slice(5,-1)):'value';
+                    const callback=predicate(n.arguments[0],element,resolve(type(m.object)),mapped);
+                    if(field==='map')return receiver+'.map('+quote(output)+','+callback+')';
                     return receiver+'.select('+(field==='some')+','+callback+')';
                 }
                 if(field==='hasOwnProperty')return 'MuJs.bool('+receiver+'.contains('+expr(n.arguments[0])+'))';
-                if(field==='push'){const kind=type(m.object)||'',element=kind.endsWith('[]')?kind.slice(0,-2):kind.slice(kind.indexOf('<')+1,-1);return receiver+'.push('+expr(n.arguments[0],element)+')';}
+                if(field==='push'){
+                    const kind=resolve(type(m.object)),element=kind.endsWith('[]')?kind.slice(0,-2):SplitTypes(kind.slice(kind.indexOf('<')+1,-1)).at(-1),target=fresh('pushTarget'),items=fresh('pushItems');
+                    const values=n.arguments.map(a=>{
+                        if(a.type==='SpreadElement'){sequenceElement(a.argument);return items+'.addAll('+expr(a.argument)+'.spread());';}
+                        return items+'.add('+expr(a,element)+');';
+                    }).join(' ');
+                    return evaluate('final MuJs.Value '+target+' = '+receiver+'; final java.util.ArrayList<MuJs.Value> '+items+' = new java.util.ArrayList<>(); '+values,target+'.pushAll('+items+')');
+                }
+                if(field==='includes'){
+                    sequenceElement(m.object);if(n.arguments.length<1||n.arguments.length>2)fail('UNSUPPORTED_CALL');
+                    return receiver+'.includes('+expr(n.arguments[0])+','+(n.arguments[1]?expr(n.arguments[1]):'MuJs.number(0)')+')';
+                }
                 if(field==='pop'||field==='shift')return receiver+'.pop('+(field==='shift')+')';
                 if(field==='indexOf')return receiver+'.indexOf('+expr(n.arguments[0])+')';
                 if(field==='removeAt')return receiver+'.removeAt('+expr(n.arguments[0])+')';
+                if(!m.computed&&/\[\]$|^(List|Queue|Stack)</.test(type(m.object)))fail('JAVA_UNSUPPORTED_SEQUENCE_METHOD',field);
                 return receiver+'.get('+key(m)+').call('+list(n.arguments)+')';
             }fail('UNSUPPORTED_CALL');break;
         }
@@ -169,7 +205,7 @@ export function EmitJava(node,{name,source,before,metadata,parameters,result,fai
     };
     const statements=nodes=>nodes.map(statement).join('\n');
     const predeclare=nodes=>{
-        const locals=[];for(const n of nodes)if(n.type==='VariableDeclaration'&&n.kind!=='var')for(const d of n.declarations){if(d.id.type!=='Identifier')fail('UNSUPPORTED_DECLARATION');locals.push(declare(d.id,n.kind,typeOf(d.id)));}return locals.map(cell).join('\n');
+        const locals=[];for(const n of nodes)if(n.type==='VariableDeclaration'&&n.kind!=='var')for(const d of n.declarations)for(const id of bindingNames(d.id))locals.push(declare(id,n.kind,typeOf(id)));return locals.map(cell).join('\n');
     };
     const block=nodes=>{scopes.push(new Map());const declarations=predeclare(nodes),body=statements(nodes);scopes.pop();return '{\n'+declarations+'\n'+body+'\n}';};
     const native=text=>{
@@ -177,17 +213,36 @@ export function EmitJava(node,{name,source,before,metadata,parameters,result,fai
         const names=[...bindings].filter(([name])=>!JavaReserved.has(name));
         return '{\n'+names.map(([name,v])=>'MuJs.Value '+name+' = '+v.name+'.value;').join('\n')+'\nif(MuJs.always()) {\n'+text+'\n}\n'+names.filter(([,v])=>v.kind!=='const').map(([name,v])=>v.name+'.value = '+checked(name,v.type)+';').join('\n')+'\n}';
     };
+    const bindPattern=(n,value)=>{
+        if(n.type==='Identifier'){
+            const v=lookup(n.name);if(!v)fail('JAVA_UNBOUND_NAME',n.name);
+            v.ready=true;return v.name+'.value = '+checked(value,v.type)+';';
+        }
+        const item=fresh('pattern');
+        if(n.type==='AssignmentPattern')return 'final MuJs.Value '+item+' = '+value+'; '+bindPattern(n.left,item+' == MuJs.UNDEFINED ? '+expr(n.right,lookup(n.left.name)?.type??'')+' : '+item);
+        if(n.type==='ArrayPattern')return 'final MuJs.Value '+item+' = '+value+'; '+item+'.requireSequence(); '+n.elements.map((e,i)=>e?bindPattern(e,item+'.patternIndex('+i+')'):'').join(' ');
+        if(n.type==='ObjectPattern')return 'final MuJs.Value '+item+' = '+value+'; '+item+'.requireDataObject(); '+n.properties.map(p=>bindPattern(p.value,item+'.property('+JavaText(String(p.key.name??p.key.value))+')')).join(' ');
+        fail('JAVA_UNSUPPORTED_PATTERN');
+    };
     const statement=n=>{
         switch(n.type){
         case 'BlockStatement':return block(n.body);
         case 'EmptyStatement':return ';';
-        case 'VariableDeclaration':return n.declarations.map(d=>{const v=lookup(d.id.name);if(!v)fail('JAVA_UNBOUND_NAME',d.id.name);const value=d.init?expr(d.init,v.type):'MuJs.UNDEFINED';v.ready=true;return d.init?v.name+'.value = '+checked(value,v.type)+';':'';}).join('\n');
+        case 'VariableDeclaration':return n.declarations.map(d=>{
+            if(d.id.type!=='Identifier')return bindPattern(d.id,expr(d.init,type(d.init)||(d.id.type==='ArrayPattern'?'double[]':'Dictionary<string,value>')));
+            const v=lookup(d.id.name);if(!v)fail('JAVA_UNBOUND_NAME',d.id.name);
+            if(d.init?.type==='ArrowFunctionExpression'){
+                ValidateLocalArrow(n.kind,d.init,()=>fail('JAVA_LOCAL_FUNCTION_SIGNATURE'),()=>fail('JAVA_PREDICATE_VAR'));
+                v.localFunction={node:d.init,scopes:scopes.map(s=>new Map(s)),active:false};v.ready=true;return '';
+            }
+            const value=d.init?expr(d.init,v.type):'MuJs.UNDEFINED';v.ready=true;return d.init?v.name+'.value = '+checked(value,v.type)+';':'';
+        }).join('\n');
         case 'ExpressionStatement':return n.expression.type==='CallExpression'&&raw?.has(n.expression.callee.name)?native(raw.get(n.expression.callee.name)):'MuJs.discard('+expr(n.expression)+');';
-        case 'ReturnStatement':return 'if (MuJs.always()) return '+(n.argument?checked(expr(n.argument,predicateDepth?'value':result),predicateDepth?'value':result):'MuJs.UNDEFINED')+';';
+        case 'ReturnStatement':return 'if (MuJs.always()) return '+(n.argument?checked(expr(n.argument,predicateDepth?callbackResult:result),predicateDepth?callbackResult:result):'MuJs.UNDEFINED')+';';
         case 'IfStatement':return 'if ('+expr(n.test)+'.truth()) { '+statement(n.consequent)+' }'+(n.alternate?' else { '+statement(n.alternate)+' }':'');
         case 'ForStatement':case 'WhileStatement':case 'DoWhileStatement':{
             const id=label++;scopes.push(new Map());let pre='';
-            if(n.init?.type==='VariableDeclaration'&&n.init.kind!=='var')for(const d of n.init.declarations)pre+=cell(declare(d.id,n.init.kind,typeOf(d.id)))+'\n';
+            if(n.init?.type==='VariableDeclaration'&&n.init.kind!=='var')for(const d of n.init.declarations)for(const id of bindingNames(d.id))pre+=cell(declare(id,n.init.kind,typeOf(id)))+'\n';
             if(n.init)pre+=n.init.type==='VariableDeclaration'?statement(n.init):'MuJs.discard('+expr(n.init)+');';
             controls.push({id,loop:true});const body=statement(n.body);controls.pop();
             const condition=n.test?expr(n.test)+'.truth()':'MuJs.always()',update=n.update?'MuJs.discard('+expr(n.update)+');':'';scopes.pop();

@@ -18,7 +18,8 @@ export function EmitRustClass({className,constructor,fields,methods,types,contex
     for(const [name,method] of methods){
         const inner='mu_'+className+'_'+name+'_value';
         output.push(convert(name,method.source,{...context,rustCompatibility:true,rustValueName:inner,rustExportName:className+'_'+name,rustReceiver:!method.static}));
-        const binding='mu_object.set('+text(name)+', mu_js::Value::bound(&mu_object, '+inner+'));';
+        const getter=Object.entries(context.preparedGetters??{}).find(([,method])=>method===name)?.[0];
+        const binding=getter?'mu_object.define_getter('+JSON.stringify(getter)+','+inner+');':'mu_object.set('+text(name)+', mu_js::Value::bound(&mu_object, '+inner+'));';
         (method.static?staticMethods:instanceMethods).push(binding);
     }
     // Constructor statements initialize fields using constructor arguments, so
@@ -30,8 +31,8 @@ export function EmitRustClass({className,constructor,fields,methods,types,contex
     output.push('thread_local! { static MU_'+className+'_STATICS: mu_js::Value = { let mu_object=mu_js::Value::object(); let mu_args:Vec<mu_js::Value>=vec![]; '+staticMethods.concat(statics).join('\n')+' mu_object }; }');
     output.push('pub fn mu_'+className+'_statics()->mu_js::Value { MU_'+className+'_STATICS.with(Clone::clone) }');
     if(wasm)output.push('#[cfg(target_arch="wasm32")]\n#[unsafe(no_mangle)] pub extern "C" fn mu_'+className+'_static_fields()->u32 {mu_js::retain(mu_'+className+'_statics())}');
-    output.push('pub fn mu_'+className+'_new_value(mu_args:Vec<mu_js::Value>)->mu_js::Value { let mu_object=mu_js::Value::object(); '+instanceMethods.concat(instanceLines).join('\n')+' '+initName+'(mu_object.clone(),mu_args); mu_object }');
-    const parameters=constructor.params.map(p=>{const id=p.type==='AssignmentPattern'?p.left:p;const prefix=read(constructor).slice(0,id.start-constructor.start);return {name:id.name,type:types[id.name]??prefix.match(/\/\*#([^*]+)\*\/\s*$/)?.[1]??'double'};});
+    output.push('pub fn mu_'+className+'_new_value(mu_args:Vec<mu_js::Value>)->mu_js::Value { let mu_object=mu_js::Value::instance(&['+[className,...(context.preparedBases??[])].map(JSON.stringify).join(',')+']); '+instanceMethods.concat(instanceLines).join('\n')+' '+initName+'(mu_object.clone(),mu_args); mu_object }');
+    const parameters=constructor.params.map(p=>{const id=p.type==='AssignmentPattern'?p.left:p;const prefix=read(constructor).slice(0,id.start-constructor.start);return {name:id.name,type:types[id.name]??prefix.match(/\/\*#([^*]+)\*\/\s*$/)?.[1]??(context.rustDynamicValues?'value':'double')};});
     const declaration=parameters.map((p,i)=>'mu_arg_'+i+': '+AbiType(p.type,wasm)).join(', ');
     const values=parameters.map((p,i)=>FromAbi('mu_arg_'+i,p.type,wasm)).join(', ');
     output.push((wasm?'#[cfg(target_arch="wasm32")]\n#[unsafe(export_name="mu_'+className+'_new")]\npub extern "C"':'pub')+' fn mu_'+className+'_new('+declaration+')->'+AbiType(className,wasm)+' { '+ToAbi('mu_'+className+'_new_value(vec!['+values+'])',className,wasm)+' }');

@@ -103,6 +103,30 @@ public final class MuJs {
             if(kind==Kind.SEQUENCE)((Sequence)data).values.clear();
             else if(kind==Kind.DICTIONARY)((Dictionary)data).entries.clear();else throw error("Null clear");return UNDEFINED;
         }
+        public void requireSequence() { require(kind==Kind.SEQUENCE,"Expected sequence"); }
+        public void requireDataObject() { require(kind==Kind.DICTIONARY||kind==Kind.OBJECT,"Expected data object"); }
+        public Value patternIndex(int index) { requireSequence();List<Value> items=((Sequence)data).values;return index<items.size()?items.get(index):UNDEFINED; }
+        public List<Value> spread() { requireSequence();return new ArrayList<>(((Sequence)data).values); }
+        public Value pushAll(List<Value> values) { requireSequence();for(Value value:values)push(value);return length(); }
+        public Value includes(Value value,Value from) {
+            requireSequence();List<Value> items=((Sequence)data).values;double start=from.number();
+            if(Double.isNaN(start))start=0;else start=start<0?Math.ceil(start):Math.floor(start);
+            if(start<0)start=Math.max(items.size()+start,0);
+            if(start>=items.size())return bool(false);
+            for(int i=(int)start;i<items.size();i++){
+                Value item=items.get(i);
+                if(item.same(value)||(item.kind==Kind.NUMBER&&value.kind==Kind.NUMBER&&Double.isNaN(item.number())&&Double.isNaN(value.number())))return bool(true);
+            }
+            return bool(false);
+        }
+        public Value map(String type,Predicate predicate) {
+            requireSequence();Sequence s=(Sequence)data;int count=s.values.size();Value out=sequence(type);
+            for(int i=0;i<count;i++){
+                require(i<s.values.size(),"Sparse map result is unsupported");
+                out.push(predicate.call(s.values.get(i),MuJs.number(i),this));
+            }
+            return out;
+        }
         public Value push(Value value) {require(kind==Kind.SEQUENCE,"Expected sequence");Sequence s=(Sequence)data;s.values.add(convert(value,s.element));return MuJs.number(s.values.size());}
         public Value pop(boolean front) {require(kind==Kind.SEQUENCE,"Expected sequence");Sequence s=(Sequence)data;require(!s.values.isEmpty(),"Empty collection");return s.values.remove(front?0:s.values.size()-1);}
         public Value indexOf(Value value) {require(kind==Kind.SEQUENCE,"Expected sequence");List<Value> items=((Sequence)data).values;for(int i=0;i<items.size();i++)if(items.get(i).same(value))return MuJs.number(i);return MuJs.number(-1);}
