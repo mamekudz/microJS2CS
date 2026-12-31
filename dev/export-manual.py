@@ -23,10 +23,12 @@ def _Export(_desktop, _path, _version):
         search = document.createSearchDescriptor()
         search.SearchString = "+++VERSION+++"
         found = document.findFirst(search)
+        replacements = 0
         while found is not None:
+            replacements += 1
             found.String = _version
             found = document.findFirst(search)
-        if "Version " + _version not in document.Text.String.splitlines():
+        if replacements == 0 or _version not in "\n".join(document.Text.String.splitlines()[:12]):
             raise ValueError("Manual version does not match RELEASES.json: " + str(_path))
         indexes = document.getDocumentIndexes()
         if indexes.Count != 1:

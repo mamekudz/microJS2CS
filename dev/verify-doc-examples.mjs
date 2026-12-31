@@ -25,7 +25,8 @@ const native = (command, args) => wsl ? run('wsl.exe', ['-d', wsl, '--cd', nativ
 native(process.env.MU_SWIFTC || 'swiftc', ['-swift-version', '6', 'Scale.swift', '-o', 'scale']);
 assert.equal(native(nativeRoot + '/scale', []), '6.0');
 const readme = (await readFile('README.md', 'utf8')).replaceAll('\r\n', '\n');
-for (const key of ['wasmBuild', 'wasmRun', 'encryption', 'plaintext']) assert.equal(readme.split(examples[key]).length - 1, 2, key + ' must match both README languages');
+const { active } = JSON.parse(await readFile('dev/docs/languages.json', 'utf8'));
+for (const key of ['wasmBuild', 'wasmRun', 'encryption', 'plaintext']) assert.equal(readme.split(examples[key]).length - 1, active.length, key + ' must match every active README language');
 const result = { status: 'passed', examples: ['generated C# execution', 'generated WASM execution', 'generated native Swift execution', 'authenticated encryption roundtrip', 'plaintext user file'], csharpResult: 6, wasmResult: 6, swiftResult: 6, unchangedBytes: [1, 2, 3], plaintextAuthenticated: false };
 await writeFile(join(root, 'results.json'), JSON.stringify(result, null, 2));
 console.log(JSON.stringify(result));

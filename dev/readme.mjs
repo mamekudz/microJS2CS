@@ -10,7 +10,7 @@ const navigation = active.map(locale => {
     return '[' + label + '](#' + encodeURIComponent(label.toLowerCase()) + ')';
 }).join(' · ');
 const sections = [
-    '<p align="center"><img src="https://raw.githubusercontent.com/mamekudz/microJS2XXL/main/docs/logo.png" alt="µJS2XXL" width="360"></p>\n\n' +
+    '<p align="center"><img src="https://raw.githubusercontent.com/mamekudz/microJS2XXL/main/docs/logo-readme.png" alt="µJS2XXL" width="360"></p>\n\n' +
     '# µJS2XXL\n\n' + navigation + '\n\n' +
     '`gulp-mu-js2xxl` · ' + version + ' · MIT'
 ];

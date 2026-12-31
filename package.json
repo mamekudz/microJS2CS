@@ -1,6 +1,6 @@
 {
   "name": "gulp-mu-js2xxl",
-  "version": "0.18.1",
+  "version": "0.18.2",
   "keywords": [
     "javascript",
     "csharp",
@@ -123,7 +123,8 @@
     "test/fixtures/swift-object-cases.mjs",
     "dev/verify-swift-inheritance.mjs",
     "test/fixtures/swift-inheritance-cases.mjs",
-    "test/fixtures/swift-regexp-cases.mjs"
+    "test/fixtures/swift-regexp-cases.mjs",
+    "docs/logo-readme.png"
   ],
   "scripts": {
     "project:init": "node dev/project-init.mjs",
@@ -166,7 +167,8 @@
     "verify:swift-inheritance": "node dev/verify-swift-inheritance.mjs",
     "verify:docs-examples": "node dev/verify-doc-examples.mjs",
     "docs:diff": "python dev/docs-diff.py",
-    "docs:accept": "python dev/docs-diff.py --accept"
+    "docs:accept": "python dev/docs-diff.py --accept",
+    "verify:docs-locales": "python dev/verify-doc-locales.py"
   },
   "engines": {
     "node": ">=20"

@@ -43,7 +43,7 @@ def main():
         parser.error("--accept requires --review after all active translations have been checked")
     config = json.loads((DOCS / "languages.json").read_text(encoding="utf-8"))
     records = []
-    specifications = [(name, DOCS / name, "", extension, config["active"])
+    specifications = [(name, DOCS / name, "", extension, config.get("initActive", config["active"]) if name == "project-init" else config["active"])
                       for name, extension in [("readme", "md"), ("handbook", "docx"), ("project-init", "md")]]
     for source in sorted((DOCS / "planning").glob("*.de-DE.src.md")):
         topic = source.name.removesuffix(".de-DE.src.md")

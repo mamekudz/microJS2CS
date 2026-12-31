@@ -33,7 +33,7 @@ NASBU is a mirror: a later real run will remove already mirrored `build` data af
 
 The German source is authoritative: `dev/docs/readme/de-DE.src.md`, `dev/docs/handbook/de-DE.src.docx` and `dev/docs/project-init/de-DE.src.md`. Technical guides use `<topic>.de-DE.src.md` under `dev/docs/planning`. Do not edit generated files directly.
 
-As in µGulp, eight locales are planned: de-DE, en-US, es-ES, fr-FR, ru-RU, ja-JP, ko-KR and zh-CN. README, handbook and initialization guide currently have German/English versions; technical guides are initially German. Other locales require an initial translation before activation.
+As in µGulp, eight locales are planned: de-DE, en-US, es-ES, fr-FR, ru-RU, ja-JP, ko-KR and zh-CN. README and handbook are available in all eight languages. The initialization guide remains German/English; technical guides are initially German. Their other locales require an initial translation before activation.
 
 `npm run docs:diff` reports changes against the last reviewed German baseline and missing translations in `build/documentation-diff.json`. Update existing translations using these differences; the report does not translate automatically. Word comparisons include paragraph text and styles; changed file hashes also flag changes such as images and formatting that require visual review.
 

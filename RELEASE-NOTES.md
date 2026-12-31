@@ -1,3 +1,9 @@
+## 0.18.2 — Eight-language documentation and current reference tables
+
+Add complete README and handbook editions for all eight µGulp locales, keeping German authoritative and English first in README. Preserve executable examples and technical identifiers across translations. Use a light outline derived from the original logo alpha channel for readable README branding on dark backgrounds.
+
+Replace historical version headings and unpublished-status text with feature-based guidance. Replace the old 0.1.0 reference column with current C# text-API mappings, explicit unsupported forms and external-library requirements. The older ConvertMethod function API is distinguished from ConvertMethodSource. Converter/runtime code is unchanged.
+
 ## 0.18.1 — Documentation, executable examples and translation workflow
 
 Rebuild the package overview with a shared logo, language navigation and complete English/German sections. Replace duplicated historical fragments with links to the release history. Add executable C#, Swift, WebAssembly, encrypted-byte and plaintext-user-file examples, with five practical recipes in both manuals. German source files and reviewed baselines drive differential translation reports for README, handbook, initialization guide and existing German technical guides. README, handbook and initialization guide are available in German and English, with English displayed first in README; technical guides remain German. All eight µGulp locales are configured for later translation. Converter and runtime code are unchanged from 0.18.0.

@@ -2,7 +2,13 @@
   "source": "de-DE",
   "active": [
     "en-US",
-    "de-DE"
+    "de-DE",
+    "es-ES",
+    "fr-FR",
+    "ru-RU",
+    "ja-JP",
+    "ko-KR",
+    "zh-CN"
   ],
   "planned": [
     "en-US",
@@ -35,6 +41,10 @@
     "zh-CN": "zh"
   },
   "planningActive": [
+    "de-DE"
+  ],
+  "initActive": [
+    "en-US",
     "de-DE"
   ]
 }

@@ -1,12 +1,12 @@
 {
-  "sourceSHA256": "47a8420605c9973bc4e66826f58b2f7f079cc07093faac296babdb17b1d38341",
-  "review": "0.18.1: German/English README and init guide checked; handbook chapter 33 and DE/EN layouts reviewed; executable examples passed. Existing German technical guides establish initial baselines only; translations pending. Markdown hashes normalize platform line endings.",
+  "sourceSHA256": "826aa296dc0799cfe05fcf4b6316ddb9cb46db63e13840df8a0a70f04cd9ac5f",
+  "review": "Eight-locale README/manual review: feature-based headings, current C# reference checked by compilation/execution, preserved code and command identifiers, corrected inline examples, PDF overview and detailed layout checks. Machine-assisted translations reviewed technically; no independent native-language certification. Init remains DE/EN; technical guides unchanged.",
   "activeLocales": [
     "en-US",
     "de-DE"
   ],
   "translations": {
-    "en-US": "912aef231e14223d0f42902d0c03dbe5102d4e12c418ae0b7930d098dbc9b6b1",
-    "de-DE": "47a8420605c9973bc4e66826f58b2f7f079cc07093faac296babdb17b1d38341"
+    "en-US": "d32fecaa909e9f11df4dbe89908c9d114aab5a2886bdf9181878126b736d4348",
+    "de-DE": "826aa296dc0799cfe05fcf4b6316ddb9cb46db63e13840df8a0a70f04cd9ac5f"
   }
 }
