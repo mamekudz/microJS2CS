@@ -9,6 +9,7 @@ import { EmitJavaClass } from "./backends/java-class.mjs";
 
 /** Lower a µVary class artifact. Composition and qualified method ownership stay with µVary. */
 export function ConvertClass(_artifact, _options = {}) {
+    if (['python','kotlin','go'].includes(_options.target)) Fail('PORTABLE_SCALAR_PROFILE', 'Class output is not implemented for ' + _options.target);
     if (_artifact?.preparedTarget && _artifact.preparedTarget !== _options.target) Fail("PREPARED_TARGET_MISMATCH");
     const swift = _options.target === "swift";
     if (swift && _artifact?.plan) Fail("SWIFT_CLASS_COMPOSITION_UNSUPPORTED");

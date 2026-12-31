@@ -69,6 +69,33 @@
         "PrepareClassArtifact target swift preserves class definitions; initialize Statics in declaration order when module initialization order is observable",
         "RegExp: g/i/m/s/y; i ASCII-only; pattern 256 UTF16 units, 32 captures/nesting, explicit repeat 256; search work 100000/depth 256. No u/v/d, lookarounds, backreferences, named groups, replaceAll, species or exec overrides."
       ]
+    },
+    "python": {
+      "implemented": true,
+      "profile": "pure-scalar",
+      "runtime": "src/runtime/python/mu_scalar.py",
+      "nativeGate": "verify:portable-scalar",
+      "limitations": [
+        "No arrays, strings, classes, closures, mutation or module linking in this development slice"
+      ]
+    },
+    "kotlin": {
+      "implemented": true,
+      "profile": "pure-scalar",
+      "runtime": "src/runtime/kotlin/MuScalar.kt",
+      "nativeGate": "verify:portable-scalar",
+      "limitations": [
+        "No arrays, strings, classes, closures, mutation or module linking in this development slice"
+      ]
+    },
+    "go": {
+      "implemented": true,
+      "profile": "pure-scalar",
+      "runtime": "src/runtime/go/mu_scalar.go",
+      "nativeGate": "verify:portable-scalar",
+      "limitations": [
+        "No arrays, strings, classes, closures, mutation or module linking in this development slice"
+      ]
     }
   },
   "sharedCore012": {
@@ -89,10 +116,7 @@
     ]
   },
   "planned": {
-    "kotlin": "Direct emitter and Kotlin Native not implemented; JVM binding available in bindings013",
-    "python": "Direct emitter and binary distribution not implemented; native Rust binding available in bindings013",
-    "typescript": "TypeScript input frontend remains separate; API declarations available in bindings013",
-    "go": "new emitter after Swift and concrete server consumer"
+    "typescript": "Direct TypeScript output pending; checked scalar TypeScript input available through /compiler."
   },
   "notImplied": [
     "DOM or rendering adapters",
@@ -281,5 +305,9 @@
       "swift": "not-verified",
       "scope": "Requires macOS/iOS SDKs and real device acceptance; Linux gate is not Apple acceptance"
     }
+  },
+  "inputs100": {
+    "javascript": "Annotated function declarations",
+    "typescript": "Checked number/boolean functions with inferred locals and returns; aliases/interfaces retained in analysis; broader typed language forms pending"
   }
 }

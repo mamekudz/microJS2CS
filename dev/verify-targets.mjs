@@ -5,6 +5,7 @@ import { resolve, join } from 'node:path';
 
 // Every selected group must actually execute; unavailable compilers are failures.
 const groups = {
+    'portable-scalar': ['verify-portable-scalar.mjs'],
     rust: ['verify-rust-all.mjs'],
     java: ['verify-java.mjs'],
     native: ['verify-native-core.mjs'],

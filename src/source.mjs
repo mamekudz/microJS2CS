@@ -9,6 +9,10 @@ import { EmitPureCs, EmitPureCpp } from "./backends/pure.mjs";
 import { EmitPureRust } from "./backends/rust.mjs";
 import { EmitRustCompatibility } from "./backends/rust-compat.mjs";
 import { EmitJava } from "./backends/java.mjs";
+import { EmitPortableScalar } from './backends/portable-scalar.mjs';
+import { LanguageRegistry } from './languages.mjs';
+
+const NATIVE_VARIANT_TAGS = new Set([...LanguageRegistry.filter(l => l.id !== 'javascript').map(l => l.tag), 'UCS', 'WASM']);
 
 export function Fail(_code, _detail = "") {
     const message = typeof String.prototype.i18xTrans === "function"
@@ -52,7 +56,7 @@ export function SelectSource(_source, _variants = ["UCS"]) {
             const tags = tag[4].split(",").map(s => s.trim());
             const match = tag[3] === "ANY" ? tags.some(t => _variants.includes(t)) : tags.every(t => _variants.includes(t));
             active = tag[2] === "ONLY" ? match : !match;
-            native = tags.some(t => ["CS", "UCS", "CPP", "RUST", "WASM", "JAVA", "SWIFT"].includes(t)) && !tags.some(t => ["JS", "WJS"].includes(t));
+            native = tags.some(t => NATIVE_VARIANT_TAGS.has(t)) && !tags.some(t => ["JS", "WJS"].includes(t));
         } else if (/^\s*\/\/@END(?:\*\/)?\s*$/.test(line)) {
             if (!block || (line.trim().endsWith("*/") !== (block === "/*"))) Fail("INVALID_END");
             Flush(); block = null; active = true; native = false;
@@ -86,13 +90,14 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
     const rust = ["rust", "wasm"].includes(_context.target);
     const java = _context.target === "java";
     const swift = _context.target === "swift";
-    if (_context.target && !["cs", "cpp", "rust", "wasm", "java", "swift"].includes(_context.target)) Fail("UNSUPPORTED_TARGET", _context.target);
+    const portable = ['python', 'kotlin', 'go'].includes(_context.target);
+    if (_context.target && !["cs", "cpp", "rust", "wasm", "java", "swift", "python", "kotlin", "go"].includes(_context.target)) Fail("UNSUPPORTED_TARGET", _context.target);
     if (java && /^\s*\/\*@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*(?:UCS|CS|CPP|RUST|WASM)/m.test(_source) && !/@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*JAVA/.test(_source)) Fail("MISSING_JAVA_VARIANT");
     if (rust && /^\s*\/\*@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*(?:UCS|CS|CPP)/m.test(_source) && !/@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*(?:RUST|WASM)/.test(_source)) Fail("MISSING_RUST_VARIANT");
     const TargetType = type => cpp ? CppType(type, _context) : Type(type);
     if (cpp && /@ONLY_(?:ANY|ALL)_OF:[^\n]*(?:UCS|CS)/.test(_source) && !/@ONLY_(?:ANY|ALL)_OF:[^\n]*CPP/.test(_source)) Fail("MISSING_CPP_VARIANT");
     if (swift && /@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:/.test(_source)) Fail("SWIFT_VARIANTS_UNSUPPORTED");
-    const selected = SelectSource(_source, _context.variants ?? (swift ? ["SWIFT"] : java ? ["JAVA"] : rust ? (_context.target === "wasm" ? ["RUST", "WASM"] : ["RUST"]) : cpp ? ["CPP"] : ["UCS"]));
+    const selected = SelectSource(_source, _context.variants ?? (portable ? [_context.target.toUpperCase()] : swift ? ["SWIFT"] : java ? ["JAVA"] : rust ? (_context.target === "wasm" ? ["RUST", "WASM"] : ["RUST"]) : cpp ? ["CPP"] : ["UCS"]));
     const source = "(" + selected.source + "\n)";
     const comments = [];
     let node;
@@ -136,6 +141,12 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
         types.set(id.name, type);
         return { name: Name(id.name), type, value: p.type === "AssignmentPattern" ? p.right : null };
     });
+    if (portable) {
+        if (_context.referenceCompatibility || selected.raw.size || Object.keys(metadata.casts).length) Fail('PORTABLE_SCALAR_PROFILE', _context.target);
+        const ir = BuildPureIR(node, { name: _name, parameters, result, localType: id => metadata.types[id.name] ?? Before(id), fail: Fail });
+        if (!ir) Fail('PORTABLE_SCALAR_PROFILE', _context.target + ': direct scalar profile; other forms are pending');
+        return EmitPortableScalar(ir, _context.target);
+    }
     if (_context.referenceCompatibility) {
         if (_context.target && !['cs','cpp'].includes(_context.target)) Fail('UNSUPPORTED_REFERENCE_TARGET');
         return EmitReference(node, { name: _name, source, before: Before, metadata, parameters, result, fail: Fail, context: _context, raw: selected.raw });

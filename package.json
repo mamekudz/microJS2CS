@@ -1,6 +1,6 @@
 {
   "name": "gulp-mu-js2xxl",
-  "version": "0.18.2",
+  "version": "1.0.0",
   "keywords": [
     "javascript",
     "csharp",
@@ -52,6 +52,14 @@
     "./bindings": {
       "types": "./src/bindings.d.mts",
       "default": "./src/bindings.mjs"
+    },
+    "./compiler": {
+      "types": "./src/compiler/index.d.mts",
+      "default": "./src/compiler/index.mjs"
+    },
+    "./languages": {
+      "types": "./src/languages.d.mts",
+      "default": "./src/languages.mjs"
     }
   },
   "files": [
@@ -124,7 +132,9 @@
     "dev/verify-swift-inheritance.mjs",
     "test/fixtures/swift-inheritance-cases.mjs",
     "test/fixtures/swift-regexp-cases.mjs",
-    "docs/logo-readme.png"
+    "docs/logo-readme.png",
+    "dev/verify-portable-scalar.mjs",
+    "test/fixtures/portable-scalar-cases.mjs"
   ],
   "scripts": {
     "project:init": "node dev/project-init.mjs",
@@ -168,7 +178,9 @@
     "verify:docs-examples": "node dev/verify-doc-examples.mjs",
     "docs:diff": "python dev/docs-diff.py",
     "docs:accept": "python dev/docs-diff.py --accept",
-    "verify:docs-locales": "python dev/verify-doc-locales.py"
+    "verify:docs-locales": "python dev/verify-doc-locales.py",
+    "verify:portable-scalar": "node dev/verify-portable-scalar.mjs",
+    "verify:language-filter": "node dev/verify-language-filter.mjs"
   },
   "engines": {
     "node": ">=20"
@@ -176,15 +188,15 @@
   "devDependencies": {
     "gulp": "5.0.1",
     "gulp-mu-gulp-api": "0.3.12",
-    "gulp-mu-vary": "0.2.0",
-    "typescript": "7.1.2"
+    "gulp-mu-vary": "0.2.0"
   },
   "microgulp": {
     "ready": true,
     "gulpfile": "gulpfile.mjs"
   },
   "dependencies": {
-    "acorn": "8.19.2"
+    "acorn": "8.19.2",
+    "typescript": "7.1.2"
   },
   "license": "MIT",
   "releaseMetadata": {
@@ -193,5 +205,8 @@
     "compatibility": "COMPATIBILITY.json",
     "guide": "RELEASE-NOTES.md"
   },
-  "types": "./src/index.d.mts"
+  "types": "./src/index.d.mts",
+  "bin": {
+    "mu-js2xxl": "./src/compiler/cli.mjs"
+  }
 }

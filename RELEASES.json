@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "main": 1,
+      "minor": 0,
+      "revision": 0,
+      "date": "2026-12-31 09:35",
+      "beta": false,
+      "info": [
+        "Begin the unreleased 1.0.0 compiler workstream: typed source frontends and direct source emitters remain subject to the full acceptance matrix.<context=\"release info\"/>",
+        "Add checked scalar TypeScript input, direct scalar Python/Kotlin/Go printers, compiler and language registry entry points, and executable cross-language regression gates; broader 1.0.0 acceptance remains pending.<context=\"release info\"/>"
+      ]
+    },
+    {
       "main": 0,
       "minor": 18,
       "revision": 2,

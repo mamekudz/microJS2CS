@@ -1,3 +1,13 @@
+## Compiler-Ausbau in Entwicklung
+
+Der unveröffentlichte Zyklus 1.0.0 ersetzt die frühere Gleichsetzung von Bindings
+mit direkten Sprachausgaben. Ein geprüftes skalares TypeScript-Frontend und direkte
+skalare Python-/Kotlin-/Go-Emitter sind begonnen. Gemeinsame Sprach-IDs und der
+Build-Filter-Adapter sind ergänzt. Die vollständige Zielmatrix, breitere Typ-/Sprach-IR,
+Module, Klassen-/Collection-Parität und die achtsprachige Gesamtdokumentation sind
+weiter verbindliche offene Abnahmearbeiten. [Aktueller Entwicklungsvertrag](docs/compiler/compiler-foundation.de-DE.md).
+Die folgenden versionierten Einträge sind die historische Ausbaufolge.
+
 ## 0.18.0: Direkte Swift-RegExp
 
 Begrenzte UTF-16-Engine und String-Fallbacks implementiert. [Vertrag](docs/compiler/swift-regexp-018.de-DE.md). Offen bleiben Unicode-RegExp, Lookarounds, Rückreferenzen, benannte Gruppen, replaceAll und vollständige Prototyp-/Species-Semantik. Keine Spieleänderung.

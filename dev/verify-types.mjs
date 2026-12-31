@@ -10,4 +10,4 @@ for(const [module,moduleResolution] of [['NodeNext','NodeNext'],['ESNext','Bundl
     writeFileSync(join(root,'tsconfig.json'),JSON.stringify({compilerOptions:{strict:true,noEmit:true,target:'ES2022',module,moduleResolution,lib:['ES2022','DOM'],skipLibCheck:false},files:['consumer.mts']},null,2));
     execFileSync(process.execPath,[join(tsRoot,metadata.bin.tsc),'-p',join(root,'tsconfig.json')],{stdio:'inherit',windowsHide:true});
 }
-console.log(JSON.stringify({status:'passed',typescript:metadata.version,resolutions:['NodeNext','Bundler'],entryPoints:7,negativeChecks:(readFileSync(join(root,'consumer.mts'),'utf8').match(/@ts-expect-error/g)??[]).length}));
+console.log(JSON.stringify({status:'passed',typescript:metadata.version,resolutions:['NodeNext','Bundler'],entryPoints:9,negativeChecks:(readFileSync(join(root,'consumer.mts'),'utf8').match(/@ts-expect-error/g)??[]).length}));
