@@ -57,5 +57,5 @@ test('Swift emits all four RegExp protocol symbols and calls',()=>{
   const output=ConvertMethodSource('Protocol','function()/*#value*/{return "x".'+name+'({[Symbol.'+name+']:function(){return 7;}});}',options);
   assert.match(output,new RegExp('MuScalar\\.'+name+'Symbol'));
  }
- for(const source of ['function()/*#value*/{return /x/;}','function()/*#value*/{return new RegExp("x");}'])assert.throws(()=>ConvertMethodSource('Unsupported',source,options),SyntaxError);
+ for(const source of ['function()/*#value*/{return /x/u;}','function()/*#value*/{return new RegExp("x","g",1);}'])assert.throws(()=>ConvertMethodSource('Unsupported',source,options),SyntaxError);
 });

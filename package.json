@@ -1,6 +1,6 @@
 {
   "name": "gulp-mu-js2xxl",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "keywords": [
     "javascript",
     "csharp",
@@ -122,9 +122,12 @@
     "dev/verify-swift-objects.mjs",
     "test/fixtures/swift-object-cases.mjs",
     "dev/verify-swift-inheritance.mjs",
-    "test/fixtures/swift-inheritance-cases.mjs"
+    "test/fixtures/swift-inheritance-cases.mjs",
+    "test/fixtures/swift-regexp-cases.mjs"
   ],
   "scripts": {
+    "project:init": "node dev/project-init.mjs",
+    "project:doctor": "node dev/project-init.mjs --check",
     "test": "node --test test/*.test.mjs",
     "verify:examples": "node dev/verify-examples.mjs",
     "verify:ir": "node dev/verify-ir.mjs",
@@ -137,7 +140,6 @@
     "docs:planning": "node dev/planning-docs.mjs",
     "docs:manual": "gulp docs:manual",
     "demo": "gulp demo:build",
-    "backup:nas": "gulp backup:nas",
     "verify:numeric-native": "node dev/verify-numeric-native.mjs",
     "verify:array-parameters": "node dev/verify-array-parameters.mjs",
     "verify:collection-references": "node dev/verify-collection-references.mjs",

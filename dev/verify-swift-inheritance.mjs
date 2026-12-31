@@ -1,3 +1,4 @@
+import {regexpReasons} from '../test/fixtures/swift-regexp-cases.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync, copyFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -18,7 +19,7 @@ const run=(exe,args)=>{
 const fixtures=Object.fromEntries(Object.entries(methods).map(([name,s])=>[name,Function(Object.values(classes).join('\n')+';return ('+s+')')()]));
 const rows=calls.map(([name,args])=>({name,args:args.map(a=>Encode(a)),expected:Encode(fixtures[name](...args))}));
 writeFileSync(join(root,'oracle.json'),JSON.stringify(rows));copyFileSync(SwiftRuntimeSource,join(root,'MuScalar.swift'));
-const host={CreateProtocolOwner:'function()/*#value*/{return new CustomIterable();}',CreatePrivateLifetime:'function()/*#value*/{const /*#value*/a=new FieldsChild();return a.Reader();}',Mutate:'function(/*#value[]*/a)/*#value[]*/{a.push("x");return a;}',Echo:'function(/*#string*/s)/*#string*/{return s;}',CreateLifetime:'function()/*#value*/{const /*#value*/a=new Grand(2);return a.Keep();}'};
+const host={CreateRegexIterator:'function()/*#value*/{return "aba".matchAll(/a/g);}',CreateProtocolOwner:'function()/*#value*/{return new CustomIterable();}',CreatePrivateLifetime:'function()/*#value*/{const /*#value*/a=new FieldsChild();return a.Reader();}',Mutate:'function(/*#value[]*/a)/*#value[]*/{a.push("x");return a;}',Echo:'function(/*#string*/s)/*#string*/{return s;}',CreateLifetime:'function()/*#value*/{const /*#value*/a=new Grand(2);return a.Keep();}'};
 const classSource=Object.values(classes).map(source=>ConvertClass(PrepareClassArtifact(source,{types:/^class (Base|Counter|TypedFields) /.test(source)?{n:"double"}:{},bases:classes,target:"swift"}),{target:'swift',swiftInstanceTypes:Object.keys(classes)})).join('\n');
 writeFileSync(join(root,'Generated.swift'),classSource+Object.entries({...methods,...runtimeRejected,...host}).map(([name,source])=>ConvertMethodSource(name,source,{target:'swift',swiftInstanceTypes:Object.keys(classes)})).join('\n'));
 for(const source of rejected)assert.throws(()=>ConvertMethodSource('Probe',source,{target:'swift',swiftInstanceTypes:Object.keys(classes)}));
@@ -62,6 +63,7 @@ ${Object.keys(runtimeRejected).map(name=>'case "'+name+'": _ = mu_'+name+'()').j
 ${Object.keys(classes).map(name=>'_ = Mu_'+name+'.Statics').join('\n')}
 let rows = try JSONSerialization.jsonObject(with: Data(contentsOf:URL(fileURLWithPath:"oracle.json"))) as! [[String:Any]]
 for (i,row) in rows.enumerated() {
+    try Data((row["name"] as! String).utf8).write(to:URL(fileURLWithPath:"current-case.txt"))
     let inputs = row["args"] as! [Any], result: MuScalar
     switch row["name"] as! String {
 ${dispatch}
@@ -88,11 +90,17 @@ func lifetimeProbe() -> [() -> Bool] {
     guard case .reference(let privateClosure) = p, case .reference(let privateOwner) = privateClosure.values.last! else { fatalError() }
     precondition(p.call().number == 4 && p.call().number == 5)
     weak var weakPrivateClosure = privateClosure; weak var weakPrivateOwner = privateOwner
+    let regexIterator = mu_CreateRegexIterator()
+    guard case .reference(let iteratorStore) = regexIterator,
+          case .reference(let nextStore) = regexIterator.get(.text(Array("next".utf16))),
+          case .reference(let matcherStore) = nextStore.values[0] else { fatalError() }
+    weak var weakRegexIterator = iteratorStore; weak var weakRegexMatcher = matcherStore
+    _ = regexIterator.get(.text(Array("next".utf16))).call(regexIterator,[])
     let protocolIterator = mu_CreateProtocolOwner().makeIterator()
     guard case .reference(let cursorStore) = protocolIterator.owner else { fatalError() }
     weak var weakCursor = cursorStore
     precondition(protocolIterator.next()!.number == 2); protocolIterator.close()
-    return [{weakCursor == nil},{weakStore == nil},{weakMap == nil},{weakKey == nil},{weakPrivateClosure == nil},{weakPrivateOwner == nil}]
+    return [{weakRegexIterator == nil},{weakRegexMatcher == nil},{weakCursor == nil},{weakStore == nil},{weakMap == nil},{weakKey == nil},{weakPrivateClosure == nil},{weakPrivateOwner == nil}]
 }
 for _ in 0..<1000 { let checks = lifetimeProbe(); for check in checks { precondition(check()) } }
 let raw: [UInt16] = [0,0xD800,65,0xDC00,0xD83D,0xDE00]
@@ -103,7 +111,7 @@ try {
     const compiler=run(swiftc,['--version']).trim();run(swiftc,['-swift-version','6','-O','MuScalar.swift','Generated.swift','main.swift','-o','swift-check']);
     const output=run(path(join(root,'swift-check')),[]);
     run(swiftc,['-swift-version','6','-Onone','-g','MuScalar.swift','Generated.swift','main.swift','-o','swift-negative']);
-    const reasons={RegExpBadMatch:/Not callable/,RegExpBadMatchAll:/Not callable/,RegExpBadReplace:/Not callable/,RegExpBadSearch:/Not callable/,RegExpMissingGlobal:/matchAll requires global flag/,RegExpMissingFlags:/matchAll requires flags/,RegExpNoEngine:/Swift RegExp fallback/,IteratorBadNext:/Not callable/,DisabledIteratorSpread:/Not iterable/,IteratorBadHook:/Not callable/,IteratorBadObject:/Iterator method must return object/,IteratorBadResult:/Iterator result must be object/,IteratorBadClose:/Iterator return must be object/,InstanceBadHook:/Not callable/,SplitBadHook:/Not callable/,SymbolTypedValue:/Expected number/,SymbolNumber:/Cannot convert Symbol to number/,SymbolString:/Cannot convert Symbol to string/,ObjectKeyNonPrimitive:/Symbol.toPrimitive must return primitive/,ObjectKeyNonCallable:/Not callable/,ObjectKeyFailedFallback:/Cannot convert object to property key/,PrivateWrongBrand:/Private brand mismatch/,PrivateStaticBrand:/Private brand mismatch/,PrivateReadEarly:/Private brand mismatch/,PrivateWriteMethod:/Private method is not writable/,PrivateSetterOnly:/Private setter has no getter/,PrivateCycle:/Cyclic Swift/,SetterMasked:/Getter has no setter/,GetterWrite:/Getter has no setter/,StaticGetterWrite:/Getter has no setter/,InheritedFieldType:/Expected number/,StaticCycle:/Cyclic Swift/};
+    const reasons={...regexpReasons,RegExpBadMatch:/Not callable/,RegExpBadMatchAll:/Not callable/,RegExpBadReplace:/Not callable/,RegExpBadSearch:/Not callable/,RegExpMissingGlobal:/matchAll requires global flag/,RegExpMissingFlags:/matchAll requires flags/,RegExpNoEngine:/Unsupported Swift RegExp group/,IteratorBadNext:/Not callable/,DisabledIteratorSpread:/Not iterable/,IteratorBadHook:/Not callable/,IteratorBadObject:/Iterator method must return object/,IteratorBadResult:/Iterator result must be object/,IteratorBadClose:/Iterator return must be object/,InstanceBadHook:/Not callable/,SplitBadHook:/Not callable/,SymbolTypedValue:/Expected number/,SymbolNumber:/Cannot convert Symbol to number/,SymbolString:/Cannot convert Symbol to string/,ObjectKeyNonPrimitive:/Symbol.toPrimitive must return primitive/,ObjectKeyNonCallable:/Not callable/,ObjectKeyFailedFallback:/Cannot convert object to property key/,PrivateWrongBrand:/Private brand mismatch/,PrivateStaticBrand:/Private brand mismatch/,PrivateReadEarly:/Private brand mismatch/,PrivateWriteMethod:/Private method is not writable/,PrivateSetterOnly:/Private setter has no getter/,PrivateCycle:/Cyclic Swift/,SetterMasked:/Getter has no setter/,GetterWrite:/Getter has no setter/,StaticGetterWrite:/Getter has no setter/,InheritedFieldType:/Expected number/,StaticCycle:/Cyclic Swift/};
     for(const name of Object.keys(runtimeRejected))assert.throws(()=>run(path(join(root,'swift-negative')),[name]),error=>{assert.ok(error.status!==0||error.signal);writeFileSync(join(root,name+'.log'),String(error.stderr));assert.match(String(error.stderr),reasons[name]);return true;});
     const report={status:'passed',compiler,cases:rows.length,methods:Object.keys(methods).length,rejected:rejected.length,runtimeRejected:Object.keys(runtimeRejected).length,lifetimeCycles:1000,comparison:'raw UTF16, binary64 except NaN payload, holes, insertion order and reference identity',output,appleDeviceAcceptance:false};
     writeFileSync(join(root,'acceptance.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));

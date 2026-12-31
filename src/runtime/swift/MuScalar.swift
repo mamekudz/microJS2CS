@@ -167,6 +167,7 @@ public enum MuScalar {
 // Mutable containers deliberately use reference semantics, not Swift Array copies.
 // Edges are checked before mutation: this first collection profile is acyclic.
 public final class MuStore {
+    fileprivate var regex: MuRegex?
     let kind: String
     let keyType: String
     let valueType: String
@@ -281,7 +282,8 @@ extension MuScalar {
                 let hook = a.protocolMethod(key)
                 if !hook.isNullish { return hook.call(a,name == "replace" ? [self,b] : [self]) }
             }
-            fatalError("Swift RegExp fallback is not supported; provide a callable Symbol protocol")
+            if name == "replace" { return literalReplace(a,b) }
+            return MuScalar.regexp(a,name == "matchAll" ? .text(Array("g".utf16)) : .undefined).regexMethod(name,[self])
         }
         if name == "split", !a.isNullish {
             let hook = a.protocolMethod(MuScalar.splitSymbol)
@@ -345,6 +347,7 @@ extension MuScalar {
         }
     }
     public func method(_ name: String, _ args: [MuScalar]) -> MuScalar {
+        if case .reference(let store)=self,store.regex != nil,["exec","test","toString"].contains(name) {return regexMethod(name,args)}
         if case .reference(let store) = self, store.kind == "object" || store.kind == "dictionary" || store.kind == "class", hasNamedProperty(.text(Array(name.utf16))) { return get(.text(Array(name.utf16))).call(self,args) }
         if name == "call" { return call(MuScalar.arg(args,0),Array(args.dropFirst())) }
         if name == "bind" {
@@ -477,6 +480,7 @@ extension MuScalar {
         }
     }
     var primitive: MuScalar {
+        if case .reference(let store)=self,store.regex != nil {return regexMethod("toString",[])}
         switch self {
         case .reference(let store):
             if store.kind == "symbol" { return self }
@@ -616,6 +620,7 @@ extension MuScalar {
     }
     public func get(_ key: MuScalar) -> MuScalar {
         let key = key.propertyKey()
+        if case .reference(let store)=self,store.regex != nil {return regexGet(key)}
         if case .iterator = self {
             if key.sameKey(MuScalar.toStringTagSymbol) { let text = objectTag().units; return .text(Array(text.dropFirst(8).dropLast())) }
             if key.sameKey(MuScalar.iteratorSymbol) { return MuScalar.iteratorIdentity }
@@ -643,7 +648,7 @@ extension MuScalar {
         guard case .reference(let store) = self else { fatalError("Property read on non-object") }
         if store.kind == "array" {
             if name == Array("length".utf16) { return .number(Double(store.values.count)) }
-            if let i = MuScalar.index(key), i < store.values.count { return store.values[i].visible }; return .undefined
+            if let i = MuScalar.index(key) { return i < store.values.count ? store.values[i].visible : .undefined }; return getWithReceiver(key,self)
         }
         if store.kind == "map" || store.kind == "set" {
             return name == Array("size".utf16) ? .number(Double(store.entries.filter(\.active).count)) : .undefined
@@ -653,6 +658,10 @@ extension MuScalar {
     @discardableResult public func put(_ key: MuScalar, _ value: MuScalar) -> MuScalar {
         let key = key.propertyKey()
         guard case .reference(let store) = self else { fatalError("Property write on non-object") }
+        if store.regex != nil {
+            precondition(!key.isSymbol && key.units == Array("lastIndex".utf16),"Swift RegExp property is read-only or unsupported")
+            regexIndex=value;return value
+        }
         if key.isSymbol { return putSymbol(key,value) }
         if store.kind == "array" {
             if key.units == Array("length".utf16) {
@@ -661,7 +670,11 @@ extension MuScalar {
                 if count < store.values.count { store.values.removeLast(store.values.count-count) }
                 else { store.values.append(contentsOf:Array(repeating:.hole,count:count-store.values.count)) }; return value
             }
-            guard let i = MuScalar.index(key) else { fatalError("Array index required") }
+            guard let i = MuScalar.index(key) else {
+                store.checkEdge(value)
+                if let at=store.entry(key){store.entries[at].value=value}else{MuScalar.bounded(store.entries.count+1);store.entries.append((key,value,true))}
+                return value
+            }
             MuScalar.bounded(i+1); let checked = value.checked(store.valueType); store.checkEdge(checked)
             if i >= store.values.count { store.values.append(contentsOf:Array(repeating:.hole,count:i+1-store.values.count)) }
             store.values[i] = checked; return value
@@ -682,12 +695,14 @@ extension MuScalar {
     }
     public func hasOwn(_ key: MuScalar) -> Bool {
         let key = key.propertyKey()
+        if case .reference(let store)=self,store.regex != nil {return !key.isSymbol && key.units == Array("lastIndex".utf16)}
         if key.isSymbol { guard case .reference(let store) = self, ["object","dictionary","class","array"].contains(store.kind) else { return false }; return store.entry(key) != nil || store.getters.contains { $0.key.sameKey(key) } || store.setters.contains { $0.key.sameKey(key) } || store.methodsAreOwn && store.methods.contains { $0.key.sameKey(key) } }
         if case .text(let units) = self { return key.units == Array("length".utf16) || (MuScalar.index(key).map { $0 < units.count } ?? false) }
         guard case .reference(let store) = self else { fatalError("Expected object") }
         if store.kind == "array" {
             if key.units == Array("length".utf16) { return true }
-            guard let i = MuScalar.index(key), i < store.values.count else { return false }
+            guard let i = MuScalar.index(key) else {return store.entry(key) != nil}
+            guard i < store.values.count else {return false}
             if case .hole = store.values[i] { return false }; return true
         }
         return (store.kind == "dictionary" || store.kind == "object" || store.kind == "class") && (store.entry(.text(key.units)) != nil || store.setters.contains { $0.key.sameKey(key) } || store.getters.contains { $0.key.sameKey(key) } || (store.methodsAreOwn && store.methods.contains { $0.key.sameKey(key) }))
@@ -695,9 +710,11 @@ extension MuScalar {
     public func deleteProperty(_ key: MuScalar) -> MuScalar {
         let key = key.propertyKey()
         guard case .reference(let store) = self else { fatalError("Expected object") }
+        if store.regex != nil {precondition(!key.isSymbol && key.units == Array("lastIndex".utf16),"Swift RegExp property deletion unsupported");fatalError("Swift RegExp lastIndex is not configurable")}
         if store.kind == "array" && !key.isSymbol {
             if key.units == Array("length".utf16) { return .boolean(false) }
-            if let i = MuScalar.index(key), i < store.values.count { store.values[i] = .hole }
+            if let i = MuScalar.index(key) {if i < store.values.count {store.values[i] = .hole}}
+            else if let i=store.entry(key){store.entries[i] = (.undefined,.undefined,false)}
         } else if store.kind == "dictionary" || store.kind == "object" || store.kind == "class" || store.kind == "array", let i = store.entry(key) { store.entries[i] = (.undefined,.undefined,false) }
         store.propertyOrder.removeAll { $0.sameKey(key) }
         store.setters.removeAll { $0.key.sameKey(key) }; store.getters.removeAll { $0.key.sameKey(key) }; if store.methodsAreOwn { store.methods.removeAll { $0.key.sameKey(key) } }
@@ -728,6 +745,7 @@ extension MuScalar {
         if case .text(let units) = self { keys = units.indices.map { .text(Array(String($0).utf16)) } }
         else if case .reference(let store) = self {
             if store.kind == "array" { keys = store.values.indices.filter { if case .hole = store.values[$0] { return false }; return true }.map { .text(Array(String($0).utf16)) } }
+            if store.kind == "array" {keys += store.entries.filter{$0.active && !$0.key.isSymbol}.map(\.key)}
             if store.kind == "dictionary" || store.kind == "object" || store.kind == "class" {
                 let active = store.entries.filter { $0.active && !$0.key.isSymbol }.map(\.key)
                 keys = active.filter { MuScalar.index($0) != nil }.sorted { MuScalar.index($0)! < MuScalar.index($1)! } + active.filter { MuScalar.index($0) == nil }
@@ -938,6 +956,7 @@ extension MuScalar {
         return .dictionary([(.text(Array("value".utf16)),value ?? .undefined),(.text(Array("done".utf16)),.boolean(value == nil))])
     }
     func protocolMethod(_ key: MuScalar) -> MuScalar {
+        if case .reference(let store)=self,store.regex != nil {return regexGet(key)}
         if case .reference(let store) = self, ["object","dictionary","class","array"].contains(store.kind) { return getWithReceiver(key,self) }
         return .undefined
     }
@@ -962,7 +981,7 @@ extension MuScalar {
         case .text: name = "String"
         case .iterator(let iterator):
             if case .reference(let store) = iterator.owner { name = store.kind == "array" ? "Array Iterator" : store.kind == "map" ? "Map Iterator" : store.kind == "set" ? "Set Iterator" : "Object" } else { name = "String Iterator" }
-        case .reference(let store): name = ["array":"Array","map":"Map","set":"Set","function":"Function","class":"Function","symbol":"Symbol"][store.kind] ?? "Object"
+        case .reference(let store): name = ["array":"Array","map":"Map","set":"Set","function":"Function","class":"Function","symbol":"Symbol","regexp":"RegExp"][store.kind] ?? "Object"
         }
         if !isPrimitive {
             let tag = protocolMethod(MuScalar.toStringTagSymbol)
@@ -991,5 +1010,324 @@ extension MuScalar {
         }
         if isPrimitive { if case .text = self {} else { return [] } }
         return iterableValues()
+    }
+}
+
+// A bounded UTF16 backtracking engine. No Foundation/ICU pattern translation.
+fileprivate indirect enum MuRegexNode {
+    case empty, unit(UInt16), any, start, end, boundary(Bool)
+    case charset([(UInt16,UInt16)], [UInt16], Bool)
+    case sequence([MuRegexNode]), choice([MuRegexNode]), capture(Int,MuRegexNode), repeatNode(MuRegexNode,Int,Int,Bool)
+    var captures: [Int] {
+        switch self {
+        case .capture(let i,let n): return [i]+n.captures
+        case .sequence(let ns),.choice(let ns): return ns.flatMap { $0.captures }
+        case .repeatNode(let n,_,_,_): return n.captures
+        default: return []
+        }
+    }
+}
+fileprivate struct MuRegexState { var position: Int; var captures: [Range<Int>?] }
+fileprivate final class MuRegexParser {
+    let source: [UInt16]; var offset=0; var count=0; var depth=0
+    init(_ source:[UInt16]) { precondition(source.count<=256,"Swift RegExp pattern limit"); self.source=source }
+    var peek: UInt16? { offset<source.count ? source[offset] : nil }
+    func take()->UInt16 { precondition(offset<source.count,"Invalid Swift RegExp pattern"); defer { offset+=1 }; return source[offset] }
+    func parse()->MuRegexNode { let n=alternatives(); precondition(offset==source.count,"Invalid Swift RegExp pattern"); return n }
+    func alternatives()->MuRegexNode {
+        depth+=1; precondition(depth<=32,"Swift RegExp nesting limit"); defer {depth-=1}
+        var choices=[sequence()]
+        while peek==124 {offset+=1;choices.append(sequence())}
+        return .choice(choices)
+    }
+    func sequence()->MuRegexNode {
+        var nodes:[MuRegexNode]=[]
+        while let c=peek,c != 41 && c != 124 {
+            var node=atom();var min=0;var max=0;var quantified=true
+            switch peek {
+            case 42: offset+=1;max=Int.max
+            case 43: offset+=1;min=1;max=Int.max
+            case 63: offset+=1;max=1
+            case 123:
+                offset+=1;min=decimal();max=min
+                if peek==44 {offset+=1;max=peek==125 ? Int.max : decimal()}
+                precondition(take()==125 && max>=min,"Invalid Swift RegExp quantifier")
+            default: quantified=false
+            }
+            if quantified {
+                switch node {case .start,.end,.boundary: fatalError("Invalid Swift RegExp quantifier");default:break}
+                let lazy=peek==63;if lazy {offset+=1};node = .repeatNode(node,min,max,lazy)
+            }
+            nodes.append(node)
+        }
+        return .sequence(nodes)
+    }
+    func decimal()->Int {
+        var n=0;let start=offset
+        while let c=peek,c>=48 && c<=57 {offset+=1;n=n*10+Int(c-48);precondition(n<=256,"Swift RegExp repetition limit")}
+        precondition(offset>start,"Invalid Swift RegExp quantifier");return n
+    }
+    func atom()->MuRegexNode {
+        switch take() {
+        case 46:return .any
+        case 94:return .start
+        case 36:return .end
+        case 40:
+            var id:Int?=nil
+            if peek==63 {offset+=1;precondition(take()==58,"Unsupported Swift RegExp group")}
+            else {count+=1;precondition(count<=32,"Swift RegExp capture limit");id=count}
+            let n=alternatives();precondition(take()==41,"Invalid Swift RegExp group");return id.map { .capture($0,n) } ?? n
+        case 91:
+            let inverse=peek==94;if inverse {offset+=1};var ranges:[(UInt16,UInt16)]=[];var kinds:[UInt16]=[]
+            while let c=peek,c != 93 {
+                let first=classAtom()
+                if peek==45 && offset+1<source.count && source[offset+1] != 93 {
+                    offset+=1;let last=classAtom()
+                    guard case .unit(let a)=first,case .unit(let b)=last,a<=b else {fatalError("Unsupported Swift RegExp class range")};ranges.append((a,b))
+                } else {switch first {case .unit(let u):ranges.append((u,u));case .charset(_,let k,_):kinds+=k;default:fatalError("Invalid Swift RegExp class")}}
+            }
+            precondition(take()==93,"Invalid Swift RegExp class");return .charset(ranges,kinds,inverse)
+        case 92:return escape(false)
+        case 42,43,63,123,125,93:fatalError("Unsupported Swift RegExp syntax")
+        default:return .unit(source[offset-1])
+        }
+    }
+    func classAtom()->MuRegexNode { let c=take();return c==92 ? escape(true) : .unit(c) }
+    func escape(_ inClass:Bool)->MuRegexNode {
+        let c=take()
+        if [100,68,115,83,119,87].contains(c) {return .charset([], [c], false)}
+        if c==98 {return inClass ? .unit(8) : .boundary(true)}
+        if c==66 && !inClass {return .boundary(false)}
+        if let value=([UInt16:UInt16](dictionaryLiteral:(110,10),(114,13),(116,9),(102,12),(118,11)))[c] {return .unit(value)}
+        if c==48 {precondition(peek==nil || !(48...57).contains(peek!),"Unsupported Swift RegExp octal escape");return .unit(0)}
+        if c==120 || c==117 {
+            var n:UInt16=0
+            for _ in 0..<(c==120 ? 2:4) {let x=take();let d=x>=48 && x<=57 ? x-48 : x>=65 && x<=70 ? x-55 : x>=97 && x<=102 ? x-87 : 99;precondition(d<16,"Invalid Swift RegExp hex escape");n=n*16+d};return .unit(n)
+        }
+        precondition(!((48...57).contains(c) || (65...90).contains(c) || (97...122).contains(c)),"Unsupported Swift RegExp escape")
+        return .unit(c)
+    }
+}
+fileprivate final class MuRegex {
+    let pattern:[UInt16];let flags:[UInt16];let root:MuRegexNode;let captureCount:Int
+    var global:Bool {flags.contains(103)};var sticky:Bool {flags.contains(121)}
+    init(_ pattern:[UInt16],_ flags:[UInt16]) {
+        precondition(Set(flags).count==flags.count && flags.allSatisfy{[103,105,109,115,121].contains($0)},"Unsupported Swift RegExp flags")
+        precondition(!flags.contains(105) || pattern.allSatisfy{$0<128},"Swift RegExp ignoreCase requires ASCII")
+        self.pattern=pattern;self.flags=[103,105,109,115,121].filter{flags.contains($0)}
+        let parser=MuRegexParser(pattern);root=parser.parse();captureCount=parser.count
+    }
+    func search(_ input:[UInt16],_ start:Int,_ sticky:Bool)->MuRegexState? {
+        precondition(!flags.contains(105) || input.allSatisfy{$0<128},"Swift RegExp ignoreCase requires ASCII")
+        guard start<=input.count else {return nil};var steps=0
+        func tick(_ depth:Int) {steps+=1;precondition(steps<=100000 && depth<=256,"Swift RegExp work limit")}
+        func folded(_ c:UInt16)->UInt16 {flags.contains(105) && c>=97 && c<=122 ? c-32:c}
+        func line(_ c:UInt16)->Bool {[10,13,0x2028,0x2029].contains(c)}
+        func word(_ c:UInt16)->Bool {(c>=65 && c<=90)||(c>=97 && c<=122)||(c>=48 && c<=57)||c==95}
+        func kind(_ k:UInt16,_ c:UInt16)->Bool {switch k {case 100:return c>=48 && c<=57;case 68:return !(c>=48 && c<=57);case 115:return MuScalar.whitespace(c);case 83:return !MuScalar.whitespace(c);case 119:return word(c);default:return !word(c)}}
+        func run(_ node:MuRegexNode,_ state:MuRegexState,_ depth:Int)->[MuRegexState] {
+            tick(depth);let p=state.position
+            func consume(_ yes:Bool)->[MuRegexState] {if !yes{return []};var n=state;n.position+=1;return [n]}
+            switch node {
+            case .empty:return [state]
+            case .unit(let c):return consume(p<input.count && folded(input[p])==folded(c))
+            case .any:return consume(p<input.count && (flags.contains(115) || !line(input[p])))
+            case .start:return p==0 || flags.contains(109) && line(input[p-1]) ? [state]:[]
+            case .end:return p==input.count || flags.contains(109) && line(input[p]) ? [state]:[]
+            case .boundary(let positive):let boundary=(p>0 && word(input[p-1])) != (p<input.count && word(input[p]));return boundary==positive ? [state]:[]
+            case .charset(let ranges,let kinds,let inverse):
+                guard p<input.count else{return []};let c=input[p]
+                let yes=ranges.contains{a,b in (c>=a && c<=b) || flags.contains(105) && ((folded(c)>=a && folded(c)<=b) || (c>=65 && c<=90 && c+32>=a && c+32<=b))} || kinds.contains{kind($0,c)}
+                return consume(yes != inverse)
+            case .sequence(let ns):
+                var states=[state]
+                for n in ns {var next:[MuRegexState]=[];for s in states {next+=run(n,s,depth+1);precondition(next.count<=100000,"Swift RegExp work limit")};states=next;if states.isEmpty {break}}
+                return states
+            case .choice(let ns):var states:[MuRegexState]=[];for n in ns {states+=run(n,state,depth+1);precondition(states.count<=100000,"Swift RegExp work limit")};return states
+            case .capture(let id,let n):return run(n,state,depth+1).map{var s=$0;s.captures[id]=p..<s.position;return s}
+            case .repeatNode(let n,let min,let max,let lazy):
+                let ids=n.captures
+                func repeatAt(_ s:MuRegexState,_ count:Int,_ d:Int)->[MuRegexState] {
+                    tick(d);var output:[MuRegexState]=[]
+                    if lazy && count>=min {output.append(s)}
+                    if count<max {
+                        var fresh=s;for i in ids {fresh.captures[i]=nil}
+                        for next in run(n,fresh,d+1) {
+                            if next.position==s.position && count>=min {continue}
+                            output+=repeatAt(next,count+1,d+1);precondition(output.count<=100000,"Swift RegExp work limit")
+                        }
+                    }
+                    if !lazy && count>=min {output.append(s)};return output
+                }
+                return repeatAt(state,0,depth+1)
+            }
+        }
+        for p in start...input.count {
+            tick(0);let state=MuRegexState(position:p,captures:Array(repeating:nil,count:captureCount+1))
+            if var result=run(root,state,0).first {result.captures[0]=p..<result.position;return result}
+            if sticky {break}
+        };return nil
+    }
+}
+
+extension MuScalar {
+    fileprivate static func regexText(_ value:MuScalar)->[UInt16] { value.propertyKey().units }
+    public static func regexp(_ pattern:MuScalar = .undefined,_ flags:MuScalar = .undefined,_ construct:Bool = true)->MuScalar {
+        var source:[UInt16];var options:[UInt16]
+        if case .reference(let store)=pattern,let regex=store.regex {
+            if !construct,case .undefined=flags {return pattern}
+            source=regex.pattern; if case .undefined=flags {options=regex.flags}else{options=regexText(flags)}
+        } else if !pattern.isPrimitive && pattern.protocolMethod(MuScalar.matchSymbol).truth {
+            let value=pattern.get(.text(Array("source".utf16)))
+            if case .undefined=value {source=[]}else{source=regexText(value)}
+            let selected:MuScalar;if case .undefined=flags {selected=pattern.get(.text(Array("flags".utf16)))}else{selected=flags}
+            if case .undefined=selected {options=[]}else{options=regexText(selected)}
+        } else {
+            if case .undefined=pattern {source=[]}else{source=regexText(pattern)}
+            if case .undefined=flags {options=[]}else{options=regexText(flags)}
+        }
+        let store=MuStore("regexp","string","value");store.regex=MuRegex(source,options);store.values=[.number(0)];return .reference(store)
+    }
+    fileprivate var regex:MuRegex {guard case .reference(let store)=self,let regex=store.regex else{fatalError("Expected Swift RegExp")};return regex}
+    fileprivate var regexIndex:MuScalar {
+        get {guard case .reference(let store)=self,store.regex != nil else{fatalError("Expected Swift RegExp")};return store.values[0]}
+        nonmutating set {guard case .reference(let store)=self,store.regex != nil else{fatalError("Expected Swift RegExp")};store.checkEdge(newValue);store.values[0]=newValue}
+    }
+    fileprivate func regexSource()->[UInt16] {
+        if regex.pattern.isEmpty{return Array("(?:)".utf16)}
+        var out:[UInt16]=[];var escaped=false
+        for c in regex.pattern {
+            if escaped && [10,13,0x2028,0x2029].contains(c) {out.removeLast()}
+            if c==47 && !escaped {out.append(92)}
+            if c==10 {out+=Array("\\n".utf16)}else if c==13 {out+=Array("\\r".utf16)}else if c==0x2028 {out+=Array("\\u2028".utf16)}else if c==0x2029 {out+=Array("\\u2029".utf16)}else{out.append(c)}
+            escaped=c==92 && !escaped
+        };return out
+    }
+    fileprivate func regexGet(_ key:MuScalar)->MuScalar {
+        for (symbol,method) in [(MuScalar.matchSymbol,"match"),(MuScalar.matchAllSymbol,"matchAll"),(MuScalar.searchSymbol,"search"),(MuScalar.replaceSymbol,"replace"),(MuScalar.splitSymbol,"split")] {
+            if key.sameKey(symbol){return MuScalar.regexHooks[method]!}
+        }
+        if key.isSymbol{return .undefined}
+        switch String(decoding:key.units,as:UTF16.self) {
+        case "lastIndex":return regexIndex
+        case "source":return .text(regexSource())
+        case "flags":return .text(regex.flags)
+        case "global":return .boolean(regex.global)
+        case "sticky":return .boolean(regex.sticky)
+        case "ignoreCase":return .boolean(regex.flags.contains(105))
+        case "multiline":return .boolean(regex.flags.contains(109))
+        case "dotAll":return .boolean(regex.flags.contains(115))
+        case "unicode","unicodeSets","hasIndices":return .boolean(false)
+        case "exec","test","toString":return MuScalar.regexHooks[String(decoding:key.units,as:UTF16.self)]!
+        default:return .undefined
+        }
+    }
+    nonisolated(unsafe) fileprivate static let regexHooks:[String:MuScalar]=Dictionary(uniqueKeysWithValues:["match","matchAll","search","replace","split","exec","test","toString"].map { name in
+        (name,MuScalar.function([]){_,receiver,args in receiver.regexMethod(name,args)})
+    })
+    fileprivate func regexExec(_ input:[UInt16])->MuScalar {
+        let r=regex;let stateful=r.global || r.sticky
+        precondition(regexIndex.isPrimitive,"Swift RegExp lastIndex requires a primitive");let numeric=regexIndex.number
+        let index=numeric.isNaN || numeric<=0 ? 0 : min(numeric.rounded(.towardZero),9007199254740991)
+        if stateful && index>Double(input.count) {regexIndex = .number(0);return .null}
+        guard let match=r.search(input,stateful ? Int(index):0,r.sticky) else {if stateful{regexIndex = .number(0)};return .null}
+        if stateful {regexIndex = .number(Double(match.position))}
+        let values=match.captures.map { range -> MuScalar in range.map{.text(Array(input[$0]))} ?? .undefined }
+        let result=MuScalar.array(values)
+        if case .reference(let store)=result {store.entries=[(.text(Array("index".utf16)),.number(Double(match.captures[0]!.lowerBound)),true),(.text(Array("input".utf16)),.text(input),true),(.text(Array("groups".utf16)),.undefined,true)]}
+        return result
+    }
+    fileprivate func regexMethod(_ name:String,_ args:[MuScalar])->MuScalar {
+        if name=="toString" {return .text([47]+regexSource()+[47]+regex.flags)}
+        let input=MuScalar.regexText(MuScalar.arg(args,0));let r=regex
+        if name=="exec" {return regexExec(input)}
+        if name=="test" {return .boolean(!regexExec(input).isNullish)}
+        if name=="search" {let saved=regexIndex;regexIndex = .number(0);let found=regexExec(input);regexIndex=saved;return found.isNullish ? .number(-1):found.get(.text(Array("index".utf16)))}
+        if name=="matchAll" {
+            precondition(regexIndex.isPrimitive,"Swift RegExp lastIndex requires a primitive");let copy=MuScalar.regexp(self);let n=regexIndex.number;copy.regexIndex = .number(n.isNaN || n<=0 ? 0 : min(n.rounded(.towardZero),9007199254740991))
+            let done=MuScalar.cell(.boolean(false))
+            let next=MuScalar.function([copy,.text(input),done]){env,_,_ in
+                var value:MuScalar = .undefined
+                if !env[2].cellValue.truth {
+                    value=env[0].regexExec(env[1].units)
+                    if value.isNullish {env[2].cellValue = .boolean(true);value = .undefined}
+                    else if !env[0].regex.global {env[2].cellValue = .boolean(true)}
+                    else if value.get(.number(0)).units.isEmpty {env[0].regexIndex = .number(env[0].regexIndex.number+1)}
+                    if !value.isNullish {return .dictionary([(.text(Array("value".utf16)),value),(.text(Array("done".utf16)),.boolean(false))])}
+                }
+                return .dictionary([(.text(Array("value".utf16)),.undefined),(.text(Array("done".utf16)),.boolean(true))])
+            }
+            return .dictionary([(.text(Array("next".utf16)),next),(MuScalar.iteratorSymbol,MuScalar.function([]){_,receiver,_ in receiver}),(MuScalar.toStringTagSymbol,.text(Array("RegExp String Iterator".utf16)))])
+        }
+        if name=="split" {
+            let limit=MuScalar.arg(args,1);let maxCount:Int
+            if case .undefined=limit {maxCount=MuScalar.collectionLimit}else{maxCount=min(Int(MuScalar.uint32(limit.number)),MuScalar.collectionLimit)}
+            if maxCount==0{return .array([])}
+            let splitter=MuScalar.regexp(self,.text(r.flags.contains(121) ? r.flags:r.flags+[121]))
+            if input.isEmpty{return .array(splitter.regexExec(input).isNullish ? [.text([])]:[])}
+            var p=0;var q=0;var output:[MuScalar]=[]
+            while q<input.count {
+                splitter.regexIndex = .number(Double(q));let result=splitter.regexExec(input)
+                if result.isNullish {q+=1;continue}
+                let end=Int(splitter.regexIndex.number)
+                if end==p {q+=1;continue}
+                output.append(.text(Array(input[p..<q])));if output.count==maxCount{return .array(output)}
+                if case .reference(let store)=result {for capture in store.values.dropFirst(){output.append(capture);if output.count==maxCount{return .array(output)}}}
+                p=end;q=p
+            }
+            output.append(.text(Array(input[p...])));return .array(output)
+        }
+        if name=="match" && !r.global {return regexExec(input)}
+        let replacement=MuScalar.arg(args,1)
+        let callable:Bool;if case .reference(let store)=replacement,store.kind=="function" {callable=true}else{callable=false}
+        // Coerce a non-callable replacement before executing any match.
+        let template=name=="replace" && !callable ? MuScalar.regexText(replacement):[]
+        if r.global {regexIndex = .number(0)}
+        var matches:[MuScalar]=[]
+        repeat {
+            let match=regexExec(input);if match.isNullish{break};matches.append(match);MuScalar.bounded(matches.count)
+            if !r.global{break}
+            if match.get(.number(0)).units.isEmpty {regexIndex = .number(regexIndex.number+1)}
+        }while true
+        if name=="match" {return matches.isEmpty ? .null : .array(matches.map{$0.get(.number(0))})}
+        precondition(name=="replace","Unsupported Swift RegExp method")
+        var output:[UInt16]=[];var end=0
+        for match in matches {
+            guard case .reference(let store)=match else{fatalError()}
+            let position=Int(match.get(.text(Array("index".utf16))).number);let matched=store.values[0].units
+            let captures=Array(store.values.dropFirst())
+            output+=input[end..<position]
+            output+=callable ? MuScalar.regexText(replacement.call(.undefined,store.values+[.number(Double(position)),.text(input)])) : MuScalar.regexSubstitution(template,input,position,matched.count,captures)
+            MuScalar.bounded(output.count);end=position+matched.count
+        }
+        output+=input[end...];MuScalar.bounded(output.count);return .text(output)
+    }
+    fileprivate static func regexSubstitution(_ template:[UInt16],_ input:[UInt16],_ position:Int,_ length:Int,_ captures:[MuScalar])->[UInt16] {
+        var output:[UInt16]=[];var i=0
+        while i<template.count {
+            let c=template[i];i+=1
+            if c != 36 || i==template.count {output.append(c);continue}
+            let next=template[i]
+            switch next {
+            case 36:output.append(36);i+=1
+            case 38:output+=input[position..<(position+length)];i+=1
+            case 96:output+=input[..<position];i+=1
+            case 39:output+=input[(position+length)...];i+=1
+            case 48...57:
+                var n=Int(next-48);var count=1
+                if i+1<template.count && (48...57).contains(template[i+1]) {let two=n*10+Int(template[i+1]-48);if two>0 && two<=captures.count {n=two;count=2}}
+                if n>0 && n<=captures.count {if !captures[n-1].isNullish {output+=captures[n-1].units};i+=count}else{output.append(36)}
+            default:output.append(36)
+            };bounded(output.count)
+        };return output
+    }
+    fileprivate func literalReplace(_ search:MuScalar,_ replacement:MuScalar)->MuScalar {
+        let input=units;let needle=MuScalar.regexText(search)
+        let callable:Bool;if case .reference(let store)=replacement,store.kind=="function" {callable=true}else{callable=false}
+        let template=callable ? []:MuScalar.regexText(replacement)
+        guard needle.count<=input.count else{return self}
+        guard let position=(0...(input.count-needle.count)).first(where:{Array(input[$0..<($0+needle.count)])==needle}) else{return self}
+        let sub=callable ? MuScalar.regexText(replacement.call(.undefined,[.text(needle),.number(Double(position)),self])):MuScalar.regexSubstitution(template,input,position,needle.count,[])
+        let output=Array(input[..<position])+sub+Array(input[(position+needle.count)...]);MuScalar.bounded(output.count);return .text(output)
     }
 }

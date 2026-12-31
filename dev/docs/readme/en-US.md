@@ -1,6 +1,10 @@
+## Direct Swift RegExp and string fallbacks 0.18.0
+
+Direct Swift gains a bounded UTF-16 RegExp engine with literals/construction, captures, character classes, alternatives, quantifiers and g/i/m/s/y. Includes exec/test, lastIndex, match/matchAll/search/replace, RegExp splitting and literal string replacement. Ignore-case is ASCII-only; Unicode flags, lookarounds, backreferences, named groups and replaceAll remain unsupported. [API, limits and acceptance](docs/compiler/swift-regexp-018.de-DE.md). Install: `npm install --save-dev --save-exact gulp-mu-js2xxl@0.18.0`.
+
 ## Direct Swift classes and closures 0.17.0
 
-ConvertClass supports prepared instance classes; direct Swift methods can return closures with shared mutable captures and explicit receivers. Native comparisons cover array predicates, method binding and loop bindings. ARC remains limited to acyclic states; single inheritance, super, static members and getters are now supported; setters, static blocks, instance fields, private members, computed class keys, Symbol keys and object-to-key coercion are also supported. Synchronous iterator, hasInstance, toStringTag, isConcatSpreadable and split protocols and custom match/matchAll/replace/search hooks are evaluated. A RegExp engine and the four non-hook string fallbacks remain unsupported. [API, examples and limits](docs/compiler/swift-objects-017.de-DE.md). Package version: 0.17.0.
+ConvertClass supports prepared instance classes; direct Swift methods can return closures with shared mutable captures and explicit receivers. Native comparisons cover array predicates, method binding and loop bindings. ARC remains limited to acyclic states; single inheritance, super, static members and getters are now supported; setters, static blocks, instance fields, private members, computed class keys, Symbol keys and object-to-key coercion are also supported. Synchronous iterator, hasInstance, toStringTag, isConcatSpreadable and split protocols and custom match/matchAll/replace/search hooks are evaluated. The 0.18 extension adds an engine and fallbacks within a bounded contract. [API, examples and limits](docs/compiler/swift-objects-017.de-DE.md). Package version: 0.17.0.
 
 ## Direct Swift output 0.16.0
 
@@ -271,3 +275,7 @@ MIT, copyright (c) 2026 Meinolf Amekudzi. See [LICENSE](LICENSE).
 ## Release metadata and tested combinations
 
 See [release notes](RELEASES.json) and [migration guidance](RELEASE-NOTES.md), [exact tested combinations](COMPATIBILITY.json) and the [watcher/packaging guide](RELEASE-NOTES.md). The runtime APIs are unchanged.
+
+## Initialize the repository
+
+`npm run project:init` installs npm dependencies and downloads missing, pinned Swift/Rust/Go toolchains for Ubuntu 24.04 x86_64 (WSL on Windows). The same task appears under Maintenance in µGulp. `npm run project:doctor` checks the existing installation. See [repository initialization](https://github.com/mamekudz/microJS2XXL/blob/main/dev/PROJECT-INIT.md) for details and other compiler prerequisites. Generated data under `build` is excluded from NAS mirroring.

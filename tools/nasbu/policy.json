@@ -1,0 +1,6 @@
+{
+    "excludePaths": [
+        "build"
+    ],
+    "excludeRootSuffixes": [".tgz"]
+}

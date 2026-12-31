@@ -60,13 +60,14 @@
       "limits": [
         "raw UTF16 text; scalar or MuScalar host signatures",
         "reference arrays/List/Queue/Stack/Dictionary and ordered Map/Set; cyclic mutations rejected before storage",
-        "prepared instance classes, escaping closures and array predicates; single inheritance/static members/getters supported; setters/static blocks, instance fields, private brands, Symbol keys, object-to-key coercion and synchronous iterator/hasInstance/toStringTag/isConcatSpreadable/split and custom match/matchAll/replace/search hooks supported; no general prototypes, RegExp engine, non-hook match/matchAll/replace/search fallbacks or JSON serialization",
+        "prepared instance classes, escaping closures and array predicates; single inheritance/static members/getters supported; setters/static blocks, instance fields, private brands, Symbol keys, object-to-key coercion and synchronous iterator/hasInstance/toStringTag/isConcatSpreadable/split and custom match/matchAll/replace/search hooks supported; bounded UTF16 RegExp engine and string fallbacks included; no general prototypes or JSON serialization",
         "no parameter defaults, native variants or external calls",
         "pow/trigonometry follow platform libm; not bit-identical across hosts",
         "no Apple-device acceptance",
         "shared mutable captures and lexical/dynamic this; recursive closures and all cyclic object/capture graphs rejected",
         "no async/generators, named/local function declarations, rest/default/destructured callback parameters or native host callback ownership",
-        "PrepareClassArtifact target swift preserves class definitions; initialize Statics in declaration order when module initialization order is observable"
+        "PrepareClassArtifact target swift preserves class definitions; initialize Statics in declaration order when module initialization order is observable",
+        "RegExp: g/i/m/s/y; i ASCII-only; pattern 256 UTF16 units, 32 captures/nesting, explicit repeat 256; search work 100000/depth 256. No u/v/d, lookarounds, backreferences, named groups, replaceAll, species or exec overrides."
       ]
     }
   },

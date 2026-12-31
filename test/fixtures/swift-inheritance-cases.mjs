@@ -1,3 +1,4 @@
+import {regexpMethods,regexpRejected} from './swift-regexp-cases.mjs';
 import { classes as previousClasses } from './swift-object-cases.mjs';
 export { Encode } from './swift-collection-cases.mjs';
 export const classes = {
@@ -322,17 +323,17 @@ const bodies={
  GetterReceiverOnce:'let calls=0;const /*#value*/a=new Child(1);const /*#value*/get=()=>{calls++;return a;};return [get().score,calls,a.reads];',
  PrototypeMethods:'const /*#value*/a=new Grand(2);return [a.Dispatch(),a.Dispatch===new Base(1).Dispatch];'
 };
-export const methods=Object.fromEntries(Object.entries(bodies).map(([name,body])=>[name,'function()/*#value*/{'+body+'}']));
+export const methods={...Object.fromEntries(Object.entries(bodies).map(([name,body])=>[name,'function()/*#value*/{'+body+'}'])),...regexpMethods};
 export const calls=Object.keys(methods).map(name=>[name,[]]);
 export const rejected=['function()/*#value*/{return new Missing();}'];
-export const runtimeRejected={
+export const runtimeRejected={...regexpRejected,
 RegExpBadMatch:'function()/*#value*/{return "abc".match({[Symbol.match]:3});}',
 RegExpBadMatchAll:'function()/*#value*/{return "abc".matchAll({[Symbol.matchAll]:3});}',
 RegExpBadReplace:'function()/*#value*/{return "abc".replace({[Symbol.replace]:3});}',
 RegExpBadSearch:'function()/*#value*/{return "abc".search({[Symbol.search]:3});}',
 RegExpMissingGlobal:'function()/*#value*/{return "x".matchAll({[Symbol.match]:true,flags:"u",[Symbol.matchAll]:3});}',
 RegExpMissingFlags:'function()/*#value*/{return "x".matchAll({[Symbol.match]:true,[Symbol.matchAll]:3});}',
-RegExpNoEngine:'function()/*#value*/{return "x".match("x");}',
+RegExpNoEngine:'function()/*#value*/{return new RegExp("(?=x)");}',
 
  IteratorBadNext:'function()/*#value*/{return [...{[Symbol.iterator]:function(){return {next:4};}}];}',
  DisabledIteratorSpread:'function()/*#value*/{const /*#value*/a=[];a[Symbol.iterator]=null;return [...a];}',
