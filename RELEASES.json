@@ -3,6 +3,18 @@
     {
       "main": 0,
       "minor": 18,
+      "revision": 2,
+      "date": "2026-12-31 08:40",
+      "beta": false,
+      "info": [
+        "Add a light outline to the README logo for dark backgrounds and complete README/manual translations for all eight µGulp locales.<context=\"release info\"/>",
+        "Replace obsolete 0.1.0 handbook status tables with verified current C# text-API mappings, runtime requirements and explicit unsupported/external cases.<context=\"release info\"/>",
+        "Use feature-based handbook headings without historical release numbers, remove stale unpublished-status text and update transport and verification descriptions.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
+      "minor": 18,
       "revision": 1,
       "date": "2026-12-31 08:15",
       "beta": false,

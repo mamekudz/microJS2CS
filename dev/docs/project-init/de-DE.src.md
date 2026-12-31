@@ -35,7 +35,7 @@ NASBU spiegelt den Bestand. Ein späterer echter Lauf entfernt daher bereits ges
 
 Die deutsche Quelle ist maßgeblich: `dev/docs/readme/de-DE.src.md`, `dev/docs/handbook/de-DE.src.docx` und `dev/docs/project-init/de-DE.src.md`. Fachleitfäden liegen als `<Thema>.de-DE.src.md` unter `dev/docs/planning`. Generierte Dateien nicht direkt bearbeiten.
 
-Wie bei µGulp sind acht Sprachen vorgesehen: de-DE, en-US, es-ES, fr-FR, ru-RU, ja-JP, ko-KR und zh-CN. README, Handbuch und Init-Anleitung sind derzeit deutsch/englisch; die Fachleitfäden sind zunächst deutsch. Weitere Sprachen benötigen eine Erstübersetzung, bevor sie aktiviert werden.
+Wie bei µGulp sind acht Sprachen vorgesehen: de-DE, en-US, es-ES, fr-FR, ru-RU, ja-JP, ko-KR und zh-CN. README und Handbuch stehen in allen acht Sprachen bereit. Die Init-Anleitung bleibt deutsch/englisch; die Fachleitfäden sind zunächst deutsch. Deren weitere Sprachen benötigen eine Erstübersetzung, bevor sie aktiviert werden.
 
 `npm run docs:diff` meldet Änderungen gegenüber dem zuletzt geprüften deutschen Stand und fehlende Übersetzungen in `build/documentation-diff.json`. Bestehende Übersetzungen anhand dieser Differenzen aktualisieren; der Bericht übersetzt nicht automatisch. Bei Word-Dokumenten werden Absatztexte und Absatzstile verglichen; geänderte Dateiprüfsummen weisen zusätzlich auf Änderungen wie Bilder und Formatierung hin, die visuell geprüft werden müssen.
 
