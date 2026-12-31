@@ -1,7 +1,7 @@
 const ABI = { double: 'Double', int: 'Int32', uint: 'UInt32', bool: 'Bool', void: 'Void' };
 const binary = new Set(['+', '-', '*', '/', '%', '**', '&', '|', '^', '<<', '>>', '>>>', '<', '>', '<=', '>=', '==', '!=', '===', '!==']);
 const math = new Set(['abs', 'floor', 'ceil', 'trunc', 'round', 'sign', 'sqrt', 'sin', 'cos', 'tan', 'atan2', 'pow', 'imul', 'min', 'max']);
-const methods = new Set(['charAt', 'charCodeAt', 'codePointAt', 'at', 'slice', 'substring', 'trim', 'trimStart', 'trimEnd', 'concat', 'repeat', 'indexOf', 'lastIndexOf', 'includes', 'startsWith', 'endsWith', 'match', 'matchAll', 'replace', 'search', 'split', 'push', 'pop', 'shift', 'unshift', 'splice', 'join', 'reverse', 'fill', 'get', 'set', 'has', 'add', 'delete', 'clear', 'keys', 'values', 'entries', 'hasOwnProperty']);
+const methods = new Set(['exec', 'test', 'toString', 'charAt', 'charCodeAt', 'codePointAt', 'at', 'slice', 'substring', 'trim', 'trimStart', 'trimEnd', 'concat', 'repeat', 'indexOf', 'lastIndexOf', 'includes', 'startsWith', 'endsWith', 'match', 'matchAll', 'replace', 'search', 'split', 'push', 'pop', 'shift', 'unshift', 'splice', 'join', 'reverse', 'fill', 'get', 'set', 'has', 'add', 'delete', 'clear', 'keys', 'values', 'entries', 'hasOwnProperty']);
 const splitTypes = text => {
     let depth = 0, current = ''; const result = [];
     for (const c of text) { if (c === '<') depth++; if (c === '>') depth--; if (c === ',' && !depth) { result.push(current); current = ''; } else current += c; }
@@ -89,6 +89,10 @@ export function EmitSwift(node, { name, before, metadata, parameters, result, fa
             return 'mu_this';
         case 'ArrowFunctionExpression': case 'FunctionExpression': return closure(n);
         case 'Literal':
+            if (n.regex) {
+                if (/[^gimsy]/.test(n.regex.flags)) fail('SWIFT_REGEXP_FLAGS');
+                return 'MuScalar.regexp('+text(n.regex.pattern)+', '+text(n.regex.flags)+')';
+            }
             if (n.value === null && !n.regex && !n.bigint) return 'MuScalar.null';
             if (typeof n.value === 'string') return text(n.value);
             if (typeof n.value === 'boolean') return 'MuScalar.boolean(' + n.value + ')';
@@ -104,7 +108,7 @@ export function EmitSwift(node, { name, before, metadata, parameters, result, fa
             if (!binary.has(n.operator)) fail('SWIFT_UNSUPPORTED_OPERATOR', n.operator);
             return 'MuScalar.binary(' + quote(n.operator) + ', ' + expr(n.left) + ', ' + expr(n.right) + ')';
         case 'UnaryExpression':
-            if(n.operator==='typeof'&&n.argument.type==='Identifier'&&n.argument.name==='Symbol'&&!lookup('Symbol'))return text('function');
+            if(n.operator==='typeof'&&n.argument.type==='Identifier'&&['Symbol','RegExp'].includes(n.argument.name)&&!lookup(n.argument.name))return text('function');
             if (n.operator === 'delete' && n.argument.type === 'MemberExpression') return expr(n.argument.object) + '.deleteProperty(' + key(n.argument) + ')';
             if (n.operator === 'typeof' && n.argument.type === 'Identifier' && !lookup(n.argument.name) && !classNames.has(n.argument.name) && !['NaN', 'Infinity', 'undefined'].includes(n.argument.name)) return text('undefined');
             if (!['+', '-', '!', '~', 'typeof'].includes(n.operator)) fail('SWIFT_UNSUPPORTED_OPERATOR', n.operator);
@@ -170,11 +174,19 @@ export function EmitSwift(node, { name, before, metadata, parameters, result, fa
             return 'MuScalar.dictionary([' + pairs.join(', ') + '], ' + quote(collection[1]) + ', ' + quote(collection[2]) + ')';
         }
         case 'NewExpression':
+            if (n.callee.type==='Identifier' && n.callee.name==='RegExp' && !lookup('RegExp')) {
+                if(n.arguments.length>2 || n.arguments.some(a=>a.type==='SpreadElement'))fail('SWIFT_UNSUPPORTED_CONSTRUCTOR');
+                return 'MuScalar.regexp('+[0,1].map(i=>n.arguments[i]?expr(n.arguments[i]):'.undefined').join(', ')+', true)';
+            }
             if (n.callee.type === 'Identifier' && !lookup(n.callee.name) && classNames.has(n.callee.name)) return 'Mu_' + n.callee.name + '.New(' + args(n.arguments) + ')';
             if (n.callee.type !== 'Identifier' || lookup(n.callee.name) || !['Map', 'Set'].includes(n.callee.name) || n.arguments.length > 1 || n.arguments.some(a => a.type === 'SpreadElement')) fail('SWIFT_UNSUPPORTED_CONSTRUCTOR');
             return 'MuScalar.collection(' + quote(n.callee.name) + (n.arguments.length ? ', ' + expr(n.arguments[0]) : '') + ')';
         case 'CallExpression': {
             const c = n.callee;
+            if(c.type==='Identifier' && c.name==='RegExp' && !lookup('RegExp')) {
+                if(n.arguments.length>2 || n.arguments.some(a=>a.type==='SpreadElement'))fail('SWIFT_UNSUPPORTED_CALL');
+                return 'MuScalar.regexp('+[0,1].map(i=>n.arguments[i]?expr(n.arguments[i]):'.undefined').join(', ')+', false)';
+            }
             if(c.type==='MemberExpression'&&!c.computed&&c.property.name==='call'&&c.object.type==='MemberExpression'&&!c.object.computed&&c.object.property.name==='toString'&&c.object.object.type==='MemberExpression'&&!c.object.object.computed&&c.object.object.property.name==='prototype'&&c.object.object.object.name==='Object'&&!lookup('Object')){if(n.arguments.length!==1||n.arguments[0].type==='SpreadElement')fail('SWIFT_UNSUPPORTED_CALL');return expr(n.arguments[0])+'.objectTag()';}
 
             if(c.type==='Identifier'&&c.name==='Symbol'&&!lookup('Symbol')){if(n.arguments.length>1||n.arguments.some(a=>a.type==='SpreadElement'))fail('SWIFT_UNSUPPORTED_CALL');return 'MuScalar.symbol('+ (n.arguments.length?expr(n.arguments[0]):'.undefined')+')';}

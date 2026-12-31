@@ -1,6 +1,10 @@
+## Direkte Swift-RegExp und String-Fallbacks 0.18.0
+
+Die direkte Swift-Ausgabe erhält eine begrenzte UTF-16-RegExp-Engine mit Literalen/Konstruktor, Captures, Zeichenklassen, Alternativen, Quantifizierern und g/i/m/s/y. exec/test, lastIndex, match/matchAll/search/replace sowie RegExp-split und wörtliche String-Ersetzung sind integriert. i ist auf ASCII begrenzt; Unicode-Flags, Lookarounds, Rückreferenzen, benannte Gruppen und replaceAll bleiben offen. [API, Grenzen und Abnahme](docs/compiler/swift-regexp-018.de-DE.md). Installation: `npm install --save-dev --save-exact gulp-mu-js2xxl@0.18.0`.
+
 ## Direkte Swift-Klassen und Closures 0.17.0
 
-ConvertClass unterstützt vorbereitete Instanzklassen; direkte Swift-Methoden können Closures mit gemeinsamen veränderlichen Captures und explizitem this erzeugen. Array-Prädikate, Methodenbindung und Schleifenbindungen sind durch native Vergleiche geprüft. ARC bleibt auf azyklische Zustände begrenzt; Einfache Vererbung, super, statische Mitglieder und Getter sind jetzt enthalten; Setter, statische Blöcke, Instanzfelder, private und berechnete Mitglieder sowie Symbol-/Objektschlüssel sind ebenfalls enthalten. Synchrone Iterator-, hasInstance-, toStringTag-, isConcatSpreadable- und split-Protokolle sowie eigene match/matchAll/replace/search-Hooks werden ausgewertet. Eine RegExp-Engine und die vier String-Fallbacks ohne Hook fehlen weiterhin. [API, Beispiele und Grenzen](docs/compiler/swift-objects-017.de-DE.md). Paketversion: 0.17.0.
+ConvertClass unterstützt vorbereitete Instanzklassen; direkte Swift-Methoden können Closures mit gemeinsamen veränderlichen Captures und explizitem this erzeugen. Array-Prädikate, Methodenbindung und Schleifenbindungen sind durch native Vergleiche geprüft. ARC bleibt auf azyklische Zustände begrenzt; Einfache Vererbung, super, statische Mitglieder und Getter sind jetzt enthalten; Setter, statische Blöcke, Instanzfelder, private und berechnete Mitglieder sowie Symbol-/Objektschlüssel sind ebenfalls enthalten. Synchrone Iterator-, hasInstance-, toStringTag-, isConcatSpreadable- und split-Protokolle sowie eigene match/matchAll/replace/search-Hooks werden ausgewertet. Der 0.18-Ausbau ergänzt Engine und Fallbacks innerhalb eines begrenzten Vertrags. [API, Beispiele und Grenzen](docs/compiler/swift-objects-017.de-DE.md). Paketversion: 0.17.0.
 
 ## Direkte Swift-Ausgabe 0.16.0
 
@@ -269,3 +273,7 @@ MIT, copyright (c) 2026 Meinolf Amekudzi. See [LICENSE](LICENSE).
 ## Release-Metadaten und geprüfte Kombinationen
 
 [Release-Notizen](RELEASES.json) und [Migrationshinweise](RELEASE-NOTES.md), [exakt geprüfte Versionskombinationen](COMPATIBILITY.json) und [Wächter-/Paketierungsvertrag](RELEASE-NOTES.md). Die Laufzeit-APIs bleiben unverändert.
+
+## Repository initialisieren
+
+`npm run project:init` installiert die npm-Abhängigkeiten und lädt fehlende, fest versionierte Swift-/Rust-/Go-Toolchains für Ubuntu 24.04 x86_64 (unter Windows: WSL) nach. In µGulp steht derselbe Task unter Wartung bereit. `npm run project:doctor` prüft den vorhandenen Stand. Einzelheiten und weitere Compiler-Voraussetzungen: [Projekt-Init im Repository](https://github.com/mamekudz/microJS2XXL/blob/main/dev/PROJECT-INIT.md). Generierte Daten unter `build` werden nicht auf das NAS gespiegelt.

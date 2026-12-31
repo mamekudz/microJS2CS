@@ -1,7 +1,6 @@
 {
     "Build demo<context=\"µDisplayName\"/>": "Demo bauen",
     "Build manual<context=\"µDisplayName\"/>": "Handbuch bauen",
-    "Back up to NAS<context=\"µDisplayName\"/>": "Auf NAS sichern",
     "Show status<context=\"µDisplayName\"/>": "Status anzeigen",
     "Commit staged changes<context=\"µDisplayName\"/>": "Vorgemerkte Änderungen committen",
     "Push commits<context=\"µDisplayName\"/>": "Commits pushen",
@@ -9,5 +8,11 @@
     "Documentation<context=\"µGroup\"/>": "Dokumentation",
     "Git<context=\"µGroup\"/>": "Git",
     "Maintenance<context=\"µGroup\"/>": "Wartung",
-    "Commit message<context=\"parameter label\"/>": "Commit-Nachricht"
+    "Commit message<context=\"parameter label\"/>": "Commit-Nachricht",
+    "Mirror project to NAS V<version/><context=\"µDisplayName\"/>": "Projekt auf NAS spiegeln V<version/>",
+    "Mirror project files, including private local state, and delete obsolete destination files. Uses the shared NAS base folder.<context=\"µDescription\"/>": "Spiegelt die Projektdateien einschließlich des privaten lokalen Stands und löscht überzählige Zieldateien. Verwendet den gemeinsamen NAS-Basisordner.",
+    "NAS base folder<context=\"task parameter\"/>": "NAS-Basisordner",
+    "Preview only<context=\"task parameter\"/>": "Nur Vorschau",
+    "Initialize project V<version/><context=\"µDisplayName\"/>": "Projekt initialisieren V<version/>",
+    "Install npm dependencies and download missing pinned Swift, Rust and Go toolchains.<context=\"µDescription\"/>": "Installiert npm-Abhängigkeiten und lädt fehlende Swift-, Rust- und Go-Toolchains in festgelegten Versionen nach."
 }

@@ -1,0 +1,69 @@
+{
+  "version": "0.18.0",
+  "unitTests": 1150,
+  "targetGroups": [
+    {
+      "name": "rust",
+      "status": "passed"
+    },
+    {
+      "name": "java",
+      "status": "passed"
+    },
+    {
+      "name": "native",
+      "status": "passed"
+    },
+    {
+      "name": "bindings",
+      "status": "passed"
+    },
+    {
+      "name": "types",
+      "status": "passed"
+    },
+    {
+      "name": "swift-inheritance",
+      "status": "passed"
+    },
+    {
+      "name": "swift-objects",
+      "status": "passed"
+    },
+    {
+      "name": "swift-collections",
+      "status": "passed"
+    },
+    {
+      "name": "swift-scalar",
+      "status": "passed"
+    },
+    {
+      "name": "swift-go",
+      "status": "passed"
+    }
+  ],
+  "execution": "Generated code and native host bindings executed from an installed npm archive.",
+  "swift": {
+    "version": "6.4.4",
+    "platform": "Ubuntu 24.04 x86_64 via WSL",
+    "regexpMatrixComparisons": 392,
+    "inheritanceCases": 132,
+    "lifetimeCycles": 1000
+  },
+  "bootstrap": {
+    "swift": "6.4.4",
+    "rust": "1.100.0",
+    "go": "1.27.5",
+    "freshDownloadsAndInstallation": "passed",
+    "repeatWithoutDownload": "passed"
+  },
+  "browser": {
+    "checks": 5,
+    "platform": "Chrome on Windows"
+  },
+  "limits": [
+    "No Apple-device or full-game acceptance.",
+    "Fresh Linux Rust validates native host bindings; WASM tests use the Windows toolchain."
+  ]
+}

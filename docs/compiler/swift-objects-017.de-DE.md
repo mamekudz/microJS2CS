@@ -201,6 +201,8 @@ String.split liest Symbol.split vor dem normalen Separatorpfad, übergibt den St
 
 ## RegExp-Symbolprotokolle: match, matchAll, replace und search
 
+Dieser Abschnitt dokumentiert 0.17.0. Der [0.18-Ausbau](swift-regexp-018.de-DE.md) ergänzt die Engine und Fallbacks mit ausdrücklich begrenztem Musterumfang.
+
 Für direkte Swift-Stringreceiver sind die vier bekannten Symbole und ihre benutzerdefinierten Hooks unterstützt. Der jeweilige Hook wird einmal gelesen, mit dem Suchobjekt als this aufgerufen und sein Ergebnis unverändert zurückgegeben. match, matchAll und search übergeben den Originalstring; replace zusätzlich den unveränderten Ersatzwert, auch eine Callback-Referenz. Geerbte Methoden und Getter werden berücksichtigt. Ein nicht aufrufbarer, nicht nullischer Hook wird abgewiesen.
 
 ```js

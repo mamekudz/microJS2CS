@@ -63,12 +63,12 @@ export const runtimeRejected = {
     NullRead: 'function()/*#value*/{const /*#value[]*/a=null;return a.length;}'
 };
 export const rejected = [
-    'function()/*#value*/{return /x/;}',
+    'function()/*#value*/{return /x/u;}',
     'function()/*#value*/{return [1].flatMap(x=>[x]);}',
     'function()/*#value*/{return new WeakMap();}',
     'function()/*#value*/{return {get x(){return 1;}};}',
     'function()/*#value*/{return {__proto__:null};}',
-    'function()/*#value*/{return "x".replace(/x/,"y");}',
+    'function()/*#value*/{return "x".replaceAll(/x/g,"y");}',
     'function()/*#value*/{return "x".toUpperCase();}',
     'function()/*#value*/{return [1]["push"](2);}'
 ];

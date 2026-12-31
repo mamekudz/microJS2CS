@@ -1,0 +1,36 @@
+{
+  "platform": "ubuntu-24.04-x86_64",
+  "directory": "build/toolchains014",
+  "archives": [
+    {
+      "id": "swift",
+      "version": "6.4.4",
+      "file": "swift.tar.gz",
+      "url": "https://download.swift.org/swift-6.4.4-release/ubuntu2404/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-ubuntu24.04.tar.gz",
+      "sha256": "d43c5cd756284117b617ffc7a2bfa262073c2777eb13c26ef5f2fc68b6e28ef6",
+      "directory": "swift-6.4.4-RELEASE-ubuntu24.04",
+      "executable": "swift-6.4.4-RELEASE-ubuntu24.04/usr/bin/swiftc",
+      "args": ["--version"]
+    },
+    {
+      "id": "rust",
+      "version": "1.100.0",
+      "file": "rust.tar.xz",
+      "url": "https://static.rust-lang.org/dist/rust-1.100.0-x86_64-unknown-linux-gnu.tar.xz",
+      "sha256": "98ee6bec240e1cfe944f17e7092412dc5ef6e008484bb668c6936d35a7d15acd",
+      "directory": "rust",
+      "executable": "rust/bin/rustc",
+      "args": ["--version"]
+    },
+    {
+      "id": "go",
+      "version": "1.27.5",
+      "file": "go.tar.gz",
+      "url": "https://go.dev/dl/go1.27.5.linux-amd64.tar.gz",
+      "sha256": "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91",
+      "directory": "go",
+      "executable": "go/bin/go",
+      "args": ["version"]
+    }
+  ]
+}

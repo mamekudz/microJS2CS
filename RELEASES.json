@@ -2,6 +2,19 @@
   "releases": [
     {
       "main": 0,
+      "minor": 18,
+      "revision": 0,
+      "date": "2026-12-30 19:21",
+      "beta": false,
+      "info": [
+        "Begin bounded direct Swift RegExp execution and String protocol fallbacks with native differential tests.<context=\"release info\"/>",
+        "Implement bounded UTF-16 RegExp patterns, captures, g/i/m/s/y, exec/test, lastIndex, lazy matchAll, search, replacement callbacks/substitutions and RegExp split; preserve custom hooks and reject unsupported syntax/flags and excessive work explicitly.<context=\"release info\"/>",
+        "Remove the duplicate legacy NAS maintenance task and its npm script; retain the shared global NASBU entry point and its existing policy.<context=\"release info\"/>",
+        "Add repository initialization with npm install and pinned, checksum-verified native Swift/Rust/Go downloads; exclude generated build data and volatile dashboard controls from NAS mirroring.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
       "minor": 17,
       "revision": 0,
       "date": "2026-12-30 16:38",

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { mkdir, realpath, writeFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { InstallStringExtensions } from "gulp-mu-gulp-api";
 import { ConvertMethod } from "gulp-mu-js2xxl";
@@ -9,8 +9,23 @@ import { Meter } from "./demos/Meter.mjs";
 import { BuildManual } from "./dev/manual.mjs";
 
 InstallStringExtensions();
-export const µI18xContext = { project: "microJS2XXL" };
 const ROOT = dirname(fileURLToPath(import.meta.url));
+
+function _ReadCurrentRelease() {
+    const history = JSON.parse(readFileSync(join(ROOT, "RELEASES.json"), "utf8"));
+    const release = history.releases?.[0];
+    if (!release) throw new Error("RELEASES.json contains no release entries.");
+    return release;
+}
+
+function _GetVersionString(_release = _ReadCurrentRelease()) {
+    return _release.main + "." + _release.minor + "." + _release.revision;
+}
+
+export const µI18xContext = {
+    project: "microJS2XXL",
+    version: _GetVersionString()
+};
 
 function _Run(_command, _args, _maxStatus = 0) {
     const result = spawnSync(_command, _args, { cwd: ROOT, stdio: "inherit", windowsHide: true });
@@ -32,18 +47,17 @@ export async function Manual() {
     await BuildManual();
 }
 
-export async function BackupToNas() {
-    const source = await realpath(ROOT);
-    const destination = await realpath(process.env.MU_NAS_BACKUP || "Z:\\Projects\\microJS2XXL");
-    for (const [parent, child] of [[source, destination], [destination, source]]) {
-        const path = relative(parent, child);
-        if (!isAbsolute(path) && path !== ".." && !path.startsWith(".." + sep)) {
-            throw new Error("Backup directories must be separate.".i18xTrans());
-        }
-    }
-    _Run("robocopy", [source, destination, "/E", "/XJ", "/R:2", "/W:1", "/NP",
-        "/XD", "node_modules", ".microgulp", "build", "/XF", "Thumbs.db", ".DS_Store"], 7);
+export async function ProjectInit() {
+    _Run(process.execPath, [join(ROOT, "dev", "project-init.mjs")]);
 }
+
+ProjectInit.displayName = "project:init";
+ProjectInit.µDisplayName = 'Initialize project V<version/><context="µDisplayName"/>'.i18xRegister();
+ProjectInit.µDescription = 'Install npm dependencies and download missing pinned Swift, Rust and Go toolchains.<context="µDescription"/>'.i18xRegister();
+ProjectInit.µGroup = 'Maintenance<context="µGroup"/>'.i18xRegister();
+ProjectInit.µExecutionConcurrency = false;
+
+
 
 function _Git(_args) {
     if (!existsSync(join(ROOT, ".git"))) throw new Error("Initialize the project repository first.".i18xTrans());
@@ -78,9 +92,7 @@ Manual.displayName = "docs:manual";
 Manual.µDisplayName = 'Build manual<context="µDisplayName"/>'.i18xRegister();
 Manual.µGroup = 'Documentation<context="µGroup"/>'.i18xRegister();
 
-BackupToNas.displayName = "backup:nas";
-BackupToNas.µDisplayName = 'Back up to NAS<context="µDisplayName"/>'.i18xRegister();
-BackupToNas.µGroup = 'Maintenance<context="µGroup"/>'.i18xRegister();
+
 
 GitStatus.displayName = "git:status";
 GitStatus.µDisplayName = 'Show status<context="µDisplayName"/>'.i18xRegister();
@@ -93,3 +105,18 @@ GitCommit.µGroup = 'Git<context="µGroup"/>'.i18xRegister();
 GitPush.displayName = "git:push";
 GitPush.µDisplayName = 'Push commits<context="µDisplayName"/>'.i18xRegister();
 GitPush.µGroup = 'Git<context="µGroup"/>'.i18xRegister();
+
+// Shared NAS mirror entry point (µGulp NASBU contract v1).
+export async function NASBU() {
+    const { RunNasBackup } = await import("./tools/nasbu/Mirror.mjs");
+    const { fileURLToPath } = await import("node:url");
+    return RunNasBackup(fileURLToPath(new URL(".", import.meta.url)));
+}
+NASBU.µGlobalTask = { id: "NASBU", title: "NAS mirror", contract: "nas-mirror-v1" };
+NASBU.µDisplayName = 'Mirror project to NAS V<version/><context="µDisplayName"/>'.i18xRegister();
+NASBU.µDescription = 'Mirror project files, including private local state, and delete obsolete destination files. Uses the shared NAS base folder.<context="µDescription"/>'.i18xRegister();
+NASBU.µExecutionConcurrency = false;
+NASBU.µParameters = [
+    { id: "basePath", type: "folder", required: true, label: 'NAS base folder<context="task parameter"/>'.i18xRegister(), default: "Z:\\Projects" },
+    { id: "dryRun", type: "boolean", label: 'Preview only<context="task parameter"/>'.i18xRegister(), default: false }
+];
