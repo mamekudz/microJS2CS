@@ -1,6 +1,6 @@
 {
   "name": "gulp-mu-js2xxl",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "keywords": [
     "javascript",
     "csharp",
@@ -163,7 +163,10 @@
     "verify:swift-scalar": "node dev/verify-swift-scalar.mjs",
     "verify:swift-collections": "node dev/verify-swift-collections.mjs",
     "verify:swift-objects": "node dev/verify-swift-objects.mjs",
-    "verify:swift-inheritance": "node dev/verify-swift-inheritance.mjs"
+    "verify:swift-inheritance": "node dev/verify-swift-inheritance.mjs",
+    "verify:docs-examples": "node dev/verify-doc-examples.mjs",
+    "docs:diff": "python dev/docs-diff.py",
+    "docs:accept": "python dev/docs-diff.py --accept"
   },
   "engines": {
     "node": ">=20"

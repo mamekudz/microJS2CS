@@ -1,0 +1,40 @@
+{
+  "source": "de-DE",
+  "active": [
+    "en-US",
+    "de-DE"
+  ],
+  "planned": [
+    "en-US",
+    "de-DE",
+    "es-ES",
+    "fr-FR",
+    "ru-RU",
+    "ja-JP",
+    "ko-KR",
+    "zh-CN"
+  ],
+  "labels": {
+    "en-US": "English",
+    "de-DE": "Deutsch",
+    "es-ES": "Español",
+    "fr-FR": "Français",
+    "ru-RU": "Русский",
+    "ja-JP": "日本語",
+    "ko-KR": "한국어",
+    "zh-CN": "简体中文"
+  },
+  "outputCodes": {
+    "en-US": "en",
+    "de-DE": "de",
+    "es-ES": "es",
+    "fr-FR": "fr",
+    "ru-RU": "ru",
+    "ja-JP": "ja",
+    "ko-KR": "ko",
+    "zh-CN": "zh"
+  },
+  "planningActive": [
+    "de-DE"
+  ]
+}

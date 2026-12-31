@@ -1,0 +1,10 @@
+{
+  "sourceSHA256": "8c8b748a323c64fd971b98c8a1392db7b899cf6ba416db4c0a2b08eea3689629",
+  "review": "0.18.1: German/English README and init guide checked; handbook chapter 33 and DE/EN layouts reviewed; executable examples passed. Existing German technical guides establish initial baselines only; translations pending. Markdown hashes normalize platform line endings.",
+  "activeLocales": [
+    "de-DE"
+  ],
+  "translations": {
+    "de-DE": "8c8b748a323c64fd971b98c8a1392db7b899cf6ba416db4c0a2b08eea3689629"
+  }
+}
