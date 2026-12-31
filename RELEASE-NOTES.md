@@ -1,3 +1,7 @@
+## 0.18.1 — Documentation, executable examples and translation workflow
+
+Rebuild the package overview with a shared logo, language navigation and complete English/German sections. Replace duplicated historical fragments with links to the release history. Add executable C#, Swift, WebAssembly, encrypted-byte and plaintext-user-file examples, with five practical recipes in both manuals. German source files and reviewed baselines drive differential translation reports for README, handbook, initialization guide and existing German technical guides. README, handbook and initialization guide are available in German and English, with English displayed first in README; technical guides remain German. All eight µGulp locales are configured for later translation. Converter and runtime code are unchanged from 0.18.0.
+
 ## 0.18.0 — Bounded direct Swift RegExp and string fallbacks
 
 Adds a UTF-16 pattern engine, RegExp literals/construction, captures, greedy/lazy repetition, classes, g/i/m/s/y, lastIndex and exec/test. Integrates match, lazy matchAll, search, replacement callbacks/substitution patterns, literal string replacement and RegExp split. ASCII-only ignore-case and explicit pattern/work limits; no Unicode flags, lookarounds, backreferences, named groups, replaceAll or general species/prototype overrides. [Contract](docs/compiler/swift-regexp-018.de-DE.md).

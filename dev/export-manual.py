@@ -20,6 +20,12 @@ def _Export(_desktop, _path, _version):
     if document is None:
         raise ValueError("LibreOffice could not load " + str(_path))
     try:
+        search = document.createSearchDescriptor()
+        search.SearchString = "+++VERSION+++"
+        found = document.findFirst(search)
+        while found is not None:
+            found.String = _version
+            found = document.findFirst(search)
         if "Version " + _version not in document.Text.String.splitlines():
             raise ValueError("Manual version does not match RELEASES.json: " + str(_path))
         indexes = document.getDocumentIndexes()

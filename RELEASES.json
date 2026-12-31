@@ -3,6 +3,18 @@
     {
       "main": 0,
       "minor": 18,
+      "revision": 1,
+      "date": "2026-12-31 08:15",
+      "beta": false,
+      "info": [
+        "Restructure the README into clearly separated English and German sections, add the handbook logo, and replace duplicated historical fragments with release-history links.<context=\"release info\"/>",
+        "Add executable C#, Swift, WebAssembly, encrypted-byte and plaintext-user-file examples; extend the bilingual handbook and prepare German-source differential translation workflows for eight locales.<context=\"release info\"/>",
+        "Keep en-US first in README while de-DE remains authoritative; include technical-guide baselines in eight-locale differential review tracking.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 0,
+      "minor": 18,
       "revision": 0,
       "date": "2026-12-30 19:21",
       "beta": false,
