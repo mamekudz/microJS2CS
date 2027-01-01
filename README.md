@@ -6,7 +6,7 @@
 
 [English](#english) · [Deutsch](#deutsch) · [Español](#espa%C3%B1ol) · [Français](#fran%C3%A7ais) · [Русский](#%D1%80%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9) · [日本語](#%E6%97%A5%E6%9C%AC%E8%AA%9E) · [한국어](#%ED%95%9C%EA%B5%AD%EC%96%B4) · [简体中文](#%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87)
 
-`gulp-mu-js2xxl` · 1.1.0 · MIT
+`gulp-mu-js2xxl` · 1.2.0 · MIT
 
 ---
 
@@ -19,7 +19,7 @@
 Requires Node.js 20 or later.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.1.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.2.0
 ```
 
 The former package `gulp-mu-js2cs` was renamed to `gulp-mu-js2xxl`. Update package dependencies and import paths when migrating.
@@ -294,7 +294,7 @@ MIT. Copyright © 2026 Meinolf Amekudzi. See [LICENSE](https://github.com/mameku
 Voraussetzung ist Node.js ab Version 20.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.1.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.2.0
 ```
 
 Das frühere Paket `gulp-mu-js2cs` wurde in `gulp-mu-js2xxl` umbenannt. Bei der Migration müssen Paketabhängigkeiten und Importpfade angepasst werden.
@@ -569,7 +569,7 @@ MIT. Copyright © 2026 Meinolf Amekudzi. Siehe [LICENSE](https://github.com/mame
 El requisito previo es Node.js a partir de la versión 20.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.1.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.2.0
 ```
 
 El paquete anterior `gulp-mu-js2cs` pasó a llamarse `gulp-mu-js2xxl`. Durante la migración, se deben ajustar las dependencias de los paquetes y las rutas de importación.
@@ -844,7 +844,7 @@ MIT. Copyright © 2026 Meinolf Amekudzi. Consulte [LICENCIA](https://github.com/
 Le prérequis est Node.js à partir de la version 20.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.1.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.2.0
 ```
 
 L'ancien package `gulp-mu-js2cs` a été renommé `gulp-mu-js2xxl`. Pendant la migration, les dépendances des packages et les chemins d’importation doivent être ajustés.
@@ -1119,7 +1119,7 @@ MIT. Copyright © 2026 Meinolf Amekudzi. Voir [LICENCE](https://github.com/mamek
 Необходимым условием является Node.js версии 20.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.1.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.2.0
 ```
 
 Бывший пакет `gulp-mu-js2cs` был переименован в `gulp-mu-js2xxl`. Во время миграции необходимо настроить зависимости пакетов и пути импорта.
@@ -1394,7 +1394,7 @@ MIT. Copyright © 2026 Мейнольф Амекудзи. См. [ЛИЦЕНЗИ�
 前提条件はバージョン 20 の Node.js です。
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.1.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.2.0
 ```
 
 以前のパッケージ `gulp-mu-js2cs` は、`gulp-mu-js2xxl` に名前が変更されました。移行中に、パッケージの依存関係とインポート パスを調整する必要があります。
@@ -1669,7 +1669,7 @@ MIT。著作権 © 2026 Meinolf Amekudzi. [ライセンス](https://github.com/m
 전제 조건은 버전 20부터 Node.js입니다.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.1.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.2.0
 ```
 
 이전 패키지 `gulp-mu-js2cs`는 `gulp-mu-js2xxl`로 이름이 변경되었습니다. 마이그레이션 중에 패키지 종속성과 가져오기 경로를 조정해야 합니다.
@@ -1944,7 +1944,7 @@ MIT. 저작권 © 2026 Meinolf Amekudzi. [라이센스](https://github.com/mamek
 先决条件是版本 20 中的 Node.js。
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.1.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.2.0
 ```
 
 之前的封装 `gulp-mu-js2cs` 已更名为 `gulp-mu-js2xxl`。在迁移过程中，必须调整包依赖关系和导入路径。

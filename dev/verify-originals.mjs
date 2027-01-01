@@ -25,15 +25,34 @@ for (const file of ["NGPlayerMarbleActors/NGPlayerMarbleActors.ACT.modeltemplate
 }
 const output = resolve("build/original-compile");
 await mkdir(output, { recursive: true });
-const methods = [];
+// Read unambiguous single-int signatures from the host and model declarations.
+const methodSignatures = Object.create(null);
+function CollectSignatures(text, prefix) {
+    const seen = new Set();
+    for (const [, name, args] of text.matchAll(/public\s+(?:static\s+)?void\s+(\w+)\s*\(([^)]*)\)/g)) {
+        const key = prefix + name;
+        const parameter = /^\s*int\s+(\w+)\s*$/.exec(args);
+        if (seen.has(key)) delete methodSignatures[key];
+        else if (parameter) methodSignatures[key] = { returnType: "void", parameters: [{ name: parameter[1], type: "int" }] };
+        seen.add(key);
+    }
+}
+CollectSignatures(contract, "");
+CollectSignatures(await readFile(join(imports, "OxydLandscape.cs"), "utf8"), "OxydObject.LANDSCAPE.");
+const inputs = [];
 for (const [id, source] of Object.entries(models)) {
     const model = ParseModelSource(source, { duplicateKeys: "last" });
     for (const [table, isStatic] of [["methodes", false], ["staticMethodes", true]]) {
         for (const [name, method] of Object.entries(model.modelInfo[table] ?? {})) {
-            methods.push(ConvertMethodSource(id + "_" + name, method.source, { types, staticMembers, className: "OxydObject", static: isStatic }));
+            const key = id + "_" + name;
+            const parameter = /^function\s*\(\s*\/\*#int\*\/\s*(\w+)\s*\)/.exec(method.source);
+            if (parameter) methodSignatures[key] = { parameters: [{ name: parameter[1], type: "int" }] };
+            inputs.push({ key, source: method.source, isStatic });
         }
     }
 }
+const methods = inputs.map(({ key, source, isStatic }) => ConvertMethodSource(key, source,
+    { types, staticMembers, methodSignatures, className: "OxydObject", static: isStatic }));
 await writeFile(join(output, "Converted.cs"), "using System; using System.Collections.Generic; using UnityEngine; using Newtonsoft.Json.Linq; public class Converted:OxydObject {public Converted(OxydLandscape landscape):base(landscape){}\n" + methods.join("\n") + "\n}");
 await copyFile(CsRuntimeSource, join(output, "MuJsRuntime.cs"));
 const Xml = value => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");

@@ -108,7 +108,7 @@ export function ConvertClass(_artifact, _options = {}) {
     const staticMembers = [...new Set([...fields, ...methods].filter(([, value]) => value.static).map(([name]) => name).concat(_artifact.staticBindings ?? []))];
     if(rust&&_options.rustDynamicValues)for(const name of fields.keys())types[name]??='value';
     if(Object.keys(metadata.getters??{}).length&&!rust)Fail('GETTERS_REQUIRE_RUST_TARGET');
-    const context = { ..._options, preparedBases:metadata.baseClasses??[], preparedGetters:metadata.getters??{}, className, types, rustClassFields: {..._options.rustClassFields,[className]:Object.fromEntries([...fields].filter(([,f])=>!f.static).map(([n])=>[n,types[n]]))}, methodSignatures: metadata.signatures, staticMembers, instanceMethods: [...methods].filter(([, m]) => !m.static).map(([name]) => name), variants: _options.variants ?? (cpp ? ["CPP"] : ["UCS"]) };
+    const context = { ..._options, nativeFieldNames: new Set(fields.keys()), preparedBases:metadata.baseClasses??[], preparedGetters:metadata.getters??{}, className, types, rustClassFields: {..._options.rustClassFields,[className]:Object.fromEntries([...fields].filter(([,f])=>!f.static).map(([n])=>[n,types[n]]))}, methodSignatures: metadata.signatures, staticMembers, instanceMethods: [...methods].filter(([, m]) => !m.static).map(([name]) => name), variants: _options.variants ?? (cpp ? ["CPP"] : ["UCS"]) };
     const TargetType = type => cpp ? CppType(type, context) : Type(type);
     const ParameterType = type => cpp ? CppParameterType(type, context) : Type(type);
     const ConvertValue = (value, type) => {
