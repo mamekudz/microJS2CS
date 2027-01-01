@@ -62,10 +62,11 @@ ConvertMethodSource("Create", "function()/*#value*/{return new Counter();}", {ta
 
 PrepareClassArtifact("class SwiftStatics { static n=1; }", {target:"swift"});
 
-import {CompileSource,CompileBatch} from 'gulp-mu-js2xxl/compiler';
+import {CompileSource,CompileBatch,CompileTypeScriptProject} from 'gulp-mu-js2xxl/compiler';
 import {LanguageVariants,ResolveLanguage} from 'gulp-mu-js2xxl/languages';
 CompileSource('function Add(a:number,b:number){return a+b;}',{language:'typescript',targets:['python','go','kotlin']}).outputs[0].methods[0].source.toUpperCase();
 CompileBatch([{sourceId:'x',source:'function X(){}'}]);
+CompileTypeScriptProject('source.ts', {'source.ts':'export function X(): number { return 1; }'}, {targets:['python']});
 LanguageVariants({language:ResolveLanguage('cs').id,profile:'unity'}).join(',');
 // @ts-expect-error Unknown input language.
 CompileSource('',{language:'python'});

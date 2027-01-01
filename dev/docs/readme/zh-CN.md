@@ -1,6 +1,6 @@
 ## 简体中文
 
-µJS2XXL 将带注释的 JavaScript 方法和类转换为其他语言的源代码。它适用于具有显式类型规范和记录的语言边界的共享应用程序逻辑。完整的浏览器应用程序不会自动移植；不包括 DOM、图形、音频或网络 API 的替换件。
+µJS2XXL 将共用的应用逻辑转换为九种目标代码。输入可以是带注释的 JavaScript 或支持范围内的 TypeScript。前面的示例默认使用 C#。第 34 章介绍如何生成并验证全部九种结果。 本例使用标量值。移植类或集合前请查阅 TARGETS.json。浏览器 API、图形、音频和网络功能由应用程序提供。
 
 ### 安装
 
@@ -24,9 +24,53 @@ console.log(csharp);
 
 默认目的地是 C#。可以通过选项参数选择另一个支持的目标，例如 `{ target: "cpp" }`。转换器提供源代码；用户项目提供周围的应用程序、所需的附带运行时和编译器。
 
+### 在九种目标环境中计算运费
+
+ShippingCents 接收重量（克）、订单小计（美分）和加急标志。重量不超过 5 千克且小计达到 7500 美分时，普通配送免费。加急配送另加 600 美分。订单小计为 7500 美分时，5000 克的加急运费为 600 美分，5001 克则为 1890 美分。返回 −1 表示无法配送。
+
+```js
+import { ShippingCents } from
+    "./node_modules/gulp-mu-js2xxl/examples/shipping/rates.mjs";
+console.log(ShippingCents(5000, 7500, true)); // 600
+console.log(ShippingCents(5001, 7500, true)); // 1890
+```
+
+安装包后，在项目目录运行生成器。源文件将写入 build/shipping。运行 Python 示例，将输出的 11 行与该目录中的 expected.json 比较。
+
+```sh
+node node_modules/gulp-mu-js2xxl/examples/shipping/generate.mjs
+python build/shipping/python/main.py
+```
+
+安装所有工具后，运行验证脚本。它会构建并运行全部九种版本，包括由 Rust 编译的 WebAssembly，并将 99 个结果与 JavaScript 计算结果和预定运费逐一核对。
+
+```sh
+node node_modules/gulp-mu-js2xxl/examples/shipping/verify.mjs
+```
+
+[源文件和运行条件](https://github.com/mamekudz/microJS2XXL/tree/main/examples/shipping)
+
+### TypeScript 输入与直接生成代码
+
+CompileSource 检查输入并返回方法代码片段。将示例保存为 .mjs 文件并用 Node.js 运行，即可看到同一函数的三种语言版本。应用程序需要加入 PortableRuntimeSources 提供的运行时并完成构建。
+
+```js
+import { CompileSource } from "gulp-mu-js2xxl/compiler";
+const source = "export function Fee(x: number): number { return x + 600; }";
+const result = CompileSource(source, {
+    language: "typescript",
+    targets: ["python", "kotlin", "go"]
+});
+for (const output of result.outputs) {
+    console.log(output.target, output.methods[0].source);
+}
+```
+
+对于 Python、Kotlin 和 Go，CompileTypeScriptProject 可以链接仅含声明的模块中的具名导入。不同模块中的函数可以互相调用，但不支持模块顶层初始化。只读数组、Map 和 Set 保留原有引用。Map 的值必须为数字。
+
 ### 更多实际例子
 
-####编译并运行WebAssembly
+#### 编译并运行WebAssembly
 
 保存为 generate-wasm.mjs 并使用 Node.js 运行。此标量示例需要带有目标 wasm32-unknown-unknown 的 Rust 编译器。
 
@@ -98,11 +142,11 @@ console.log(JSON.parse(new TextDecoder().decode(result.bytes)).name);
 | C# 和 C++20 |直接源代码输出，带有标量值和参考运行时的记录合同 |
 | Rust 和 WebAssembly | Rust源代码；然后使用 Rust 将 WASM 目标编译为 `.wasm` 模块 |
 | Java/JVM | Java 源代码和随附的运行时 |
-| Swift |使用Swift运行时直接源代码输出；或者通过 C-ABI 进行本机 Rust 连接 |
-| Kotlin |生成的 Java 上的 JVM 外观；无直接 Kotlin 输出 |
-| Python |通过 ctypes 进行本机 Rust 连接；无直接 Python 输出 |
-| Go |通过 cgo 进行本机 Rust 连接；无直接 Go 输出 |
-| TypeScript |公共 API 的类型声明； TypeScript 无输入前端 |
+| Swift | 直接生成源代码 / 或通过原生接口调用 Rust (C ABI) |
+| Kotlin | 直接生成源代码 或为生成的 Java 代码提供 JVM 适配器 |
+| Python | 直接生成源代码 / 或通过原生接口调用 Rust (ctypes) |
+| Go | 直接生成源代码 / 或通过原生接口调用 Rust (cgo) |
+| TypeScript | 对支持的输入函数进行类型检查，并为公共 API 提供类型声明 |
 
 根据目标不同程度地支持语法和语义。 [目标矩阵](https://github.com/mamekudz/microJS2XXL/blob/main/TARGETS.json) 和[转换器指南](https://github.com/mamekudz/microJS2XXL/tree/main/docs/compiler) 相关。直接 Swift 输出包括类、闭包、集合和有限的 UTF-16-RegExp 引擎。扩展的 RegExp 功能和 Apple 设备接受的限制在 [Swift-RegExp 协议](https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/swift-regexp-018.de-DE.md) 中描述。
 

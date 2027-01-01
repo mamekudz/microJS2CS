@@ -31,6 +31,26 @@ Einstieg liefert deklarierte Methodenfragmente, keine heimlich ausgeführten
 Eingabeprogramme. Batch-Einheiten sind unabhängig; dies ist noch kein Modullinker.
 Die bisherigen Root-Exports, Klassen- und Binding-APIs bleiben erhalten.
 
+`CompileTypeScriptProject('source.ts', files, options)` löst zusätzlich explizite
+`import type`-Abhängigkeiten aus einem übergebenen virtuellen Dateibestand auf und
+prüft sie zusammen mit dem Einstieg. Der Einstieg muss derzeit `source.ts` heißen.
+Fehlende oder ungültige Importe werden diagnostiziert. Benannte Wertimporte von
+skalaren Funktionen sind in einem begrenzten, deklarationsbasierten Modulgraphen
+für Python, Kotlin und Go verbunden; Funktionsaufrufe laufen im Zielcode. Module
+dürfen nur Funktionen, Typdeklarationen und benannte Importe enthalten. Umbenannte
+Funktionsimporte sind mit expliziten `number`-/`boolean`-Typen, `number[]`, `boolean[]`,
+den unten beschriebenen Map/Set- und Iterator-Typen sowie
+numerischen Callback-Signaturen mit bis zu drei Parametern und `() => boolean`
+unterstützt. In Graphen
+mit Wertimporten können nichtgenerische Typ-Aliase und Interfaces als Typimport
+ebenfalls umbenannt werden. Andere
+Aliasformen, zyklische Importe, Initialisierungscode sowie Default- und Namespaceimporte werden
+abgewiesen. Namenskollisionen dürfen nicht still zusammenfallen. Quellpositionen
+der gebündelten Analyse beziehen sich auf den zusammengefügten Text und tragen
+`analysis.locationBasis: 'linked-source'`. Allgemeine Laufzeitverknüpfung bleibt offen.
+Die Dateinamen sind relative
+`.ts`-Pfade ohne `..`, und es werden keine Projektdateien vom Datenträger geladen.
+
 Das TypeScript-Frontend verwendet die gepinnte TypeScript-Compiler-API. Es prüft
 den vollständigen Eingabetext, liest Parameter-, lokale und inferierte Rückgabetypen
 vor dem JavaScript-Emit aus und bewahrt Typangaben sowie Quellpositionen im Ergebnis.
@@ -38,6 +58,9 @@ Diese Typen steuern die anschließende Konvertierung. Syntaxentfernung allein w�
 kein Ersatz dafür. Primitive Zahlen und Booleans werden auf Number64/Boolean
 abgebildet. Typaliase und Interfaces bleiben als Analyseinformationen erhalten;
 das bedeutet noch keine allgemeine Unterstützung ihrer Verwendung in Zielcode.
+Homogene numerische und boolesche Literal-Unionen sowie Generics mit entsprechend
+skalaren Grenzen werden geprüft und auf diesen Vertrag abgebildet. Gemischte,
+nullbare oder unbeschränkte Typen bleiben ausgeschlossen.
 
 Die neue direkte Python-/Kotlin-/Go-Ausgabe verwendet dieselbe gebundene skalare IR
 wie der bestehende erste C#/C++-Migrationspfad. Sie benötigt weder Rust-FFI noch
@@ -46,20 +69,518 @@ IEEE-754-Teilung, NaN, Unendlichkeiten, negative Null, min/max und JS-Rundung.
 Go-Konstanten und Zwischenergebnisse dürfen keine beliebig genaue Konstantenrechnung
 oder abweichende zusammengezogene Gleitkommaoperationen einschleusen.
 
-Implementiert sind reine Number64-/Boolean-Funktionen, initialisierte unveränderte
-lokale Variablen, Blockbindungen, if/else, return, arithmetische und logische
+Implementiert sind begrenzte Number64-/Boolean-Funktionen, dichte numerische Arrays,
+initialisierte lokale Variablen, Blockbindungen, if/else, return, arithmetische und logische
 Ausdrücke, bedingte Ausdrücke und die geprüften Math-Intrinsics. Andere Formen
 werden ausdrücklich diagnostiziert. Insbesondere fehlen in diesen drei neuen
-Generatoren noch Mutation, Schleifen, Strings, Arrays, Collections, Klassen und
-Closures. Es gibt keinen Interpreter-Fallback.
+Generatoren noch allgemeine Mutation, Schleifen, Strings, allgemeine Arrays/Collections,
+allgemeine Klassen und allgemeine Closures. Es gibt keinen Interpreter-Fallback.
+
+### String-, Objekt- und gemischte Schlüssel; Iteratorverbraucher
+
+`Map<string, number>`, `Map<unknown, number>`, entsprechende primitive
+Schlüsselunionen sowie `Set<string>`/`Set<unknown>` verwenden den gemeinsamen
+Schlüsseltyp `MuKey`. JavaScript-Annotationen: `geniter` für entries/gemischte Iteratoren, `keymap`, `keyset`, `key`,
+`key[]`, `keyiter`, `keystep`. TypeScript unterstützt die passenden
+MapIterator-/SetIterator-/IteratorResult-Typen und geprüfte Modul-Aliase.
+Zahlen, Boolean, String, null und undefined bleiben getrennte Schlüsselarten;
+1, true und "1" sind drei Schlüssel. SameValueZero gilt für die Zahlenart;
+strikte Vergleiche behalten dagegen das JavaScript-Verhalten von NaN bei.
+
+Objektliterale mit eigenen Datenfeldern und unterstützte Collection-/Iterator-/Schrittobjekte
+können als Identitätsschlüssel dienen. Aliase bleiben identisch, neue Objekte sind
+verschieden; Feldänderungen ändern die Schlüsselidentität nicht. Geschachtelte Datenobjekte,
+Referenzzyklen und ausdrücklich als `key`/`unknown` geführte dichte Arrayobjekte sind
+unterstützt. Gewöhnliche statisch typisierte Zahlenarrays behalten ihren bisherigen
+Vertrag. Symbole und beliebige native Klassen als Schlüssel bleiben offen. Map-Werte bleiben
+Binary64-Zahlen. Host-Fabriken: `MuKeyFromNumber`, `MuKeyFromBoolean`,
+`MuKeyFromString`, `MuKeyNull`, `MuKeyUndefined`, `MuKeyFromObject`;
+letztere nimmt `MuKeyObject`, `MuObject` oder `MuArrayObject` entgegen.
+`MuObjectFromEntries` und `MuArrayFromValues` bauen passende Hostwerte aus `MuKey`-Werten.
+
+Strings sind unveränderliche `MuString`-Werte aus UTF-16-Codeeinheiten.
+Astrale Zeichen, explizite Surrogatpaare, einzelne Surrogate, NUL und getrennte
+Unicode-Normalformen bleiben erhalten. Literale, Übergabe/Rückgabe, Gleichheit
+und UTF-16-`length` sind unterstützt; allgemeine Stringmethoden bleiben offen.
+Python/Kotlin-Hosts verwenden `MuString.FromText`, Go `MuStringFromText` oder
+`MuStringFromUnits`. Go-UTF-8-Strings nicht direkt als Laufzeitwerte übergeben.
+Codeeinheiten aus Host-Arrays werden defensiv kopiert. Gemischte Schlüsselarrays
+verwenden `MuKey`; bei nativen typisierten Schrittergebnissen bleibt nacktes
+`step.value` ausgeschlossen, während
+`step.value ?? fallback` auch tatsächliche null-/undefined-Schlüssel berücksichtigt.
+
+Native Iteratoren liefern über `[Symbol.iterator]()` sich selbst zurück, Sets
+einen neuen Werteiterator. `Array.from` und ein einzelner Spread (`[...it]`,
+`[...set]`) konsumieren den Rest; Array-Spread erzeugt eine flache Kopie.
+`for (const key of setOrIterator)` und `let`-Bindungen unterstützen break,
+continue, frühes return und lebende Mutationen. Die Quelle wird einmal ausgewertet.
+Closures und Objektmethoden im Schleifenrumpf halten getrennte
+Bindungen pro Iteration; veränderliche `let`-Bindungen bleiben zwischen Closures
+derselben Iteration geteilt. Python bindet dafür freie Werte bzw. Zellreferenzen
+bei der Closure-Erzeugung. Verschachtelte Iterator-Schleifen propagieren frühe Returns.
+
+`entries()` ist für alle sechs Map/Set-Verträge lebend unterstützt und erzeugt
+frische Paararrays; Set-Paare enthalten zweimal denselben Schlüssel. Standard-Map-
+Iteration verwendet entries. Zweierdestrukturierung (`for (const [k,v] of map)`)
+ist möglich. Ein Abbruch beendet einen weiter referenzierten nativen entries-
+Iterator nicht; der nächste Aufruf setzt seinen Cursor fort. Momentaufnahmen
+halten referenzierte Schlüssel am Leben, verändern aber die Collection nicht.
+
+Eigene synchrone Iteratoren aus Datenobjekten unterstützen `[Symbol.iterator]`,
+`next()` und optionales `return()`. Objektmethoden, anonyme Function-Properties und unmittelbar als Eigenschaft
+definierte Arrow-Funktionen akzeptieren bis zu acht geprüfte number-/boolean-/string-/key-Parameter; Methoden erhalten den tatsächlichen
+Empfänger als `this`, Arrows erhalten ein vorhandenes lexikalisches `this`.
+Eigene Felder unterstützen Lesen, Zuweisung und `??`; berechnete Namen
+sind Strings bzw. geprüfte dichte numerische Indizes unter 1e9. Statische numerische
+Namen werden beim Konvertieren normalisiert. Arrayobjekte erlauben Lesen und
+Schreiben bestehender dichter Elemente, kein Wachstum und keine Längenänderung.
+Spread-Eigenschaften und allgemeine Koerzionsregeln bleiben ausgeschlossen. Beim Lesen in skalare Kontexte müssen die tatsächlichen
+Werte dem geprüften Zahlen-/Boolean-/Stringvertrag entsprechen; fehlende Werte
+über `??` behandeln. Fehlende Returns und return ohne Wert liefern bei Objektmethoden undefined.
+
+Der Iteratorvertrag prüft Iterator- und Schrittergebnisse als Datenobjekte, speichert
+`next` bei Beginn und liest `return` erst beim Schließen. Normaler Abschluss und
+ein Fehler aus `next` schließen nicht zusätzlich. `break`, frühes `return` und
+Schleifenrumpffehler führen das optionale `return` aus. Bei einem Rumpffehler bleibt
+dieser auch dann maßgeblich, wenn das Schließen ebenfalls fehlschlägt. Eingabewerte
+für `next`, Iterator-Helper, beliebige iterable Destrukturierung statt Paararrays,
+Generatoren und Async bleiben weitere Arbeit. Dies ist ein geprüfter synchroner
+Teilumfang, keine vollständige ECMAScript-Laufzeit.
+
+```ts
+export function Sum(): number {
+    const source = {
+        n: 0,
+        next() { this.n = this.n + 1; return {value: this.n, done: this.n > 3}; },
+        [Symbol.iterator]() { return this; }
+    };
+    let sum = 0;
+    for (const value of source) sum += value;
+    return sum; // 6
+}
+```
+
+`verify-portable-object-iterators.mjs` prüft die tatsächliche Python-/Kotlin-/Go-
+Ausführung einschließlich Objektmutation, entries, getrennten Captures, lexikalischem
+this, Abbruch, verschachteltem Return, Fehlerpriorität und Modul-Aliasaufrufen.
+
+### Prototypketten, Accessors und Methodenparameter
+
+Datenobjekte unterstützen `Object.create(proto)`, `Object.getPrototypeOf`,
+`Object.setPrototypeOf`, Literal-`__proto__` und den geerbten `__proto__`-Accessor.
+Nullprototypen sind möglich. `Object.hasOwn` und `hasOwnProperty` unterscheiden
+eigene von geerbten Feldern. Die intrinsische Object.prototype-Wurzel ist
+identifizierbar und kann keinen neuen Prototyp erhalten. Zyklen werden vor einer
+Mutation abgewiesen. Prototypänderungen an Arrayobjekten und fremden nativen
+Klassen sowie weitere intrinsische Object.prototype-Methoden bleiben weitere Arbeit.
+
+Getter-/Setter-Literale werden als Accessor-Eigenschaften gespeichert. Geerbte
+Accessors und Methoden erhalten den ursprünglichen Empfänger. Eine Datenzuweisung
+legt bei einem geerbten Datenfeld ein eigenes Feld an; ein geerbter Setter wird
+hingegen aufgerufen. Objektliterale definieren eigene Felder und umgehen solche
+Setter. Getter ohne Setter weisen Schreibzugriffe gemäß dem strikten Modulvertrag
+ab; reine Setter liefern beim Lesen undefined. Numerische `+=`, `-=`, `*=`, `/=`,
+Präfix-/Postfix-Inkrement und -Dekrement lesen den Wert vor der rechten Seite genau
+einmal und schreiben über den Setter zurück. Die Methode selbst wird vor ihren
+Argumenten ermittelt; ein Getterfehler verhindert deren Auswertung. Parameterzellen
+und daraus zurückgegebene Datenobjektmethoden sind je Aufruf getrennt.
+
+Fehlende key-Argumente bleiben undefined. Zusätzliche Argumente werden vollständig
+in Reihenfolge ausgewertet und danach gegebenenfalls ignoriert. Fehlende oder
+falsch typisierte skalare Parameter schlagen an der geprüften Hostgrenze fehl.
+Methoden mit acht Parametern sind tatsächlich nativ geprüft, nicht nur als Ausgabe
+akzeptiert. Der folgende Ausbau ergänzt Default-/Restparameter und super für
+Datenobjektmethoden. Die folgende Erweiterung umfasst auch destrukturierte Parameter;
+beliebige Signaturen bleiben weitere Arbeit.
+
+TypeScript leitet Prototypvererbung aus Laufzeitmutation nicht automatisch ab.
+Eine passende Strukturdeklaration bzw. ein bewusst gesetzter Strukturvertrag wird
+für geerbte Felder benötigt. Die Runtime-Repräsentation darf durch Assertions
+weiterhin nicht geändert werden; allgemeines any bleibt ausgeschlossen.
+
+```ts
+export function Run(): number {
+    const prototype = {
+        n: 1,
+        get value() { return this.n; },
+        set value(x: number) { this.n = x; },
+        add(x: number) { return this.n + x; }
+    };
+    const child: typeof prototype = Object.create(prototype);
+    child.value = 3;
+    return child.add(2); // 5; prototype.n remains 1
+}
+```
+
+`verify-portable-prototypes.mjs` prüft JavaScript, TypeScript und Modul-Aliase in
+Python, Kotlin und Go gegen eine strikte JavaScript-Referenz. Abgedeckt sind
+geerbte Accessors/Iteratoren, eigene Schattenfelder, einmalige Referenzauswertung,
+Getter-/Argument-/Setterreihenfolge, gemischte Parameter, Parametercapturen,
+Zyklus-/Immutable-Fehler, fehlende/zusätzliche Argumente und Lebensdauerproben.
+
+Zurückgegebene sowie bedingt gewählte Closures lassen sich im bestehenden
+begrenzten Signaturumfang direkt aufrufen. Callable und Argumente werden in
+JavaScript-Reihenfolge genau einmal ausgewertet, auch bei veränderlichen Captures.
+
+```ts
+export function Mixed(): number {
+    const map = new Map<unknown, number>();
+    map.set(1, 2).set(true, 3).set("1", 4).set({}, 5);
+    let total = 0;
+    for (const key of map.keys()) total += map.get(key) ?? 0;
+    return total; // 14
+}
+```
+
+`verify-portable-mixed-keys.mjs` führt JavaScript, TypeScript und verknüpfte
+TypeScript-Module in Python, Kotlin und Go aus. Es vergleicht Schlüsselarten,
+UTF-16, Referenzidentität, Reihenfolge, lebende Mutation, Schleifen, Captures und
+Host-Adapter mit der JavaScript-Referenz und prüft Iterator-Lebensdauer separat.
+
+
+### Deskriptoren, Reflect und HomeObject
+
+Für gewöhnliche Datenobjekte sind Object.defineProperty/defineProperties,
+Object.create mit Deskriptoren, getOwnPropertyDescriptor(s), keys,
+getOwnPropertyNames/Symbols sowie preventExtensions/isExtensible,
+seal/isSealed und freeze/isFrozen enthalten. Datenfelder tragen writable,
+enumerable und configurable; neue API-Definitionen haben standardmäßig false,
+Literaldefinitionen true. Nicht konfigurierbare Felder werden vor der Mutation
+geprüft, einschließlich SameValue mit NaN und unterscheidbarem +0/-0.
+Deskriptorfelder werden auch geerbt und in JavaScript-Reihenfolge gelesen.
+Bei defineProperties werden zunächst alle Deskriptoren konvertiert: Fehler dabei
+ändern kein Feld. Ein Fehler während der anschließenden Anwendung kann bereits
+definierte Felder stehen lassen. Die Tests prüfen beide Fälle.
+
+Reflect unterstützt get/set mit explizitem Receiver, has, deleteProperty,
+defineProperty, getOwnPropertyDescriptor, ownKeys, get/setPrototypeOf und
+preventExtensions/isExtensible. Verweigerte Mutationen liefern false; ungültige
+Zieltypen oder Deskriptoren werfen weiterhin Fehler. Normale Schreibzugriffe sind
+strikt und werfen bei verweigerter Mutation. Reflect.apply ruft MuMethod-Werte
+mit einem geboxten Argumentarray auf. Allgemeine native Funktionswerte und
+ungeboxte skalare Arrayvariablen sind damit nicht überbrückt.
+
+OwnKeys ordnet Arrayindex-Namen numerisch, danach übrige Strings in Einfügereihenfolge,
+danach Symbole. keys filtert auf eigene enumerable Stringfelder, Names und Symbols
+trennen die Schlüsselarten. Als Symbolschlüssel ist derzeit Symbol.iterator
+unterstützt, keine allgemeine Symbolerzeugung. Array-Exotic-Deskriptoren,
+Reflect.construct, Proxy und vollständige intrinsische Prototypen bleiben offen.
+
+Objektmethoden behalten ihr ursprüngliches HomeObject auch bei Weitergabe.
+super liest dessen aktuellen Prototyp und verwendet das tatsächliche this als
+Receiver; ein geborgter Aufruf ändert HomeObject nicht. Getter werden vor den
+Aufrufargumenten ermittelt. Schreibzugriffe und numerische Updates erhalten
+Auswertungsreihenfolge und strikte Fehler. Arrow-Eigenschaften übernehmen
+lexikalisches this/super, gewöhnliche Function-Eigenschaften kein eigenes super.
+Dies erweitert Datenobjekte, keine super-Konstruktoren oder allgemeine
+Interoperabilität mit dem getrennten vorbereiteten Klassenprofil.
+
+### Default-, Rest- und destrukturierte Parameter
+
+Getypte Methoden sowie Function-/Arrow-Eigenschaften initialisieren Parameter
+geordnet pro Aufruf. Defaultausdrücke laufen ausschließlich bei undefined,
+nicht bei null, false oder 0. Noch nicht initialisierte Parameter werfen bei
+wirklichem Zugriff einen TDZ-Fehler; ein übersprungener Default darf auf spätere
+Parameter verweisen. Mutationen früherer Parameter bleiben für den Methodenrumpf
+sichtbar. Rest erhält jedes Mal ein frisches Array und kopiert zusätzliche Werte
+in Reihenfolge. Getypte Annotationen und die vorhandene Hostgrenze gelten weiter.
+
+Objekt- und Arraymuster können verschachtelt werden. Unterstützt sind umbenannte
+Bindungen, berechnete Schlüssel, Defaultwerte auf beliebigen Musterebenen, ausgelassene
+Arrayelemente sowie Objekt-/Arrayrest. Auch eine leere Objektbindung prüft auf null
+und undefined. Computed Keys werden je Auftreten einmal vor dem zugehörigen Lesen
+ausgewertet. Objektrest kopiert verbleibende eigene enumerable String-/Symbolfelder
+als frische Datenfelder, liest Getter einmal und übernimmt keinen fremden Prototyp.
+Arraymuster verwenden das synchrone Iteratorprotokoll, cachen next und überspringen
+bei Löchern das Lesen von value. Vorzeitiger Abschluss oder ein Fehler beim Binden
+schließt den Iterator; ein ursprünglicher Fehler hat Vorrang vor einem Close-Fehler.
+Ein Fehler in next wird nicht durch einen zusätzlichen return-Aufruf verdeckt.
+Stringiteration liefert Unicode-Codepoints, Objektindexfelder weiterhin UTF-16-Codeunits.
+
+Eigenständige Funktionen mit Default-, Rest- oder Musterparametern verwenden jetzt
+MuKey-Argumente mit variadischer Signatur: Python *muArguments, Kotlin vararg MuKey,
+Go ...MuKey. Ihre Rückgabe behält den bisherigen Typ. Funktionen mit einfachen
+Parametern behalten die bestehende feste native Signatur. Die neue Grenze erhält
+fehlende Argumente/undefined; skalare Hostwerte müssen ausdrücklich geboxt werden.
+Getypte Blätter unterstützen number, boolean, string und key/Datenobjekte; Restarrays
+sind geboxt. Typisierte Arrays, Maps/Sets, Iteratoren, Schritte und die vorhandenen
+skalaren Funktionssignaturen lassen sich nun ohne semantisch stille Kopien über
+die komplexe Grenze weiterreichen. Zahl-/Bool-/Key-Arrays und skalare Funktionswerte
+besitzen intern eigene Referenzträger. Arrayansichten greifen auf denselben Speicher
+zu; getrennte leere Arrays bleiben auch in Go unterschiedliche Identitäten.
+Maps/Sets/Iteratoren behalten ihre bestehenden Referenzen. Boxen und Entboxen
+bewahren den ursprünglichen Key, einschließlich Ansichten auf geboxte Datenarrays.
+Kompatible Array- und Funktionssignaturen erhalten Ansichten mit unveränderter
+kanonischer Identität, etwa number[] als unknown[] oder ein parameterloser Callback
+als Ein-Parameter-Callback. Schreibzugriffe behalten die Typprüfungen des ursprünglichen
+nativen Speichers; es gibt keine stillen Wertkoerzionen. Konkrete Map-/Set-Schlüssel-
+und Wertrepräsentationen werden weiterhin geprüft, keine allgemeinen generischen
+Collection-Varianzadapter zugesagt. Indizierte Zugriffe werten das ganze Literal
+und dessen Seiteneffekte aus.
+
+CompileSource verbindet geprüfte TS- bzw. annotierte JS-Funktionsaufrufe und rekursive
+Aufrufe. Bei Spread wird jedes Argument vor dem folgenden Argument konsumiert.
+Named TypeScript-Aliase reichen optionale/Restargumente zum Original weiter, ohne
+dessen Defaults erneut auszuwerten. Optionale TS-Parameter behalten undefined.
+Der Modulvertrag erlaubt zyklische benannte Importe zwischen Funktionsdeklarationen,
+auch mit Alias. Der Linker erfasst jedes Modul einmal. Ausführbarer Code und
+Variableninitialisierung auf Modulebene bleiben ausgeschlossen. TypeScript kann spätere
+Parameterreferenzen bereits diagnostisch ablehnen, obwohl JavaScript einen bei
+übersprungenem Initialisierer gültigen Aufruf erlaubt; Diagnostik bleibt aktiviert.
+
+Closures und Objektmethoden in Defaultinitialisierern sind ergänzt. Parameterumgebungen
+werden als gemeinsame Scope-Objekte mit TDZ-Slots gespeichert; Initialisierer und
+Funktionsrumpf lesen und schreiben dieselben Bindungen. Eine Closure darf vor einer
+späteren Parameterinitialisierung entstehen und nach dieser deren Wert lesen.
+Ein vorzeitiger Aufruf oder Schreibzugriff wirft weiterhin einen TDZ-Fehler.
+Getrennte Funktionsaufrufe besitzen getrennte Umgebungen. Eine gemeinsame Umgebung
+kann andere Parameter bis zur Freigabe der letzten Closure mit halten; eine optimierte
+Aufteilung nach freien Variablen ist noch nicht enthalten. Die native Prüfung umfasst
+auch zyklische Umgebungen und Freigabe nach Verlassen der letzten Closure.
+Unterstützt sind die vorhandenen Number-Closures mit null bis drei Numberparametern
+und Boolean-Closures ohne Parameter; Arrow-Ausdrücke und anonyme Funktionen mit
+einem einzelnen return sind möglich. Breitere Signaturen, benannte lokale
+Funktionsausdrücke, Async und Generatoren bleiben weitere Arbeit.
+
+Interne generierte Aufrufe verwenden Referenzträger über private mu_impl_-Funktionen.
+Öffentliche einfache native Signaturen und Rückgabetypen bleiben durch Adapter
+kompatibel. Ein roher Hostparameter wird dabei je Übergabe als Referenz übernommen;
+Identität mehrerer separat importierter Hostwerte wird nicht über Funktionsadressen
+oder globale Retentionstabellen geraten. Für explizit geteilte Hostidentität einmal
+MuKeyFromNumberArray/BooleanArray/KeyArray bzw. MuKeyFromNumberFunction0/NumberFunction/
+NumberFunction2/NumberFunction3/BooleanFunction0 erzeugen und denselben Key an die
+komplexe Entry-Signatur weiterreichen. Der native Array-Speicher wird nicht kopiert.
+
+Native-backed Arrays liefern beim Export denselben rohen Speicher zurück. Eine auf
+ein geboxes Datenarray gerichtete Key-Arrayansicht kann dessen Key-Speicher direkt
+zurückgeben. Eine solche Zahlen-/Boolansicht kann dagegen nicht als roher nativer
+Container exportiert werden, ohne zu kopieren: Raw weist diesen Grenzfall ausdrücklich
+ab. Innerhalb generierten Codes und über Key-APIs bleibt die gemeinsame Ansicht nutzbar.
+Arraykopien, concat und Iterator-Momentaufnahmen kopieren weiterhin dort, wo JavaScript
+eine Kopie verlangt. Geschlossene oder erschöpfte Ansichtsiteratoren geben ihren
+Eigentümer frei.
+
+Passende deklarierte Funktionen besitzen stabile Referenzen; Named Importaliases
+verwenden dieselbe Referenz wie ihr Original. Funktionswerte sind auch in
+Objekteigenschaften, Reflect.apply und Descriptor-Accessors aufrufbar. Allgemeine
+arguments-/this-Semantik eigenständiger Funktionen sowie beliebige native Signaturen
+bleiben offen. Dies ist keine vollständige ECMAScript-Freigabe.
+
+```ts
+export function Counter(
+    n: number = 0,
+    next: () => number = () => ++n
+): () => number {
+    return next;
+}
+export function Run(): number {
+    const first = Counter();
+    const second = Counter();
+    return first() + first() * 10 + second() * 100; // 121
+}
+```
+
+```ts
+export function Sum(
+    { start = 2 }: { start?: number } = {},
+    [first = 3, ...tail]: number[] = []
+): number {
+    return start + first + tail.length;
+}
+export function Run(): number {
+    return Sum() + Sum({ start: 4 }, [5, 6]); // 5 + 10 = 15
+}
+```
+
+Für die komplexe Go-Signatur wird beispielsweise Mu_Basic() ohne Argumente oder
+Mu_Basic(MuKeyUndefined(), MuKeyFromNumber(4)) aufgerufen. Ein bestehendes einfaches
+Mu_Plain(x float64) bleibt unverändert. Eine generierte Funktion wird zusammen mit
+der aktuellen passenden MuScalar-Runtime eingebunden.
+
+```ts
+export function Run(): number {
+    const base = { n: 4, add(x: number) { return this.n + x; } };
+    const child = {
+        __proto__: base,
+        n: 7,
+        add(x: number = 2, ...rest: number[]) {
+            return super.add(x) + rest.length;
+        }
+    };
+    Object.defineProperty(child, "extra", { value: 3 });
+    return child.add(undefined, 3) + Reflect.get(child, "extra"); // 13
+}
+```
+
+### Map/Set und lebende Iteratoren
+
+Der portable Vertrag umfasst `Map<number, number>`, `Map<boolean, number>`,
+`Set<number>` und `Set<boolean>` (JavaScript: `nummap`, `boolmap`, `numset`, `boolset`).
+Daneben unterstützen `keymap`/`keyset` gemischte Schlüsseltypen. Die spezialisierten
+numerischen und booleschen Verträge bleiben erhalten.
+`new Map()` erstellt eine leere Map; `new Set()` und `new Set(array)` erstellen ein
+Set des jeweils deklarierten Typs. Unterstützt sind
+`set`, `add`, `has`, `delete`, `clear`, `size`, Verkettung von `set`/`add`,
+Referenzidentität durch `===`/`!==` und Referenzübergabe/-rückgabe. Numerische
+Ausdrucksclosures dürfen diese Objekte einfangen und später verändern. Typisierte
+Fabriken und Callback-Fabriken können über benannte Modul-Aliase verbunden werden.
+
+Getaggte Zahlenwerte in Feldern und Argumenten erhalten negative Null. Erst beim
+Speichern von Map-/Set-Schlüsseln wird Null normalisiert.
+Schlüssel verwenden SameValueZero: alle NaN-Schlüssel sind gleich, und negative
+Null wird zu positiver Null normalisiert. Aktualisieren erhält die Reihenfolge;
+Löschen und erneutes Einfügen hängt hinten an. `keys()` und `values()` liefern
+lebende Iteratoren: spätere Einfügungen werden gesehen, noch nicht besuchte gelöschte
+Einträge übersprungen und Werte beim Besuch gelesen. `clear()` beendet einen Iterator
+nicht vorzeitig; ein nach Ende abgeschlossener Iterator bleibt dagegen dauerhaft
+beendet. Getrennte Iteratoren haben getrennte Cursor, Aliase teilen denselben Cursor.
+`Array.from(iterator)` konsumiert den Rest und liefert eine unabhängige Momentaufnahme.
+Boolesche Schlüssel ergeben `boolean[]`, numerische Werte ergeben `number[]`.
+Boolesche Arrays unterstützen im begrenzten Vertrag Literale, Referenzübergabe,
+Rückgabe und `length`; weitere Arrayoperationen bleiben ausgeschlossen.
+
+`next()` liefert ein Schrittergebnis. `step.done === true` prüft das Ende;
+`step.value ?? ersatz` liest den Wert mit einmaliger Schrittauswertung und verzögertem
+Ersatz. `false` und `0` sind Werte und lösen den Ersatz nicht aus. Nacktes `value`
+bleibt wegen des fehlenden allgemeinen undefined-Modells ausgeschlossen.
+Annotationen: `numiter`/`booliter`, `numstep`/`boolstep`, `bool[]`; im TypeScript-
+Frontend `MapIterator<number>`, `MapIterator<boolean>`, `SetIterator<number>` bzw.
+`SetIterator<boolean>` und die passenden `IteratorResult`-Ergebnisse.
+Iteratoren halten ihre Collection bis zum Ende am Leben und geben diese Referenz
+beim Abschluss frei. Einfügesequenzen werden monoton gezählt; Kotlin und Go weisen
+Zählerüberlauf ausdrücklich ab. Es werden keine gelöschten Einträge festgehalten.
+
+`m.get(k) ?? ersatz` ist mit einmaliger Schlüsselauswertung und verzögerter
+Auswertung von `ersatz` unterstützt. Gespeicherte Null und NaN bleiben Werte;
+fehlende Einträge verwenden den Ersatz. Nacktes `get`, nichtnumerische Map-Werte,
+Map-Konstruktoren aus Eintragspaaren, Reassignment der Collectionbindung,
+`forEach`, breitere native Prototypen/Deskriptoren und Async bleiben offen.
+Der Host verwendet die mitgelieferten `MuNumberMap`-/`MuNumberSet`- bzw.
+`MuBooleanMap`-/`MuBooleanSet`-Laufzeitwerte,
+liefert Zahlen als Binary64 und serialisiert parallele Zustandszugriffe.
+Die geordnete lineare Implementierung dient der Semantik; Suchoperationen sind O(n).
+
+```ts
+export function Record(m: Map<number, number>, key: number): number {
+    m.set(key, (m.get(key) ?? 0) + 1);
+    return m.get(key) ?? 0;
+}
+```
+
+Der erzeugte Zielcode benötigt weiterhin `PortableRuntimeSources[target]`.
+`verify-portable-mapset.mjs` prüft die tatsächliche Python-/Kotlin-/Go-Ausführung
+für JavaScript, TypeScript und den begrenzten TypeScript-Modulgraphen gegen JS.
+`verify-portable-iterators.mjs` ergänzt boolesche Schlüssel, lebende Iteratoren,
+geteilte Cursor, Abschluss, boolesche Closures und Fabriken über Modulgrenzen.
+
+```ts
+export function MakeDone(m: Map<number, number>): () => boolean {
+    const iterator = m.keys();
+    return () => iterator.next().done === true;
+}
+```
+
+Prädikate mit null bis drei Zahlenparametern (boolfn0 bis boolfn3) können
+gespeichert, zurückgegeben, übergeben und aufgerufen werden. Weitere Parametertypen für
+Callbacks, Generatoren und Async bleiben offen.
+
+ReadonlyMap<K, number>, ReadonlySet<K>, ReadonlyArray<T> und readonly T[] verwenden
+für die unterstützten Typen dieselben Referenzen wie ihre veränderlichen Gegenstücke.
+TypeScript prüft Schreibzugriffe vor der Ausgabe. Andere Aliase bleiben veränderlich.
+Die Übergabe erzeugt keine eingefrorene Kopie. Beispielsweise unterscheidet der
+Test CycleRun in test/fixtures/portable-native-bridges.mjs die Schlüssel 1 und "1",
+übergibt dasselbe Array mit beiden Schreibweisen und ruft gegenseitig rekursive
+Prädikate über zwei Module auf. Das Ergebnis ist 117.
+
+Vorbereitete JavaScript-Klassen können über `PrepareClassArtifact` und
+`ConvertClass` direkt nach Python, Kotlin/JVM und Go ausgegeben werden. Der
+begrenzte Vertrag umfasst numerische und boolesche Konstruktorparameter sowie
+unbedingte Zuweisungen dieser Parameter an eigene Felder. Methoden dürfen solche
+Felder lesen und numerische Felder mit `=`, `+=`, `-=`, `*=`, `/=`, `++` und `--`
+verändern. Auch explizit mit `bases` vorbereitete, azyklische Basisketten bis
+höchstens 16 Klassen und Überschreibungen mit übereinstimmenden skalaren
+Signaturen werden unterstützt. Jeder abgeleitete Konstruktor muss mit `super(...)`
+und passenden skalaren Parametern beginnen. Direkte `super`-Methodenaufrufe mit
+numerischem Ergebnis und bis zu drei numerischen Argumenten werden lexikalisch
+an die Basis gebunden, auch über verschachtelte Aufrufe. Dynamische
+Methodenzugriffe bleiben ausgeschlossen. Python und Kotlin verwenden native
+Vererbung, Go bettet Basiszeiger ein und leitet überschriebene Methoden auch bei
+Aufruf über den Basiszeiger weiter. Allgemeine Polymorphie und JavaScript-
+Prototypsemantik sind damit nicht zugesagt.
+Die Ausgabe der abgeleiteten Klasse enthält die Basis bereits; dieselbe generierte
+Basis darf in derselben Zieleinheit nicht nochmals eingebunden werden.
+Zugriffsmethoden,
+statische, berechnete und private Mitglieder, dynamische Deskriptoren und
+TypeScript-Klassen bleiben ausgeschlossen. Die API weist nicht unterstützte Formen ab.
+Der Host stellt vollständig typisierte Parameter bereit und serialisiert parallele
+Zugriffe. Wie beim skalaren Vertrag müssen die zugehörigen Laufzeithelfer eingebunden sein.
+
+```js
+import { PrepareClassArtifact } from 'gulp-mu-js2xxl/class';
+import { ConvertClass } from 'gulp-mu-js2xxl';
+const prepared = PrepareClassArtifact(
+  'class Point { constructor(/*#double*/x){this.x=x;} Read()/*#double*/{return this.x;} }',
+  { types: { x: 'double' } }
+);
+const python = ConvertClass(prepared, { target: 'python' });
+```
+
+Der erzeugte Typ heißt `MuClass_Point`, die Methode `mu_Read` (Go: `Mu_Read`).
+Felder heißen in der Reihenfolge ihrer Konstruktorzuweisung `muField0`, `muField1`
+usw. (Go: `MuField0`, `MuField1`); Go erzeugt Instanzen über `NewMuClass_Point`.
+Das sind native Objekte; ihre Felder können vom Host zwischen Aufrufen geändert werden.
+Diese Abbildung ist kein allgemeines JavaScript-Objektmodell.
+
+Dichte `number[]`/`double[]` können erzeugt, unverändert referenziert, an Funktionen
+übergeben, zurückgegeben, mit `.length` gelesen, mit argumentlosem `.slice()`
+kopiert und mit `.concat()` mit genau einem weiteren dichten Zahlenarray zu einer
+unabhängigen Kopie verbunden werden. Hosts müssen dichte
+Zahlenarrays mit bereits als IEEE-754-Binär64 dargestellten Werten bereitstellen;
+insbesondere erwartet Python `list[float]`. Löcher, dynamischer Indexzugriff, Schreiboperationen und
+Arrayidentitätsvergleiche sind noch nicht Teil des Vertrags. Python verwendet Listen,
+Kotlin veränderbare Listen und Go Slices; Rückgabe und Übergabe behalten den Bezug
+auf denselben Inhalt. Hosts dürfen deren Länge während der Nutzung nicht verändern;
+Go-Slice-Header modellieren keine allgemeine JavaScript-Arrayidentität. Sofort
+aufgerufene synchrone Pfeilfunktionen mit typisierten Parametern und Ausdrucksrumpf
+dürfen äußere Bindungen verwenden; Argumente werden einmal ausgewertet.
+Numerische Pfeilfunktionen mit null bis drei numerischen Parametern
+und numerischem Ausdrucksrumpf können zusätzlich gespeichert, zurückgegeben,
+später aufgerufen und als Parameter übergeben werden. Für initialisierte numerische
+`let`-Bindungen und numerische Parameter einschließlich eingefangener Bindungen
+werden `++`, `--`, `=`, `+=`, `-=`, `*=` und `/=` unterstützt. `const` bleibt
+unveränderlich; Boolean-, Objekt- und Arrayzuweisungen, `var`, weitere Operatoren,
+Async und weitere Closure-Signaturen bleiben ausgeschlossen.
+
+Mehrere Closures können denselben numerischen Zustand teilen; getrennte Aufrufe der
+erzeugenden Funktion erhalten getrennten Zustand. Python nutzt interne Zellen,
+Kotlin und Go nutzen ihre nativen Capture-Mechanismen. Zusammengesetzte Zuweisungen
+lesen ihren linken Wert vor dem rechten Ausdruck, auch bei wiedereintretenden
+Callbacks. Seiteneffektbehaftete Go-Ausdrücke erhalten explizit geordnete
+Zwischenschritte. Die Prüfungen vergleichen Präfix/Postfix, Argumentreihenfolge,
+Kurzschluss, `NaN`, Unendlichkeit und negative Null mit JavaScript. Der Host muss
+gleichzeitige Zugriffe auf denselben Zustand serialisieren; synchroner Wiedereintritt
+ist im geprüften Profil enthalten.
+
+Im TypeScript-Profil können geprüfte skalare Funktionen derselben Datei einander
+direkt aufrufen; Parameter und Rückgabewerte werden gegen die gebundenen Signaturen
+geprüft. Alle ausgegebenen Methodenfragmente müssen gemeinsam in die Zielanwendung
+eingebunden werden. Der oben beschriebene Modulpfad unterstützt zusätzlich benannte
+Funktionsimporte zwischen Dateien.
+
+Ein begrenzter Sonderfall ist der konstante Zugriff auf ein reines Arrayliteral,
+etwa `[x + 1, x * 2][1]`. Alle Elemente werden semantisch geprüft; nur im
+seiteneffektfreien IR-Profil darf die temporäre Arrayerzeugung entfallen.
+Dynamische und ungültige Indizes sowie Seiteneffekte oder Funktionsaufrufe in Elementen werden dort
+abgewiesen. Dieser Fall ist keine allgemeine Array- oder Collection-Unterstützung.
 
 ## Konvertierungsmatrix dieser Entwicklungsphase
 
 | Eingabe | Ausgabe | Implementierung | Ausführungsnachweis |
 |---|---|---|---|
 | Annotiertes JS | C#, C++, Rust/WASM, Java, Swift | Bestehende unterschiedliche Verträge | Bestehende native Gates; kein Gleichstand aller Funktionen behauptet |
-| JS | Python, Kotlin/JVM, Go | Neuer direkter reiner Skalarvertrag | `verify:portable-scalar` gegen JS |
-| TS | Python, Kotlin/JVM, Go | Geprüftes primitives Frontend + direkter Skalarvertrag | `verify:portable-scalar` gegen dieselbe JS-Referenz |
+| JS | Python, Kotlin/JVM, Go | Direkter reiner Skalarvertrag mit dichten Zahlenarrays und begrenzten Closures | `verify:portable-scalar` gegen JS |
+| Vorbereitete JS-Klasse | Python, Kotlin/JVM, Go | Typisierte Felder, numerische Feldmutation, eingeschränkte Basisketten und Überschreibungen | `verify:portable-scalar` führt native Klassen gegen JS aus |
+| TS | Python, Kotlin/JVM, Go | Geprüftes Frontend + derselbe direkte Vertrag | `verify:portable-scalar` gegen dieselbe JS-Referenz |
 | TS | C#, C++, Rust/WASM, Java, Swift | Neuer Frontendpfad an vorhandene Methoden-Emitter angeschlossen | Eigener vollständiger TS-Ausführungsnachweis noch offen |
 | JS/TS | TypeScript | Direkter Emitter offen | Offen |
 | JS/TS mit allgemeinen Klassen/Modulen/Generics usw. | Neue Ziele | Offen | Offen |
@@ -155,6 +676,23 @@ gemeinsame µFamily-Registry sind noch nicht implementiert. Die Sprach-ID-Konven
 soll vor deren Einführung mit den anderen Paketen übernommen werden; kein zweites
 abweichendes Verzeichnis anlegen.
 
+Auch µVary akzeptiert das Array aus `LanguageVariants` als `variants` bei
+`ComposeModels` und `GenerateClass`. Für `ONLY_ALL_OF`/`NEVER_ALL_OF` verwendet
+µVary historisch die umgekehrte Mengenrichtung. Der lokale µVary-Entwicklungsstand
+0.3.4 ergänzt daher `GenerateClass(models, {variants, targetAllMode: 'declared'})`:
+Damit müssen alle deklarierten Tags aktiv sein, wie bei µJS2XXL; zusätzliche aktive
+Tags bleiben erlaubt. Ohne Option bleibt das historische Verhalten erhalten.
+`verify-language-vary.mjs` prüft beide Verträge und 600 Kombinationen gegen die
+lokale µVary-Implementierung. **npm 0.3.3 enthält die neue Option noch nicht.**
+
+```js
+import { LanguageVariants } from 'gulp-mu-js2xxl/languages';
+import { GenerateClass } from 'gulp-mu-vary/class-generator';
+
+const variants = LanguageVariants({ language: 'javascript', profile: 'browser', tags: ['Custom'] });
+const artifact = GenerateClass(models, { variants, targetAllMode: 'declared' });
+```
+
 ## Integration und Zuständigkeiten
 
 µVary liefert komponierte Quellen und Metadaten; Build-Filter erhalten die
@@ -196,3 +734,17 @@ verwendet, SHA256 `eed3e0c994d7588d27f74e80c5623a97118006d78ed2c5bb756af97903815
 Toolchains und generierte Prüfprogramme gehören weiterhin unter `build`, nicht ins
 Repository oder die NAS-Spiegelung. Die Erweiterung des Init-Manifests um Kotlin
 bleibt als Integrationsarbeit offen.
+
+## Praxisbeispiel für neun Ziele
+
+In examples/shipping/rates.mjs berechnet ShippingCents die Versandkosten in Cent.
+Die gemeinsame annotierte JavaScript-Funktion prüft Gewicht, Bestellwert und Expressversand.
+Die elf Testfälle prüfen auch Grenzwerte und ungültige Bestellungen.
+
+Mit npm run example:shipping erzeugt das Projekt unter build/shipping ausführbare
+Quelltexte für C#, C++20, Rust, Java, Swift, Python, Kotlin und Go sowie die
+Rust-Quelle für WebAssembly. npm run verify:shipping baut und startet die Programme,
+instanziiert das WASM-Modul und vergleicht alle 99 Ergebnisse mit JavaScript und
+festen Sollwerten. Die Werkzeuganforderungen stehen in examples/shipping/README.md.
+Das Beispiel prüft den gemeinsamen skalaren Sprachumfang. Modulspezifische
+Funktionen haben eigene Tests.

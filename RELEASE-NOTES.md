@@ -1,3 +1,13 @@
+## 1.0.0 — Direct output for nine targets and TypeScript input
+
+µJS2XXL now generates Python, Kotlin and Go source directly alongside C#, C++20, Rust, WebAssembly via Rust, Java and Swift. The compiler accepts annotated JavaScript and a checked subset of TypeScript. Existing host bindings remain available.
+
+- Use `gulp-mu-js2xxl/compiler` to generate method fragments. Python, Kotlin and Go support named imports between declaration-only modules, bounded closures, prepared JavaScript classes and collections.
+- Try the shipping example with `node node_modules/gulp-mu-js2xxl/examples/shipping/generate.mjs`. Its eleven test cases run on all nine targets with the corresponding toolchains.
+- The README and all eight DOCX and PDF manuals now cover direct output, TypeScript input and the shipping example in chapter 34.
+
+Language support varies by target. See the [target matrix](https://github.com/mamekudz/microJS2XXL/blob/v1.0.0/TARGETS.json) and the [shipping example](https://github.com/mamekudz/microJS2XXL/tree/v1.0.0/examples/shipping).
+
 ## 0.18.2 — Eight-language documentation and current reference tables
 
 Add complete README and handbook editions for all eight µGulp locales, keeping German authoritative and English first in README. Preserve executable examples and technical identifiers across translations. Use a light outline derived from the original logo alpha channel for readable README branding on dark backgrounds.

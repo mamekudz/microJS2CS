@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {CompileSource, PortableRuntimeSources} from '../src/compiler/index.mjs';
+import {CompileSource, CompileTypeScriptProject, PortableRuntimeSources} from '../src/compiler/index.mjs';
 import {cases,expectations} from '../test/fixtures/portable-scalar-cases.mjs';
 const root=resolve('build/compiler100/portable');mkdirSync(root,{recursive:true});
 const run=(exe,args,options={})=>execFileSync(exe,args,{cwd:root,windowsHide:true,encoding:'utf8',maxBuffer:8*1024*1024,...options});
@@ -13,6 +13,7 @@ const kotlinHome=process.env.MU_KOTLIN_HOME;
 assert.ok(javaHome && kotlinHome,'Set MU_JAVA_HOME and MU_KOTLIN_HOME; unavailable targets must not be skipped.');
 const java=join(javaHome,'bin',process.platform==='win32'?'java.exe':'java');
 const literal=(x,t)=>{
+    if(Array.isArray(x)) return (t==='python'?'[':t==='go'?'[]float64{':'mutableListOf<Double>(')+x.map(item=>literal(item,t)).join(',')+(t==='python'?']':t==='go'?'}':')');
     if(typeof x==='boolean') return t==='python'?(x?'True':'False'):String(x);
     if(Number.isNaN(x)) return {python:"float('nan')",go:'math.NaN()',kotlin:'Double.NaN'}[t];
     if(!Number.isFinite(x)) return {python:`float('${x<0?'-':''}inf')`,go:`math.Inf(${x<0?-1:1})`,kotlin:`Double.${x<0?'NEGATIVE':'POSITIVE'}_INFINITY`}[t];
@@ -21,7 +22,11 @@ const literal=(x,t)=>{
 };
 const reports=[];
 for(const language of ['javascript','typescript']) {
-    const result=CompileSource(cases.map(c=>c[language==='typescript'?'ts':'js']).join('\n'),{language,targets:['python','kotlin','go']});
+    const source=cases.map(c=>c[language==='typescript'?'ts':'js']).join('\n');
+    const targets=['python','kotlin','go'];
+    const result=language==='typescript'
+        ? CompileTypeScriptProject('source.ts',{'source.ts':"import type {Digit} from './types';\nimport {twice as helperScalar} from './helper';\n"+source.replace('type Digit = 1 | 2;','').replace('export function helperScalar(x:number):number{return x*2;}',''),'types.ts':'export type Digit = 1 | 2;','helper.ts':'export function twice(x:number):number{return x*2;}'}, {targets})
+        : CompileSource(source,{language,targets});
     for(const output of result.outputs) {
         const target=output.target;
         const runtime=readFileSync(PortableRuntimeSources[target],'utf8');

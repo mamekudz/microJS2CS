@@ -1,6 +1,6 @@
 ## English
 
-µJS2XXL converts annotated JavaScript methods and classes into source code for other languages. It is designed for shared application logic with explicit types and documented language limits. It does not automatically port an entire browser application or provide replacements for DOM, graphics, audio or networking APIs.
+µJS2XXL converts shared application logic into source code for nine targets. Start with annotated JavaScript or a supported subset of TypeScript. The examples below use C# by default. Chapter 34 shows how to generate and test all nine variants. The shared scalar example does not cover every JavaScript feature. Check TARGETS.json before porting classes or collections. Browser APIs, graphics, audio and networking remain the responsibility of the host application.
 
 ### Install
 
@@ -23,6 +23,50 @@ console.log(csharp);
 ```
 
 The default target is C#. Select another supported target with the options argument, for example `{ target: "cpp" }`. The converter returns source text; the consuming project supplies the surrounding application, required companion runtime and compiler toolchain.
+
+### Shipping costs for nine targets
+
+ShippingCents takes the weight in grams, the order subtotal in cents and an express flag. Up to 5 kg, standard shipping is free from 7500 cents. Express adds 600 cents. At 5000 g and 7500 cents, express shipping costs 600 cents. At 5001 g it costs 1890 cents. A result of −1 means the order cannot be shipped.
+
+```js
+import { ShippingCents } from
+    "./node_modules/gulp-mu-js2xxl/examples/shipping/rates.mjs";
+console.log(ShippingCents(5000, 7500, true)); // 600
+console.log(ShippingCents(5001, 7500, true)); // 1890
+```
+
+From the project directory, run the generator after installing the package. It writes source files to build/shipping. Run the Python example and compare the eleven lines with expected.json in that directory.
+
+```sh
+node node_modules/gulp-mu-js2xxl/examples/shipping/generate.mjs
+python build/shipping/python/main.py
+```
+
+With all toolchains installed, run the verifier. It builds and runs all nine variants, including WebAssembly via Rust. It compares 99 results with JavaScript and fixed expected prices.
+
+```sh
+node node_modules/gulp-mu-js2xxl/examples/shipping/verify.mjs
+```
+
+[Source files and prerequisites](https://github.com/mamekudz/microJS2XXL/tree/main/examples/shipping)
+
+### TypeScript input and direct output
+
+CompileSource checks the input and returns method fragments. Save the example as a .mjs file and run it with Node.js. The program prints three versions of the same function. The caller adds the runtime from PortableRuntimeSources and builds the application.
+
+```js
+import { CompileSource } from "gulp-mu-js2xxl/compiler";
+const source = "export function Fee(x: number): number { return x + 600; }";
+const result = CompileSource(source, {
+    language: "typescript",
+    targets: ["python", "kotlin", "go"]
+});
+for (const output of result.outputs) {
+    console.log(output.target, output.methods[0].source);
+}
+```
+
+For Python, Kotlin and Go, CompileTypeScriptProject links named imports in declaration-only modules. Functions may call each other across modules. Top-level initialization is excluded. Readonly arrays, maps and sets share references. Map values must be numeric.
 
 ### More practical examples
 
@@ -99,10 +143,10 @@ console.log(JSON.parse(new TextDecoder().decode(result.bytes)).name);
 | Rust and WebAssembly | Rust source output; compile the WASM target with Rust to produce a `.wasm` module |
 | Java/JVM | Java source output and companion runtime |
 | Swift | Direct source output with a Swift runtime; an alternative native Rust/C-ABI binding is also available |
-| Kotlin | JVM facade over generated Java; no direct Kotlin emitter |
-| Python | Native Rust binding through ctypes; no direct Python emitter |
-| Go | Native Rust binding through cgo; no direct Go emitter |
-| TypeScript | Declarations for the public APIs; not a TypeScript-input frontend |
+| Kotlin | Direct source output or a JVM adapter for generated Java |
+| Python | Direct source output or a native Rust binding via ctypes |
+| Go | Direct source output or a native Rust binding via cgo |
+| TypeScript | Type-checked input for supported functions and type declarations for public APIs |
 
 Supported syntax and semantics vary by target. See the [target matrix](https://github.com/mamekudz/microJS2XXL/blob/main/TARGETS.json) and the [compiler guides](https://github.com/mamekudz/microJS2XXL/tree/main/docs/compiler). Direct Swift includes classes, closures, collections and a bounded UTF-16 RegExp engine. Its advanced RegExp features and Apple-device acceptance remain limited as described in the [Swift RegExp contract](https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/swift-regexp-018.de-DE.md).
 

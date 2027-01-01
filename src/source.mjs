@@ -131,8 +131,10 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
     const signatureEnd = source.lastIndexOf(")", node.body.start);
     const result = Type(metadata.returnType ?? comments.find(c => c.start > signatureEnd && c.end <= node.body.start && c.value.startsWith("#"))?.value.slice(1) ?? (rust && _context.rustDynamicValues ? "value" : "void"));
     const types = new Map(Object.entries(metadata.types));
+    if(portable)node.params=node.params.map((p,i)=>_context.portableOptionalParameters?.includes(i)&&p.type==='Identifier'?{type:'AssignmentPattern',left:p,right:{type:'Identifier',name:'undefined',start:p.end,end:p.end},start:p.start,end:p.end}:p);
     const parameters = node.params.map((p, parameterIndex) => {
-        const id = p.type === "AssignmentPattern" ? p.left : p;
+        const id = p.type === "AssignmentPattern" ? p.left : p.type === "RestElement" ? p.argument : p;
+        if (portable && (p.type === "RestElement" || ["ObjectPattern","ArrayPattern"].includes(id.type))) return {name:"mu_parameter_"+parameterIndex,type:"key",value:null};
         if (id.type !== "Identifier") {
             if(rust && _context.rustDynamicValues && ["ObjectPattern","ArrayPattern"].includes(id.type))return {name:"mu_parameter_"+parameterIndex,type:"value",value:p.type==="AssignmentPattern"?p.right:null};
             Fail("UNSUPPORTED_PARAMETER");
@@ -143,9 +145,9 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
     });
     if (portable) {
         if (_context.referenceCompatibility || selected.raw.size || Object.keys(metadata.casts).length) Fail('PORTABLE_SCALAR_PROFILE', _context.target);
-        const ir = BuildPureIR(node, { name: _name, parameters, result, localType: id => metadata.types[id.name] ?? Before(id), fail: Fail });
+        const ir = BuildPureIR(node, { name: _name, parameters, result, localType: id => metadata.types[id.name] ?? Before(id), fail: Fail, functions: _context.portableFunctions, shadowedGlobals:_context.portableGlobalNames, collections:true, updates:true });
         if (!ir) Fail('PORTABLE_SCALAR_PROFILE', _context.target + ': direct scalar profile; other forms are pending');
-        return EmitPortableScalar(ir, _context.target);
+        return EmitPortableScalar(ir, _context.target, _context.portableClassReceiver);
     }
     if (_context.referenceCompatibility) {
         if (_context.target && !['cs','cpp'].includes(_context.target)) Fail('UNSUPPORTED_REFERENCE_TARGET');

@@ -1,6 +1,6 @@
 ## 한국어
 
-µJS2XXL는 주석이 달린 JavaScript 메서드와 클래스를 다른 언어용 소스 코드로 변환합니다. 명시적인 유형 사양과 문서화된 언어 경계가 있는 공유 애플리케이션 논리에 적합합니다. 전체 브라우저 애플리케이션은 자동으로 이식되지 않습니다. DOM, 그래픽, 오디오 또는 네트워크 API 교체품은 포함되어 있지 않습니다.
+µJS2XXL은 공통 애플리케이션 로직을 아홉 가지 대상의 소스 코드로 변환합니다. 주석이 있는 JavaScript 또는 지원 범위 내의 TypeScript를 입력합니다. 첫 예제에서는 기본 대상인 C#을 사용합니다. 34장에서는 아홉 가지 결과물을 생성하고 검증하는 방법을 설명합니다. 이 예제는 스칼라 값을 사용합니다. 클래스나 컬렉션을 이식하기 전에 TARGETS.json을 확인하세요. 브라우저 API, 그래픽, 오디오 및 네트워크는 애플리케이션에서 제공합니다.
 
 ### 설치
 
@@ -23,6 +23,50 @@ console.log(csharp);
 ```
 
 기본 대상은 C#입니다. `{ target: "cpp" }`와 같은 옵션 인수를 통해 지원되는 다른 대상을 선택할 수 있습니다. 변환기는 소스 코드를 제공합니다. 사용자 프로젝트는 주변 애플리케이션, 필수 동반 런타임 및 컴파일러를 제공합니다.
+
+### 아홉 가지 대상에서 배송비 계산하기
+
+ShippingCents는 무게(g), 주문 소계(센트), 특급 배송 여부를 받습니다. 무게가 5 kg 이하이고 주문액이 7500센트 이상이면 일반 배송은 무료입니다. 특급 배송은 600센트를 추가합니다. 주문액이 7500센트라면 특급 배송비는 5000 g에서 600센트이고 5001 g에서 1890센트입니다. −1은 배송할 수 없다는 뜻입니다.
+
+```js
+import { ShippingCents } from
+    "./node_modules/gulp-mu-js2xxl/examples/shipping/rates.mjs";
+console.log(ShippingCents(5000, 7500, true)); // 600
+console.log(ShippingCents(5001, 7500, true)); // 1890
+```
+
+패키지를 설치한 뒤 프로젝트 디렉터리에서 생성기를 실행합니다. 소스 파일은 build/shipping에 저장됩니다. Python 예제를 실행하고 출력된 11줄을 같은 디렉터리의 expected.json과 비교합니다.
+
+```sh
+node node_modules/gulp-mu-js2xxl/examples/shipping/generate.mjs
+python build/shipping/python/main.py
+```
+
+도구를 모두 설치한 뒤 검증 스크립트를 실행합니다. Rust를 거쳐 생성한 WebAssembly를 포함해 아홉 가지 결과물을 빌드하고 실행합니다. 99개 결과를 JavaScript의 계산 결과 및 예상 요금과 비교합니다.
+
+```sh
+node node_modules/gulp-mu-js2xxl/examples/shipping/verify.mjs
+```
+
+[소스 파일 및 요구 사항](https://github.com/mamekudz/microJS2XXL/tree/main/examples/shipping)
+
+### TypeScript 입력과 소스 코드 직접 생성
+
+CompileSource는 입력을 검사하고 메서드 코드 조각을 반환합니다. 예제를 .mjs 파일로 저장하고 Node.js로 실행하면 같은 함수가 세 가지 언어로 출력됩니다. 애플리케이션에서 PortableRuntimeSources의 런타임을 추가하고 빌드합니다.
+
+```js
+import { CompileSource } from "gulp-mu-js2xxl/compiler";
+const source = "export function Fee(x: number): number { return x + 600; }";
+const result = CompileSource(source, {
+    language: "typescript",
+    targets: ["python", "kotlin", "go"]
+});
+for (const output of result.outputs) {
+    console.log(output.target, output.methods[0].source);
+}
+```
+
+Python, Kotlin, Go에서는 CompileTypeScriptProject가 선언만 포함하는 모듈의 이름 있는 가져오기를 연결합니다. 서로 다른 모듈의 함수가 서로를 호출할 수 있습니다. 모듈 최상위 초기화는 지원하지 않습니다. 읽기 전용 배열, Map, Set은 참조를 공유합니다. Map의 값은 숫자여야 합니다.
 
 ### 더 실제적인 예
 
@@ -98,11 +142,11 @@ console.log(JSON.parse(new TextDecoder().decode(result.bytes)).name);
 | C# 및 C++20 | 스칼라 값 및 참조 런타임에 대한 문서화된 계약이 포함된 직접 소스 코드 출력 |
 | Rust 및 WebAssembly | Rust 소스 코드; 그런 다음 WASM 대상은 Rust |를 사용하여 `.wasm` 모듈로 컴파일됩니다.
 | Java/JVM | Java 소스 코드 및 관련 런타임 |
-| Swift | Swift 런타임으로 직접 소스 코드 출력; 또는 C-ABI |를 통한 기본 Rust 연결 |
-| Kotlin | 생성된 Java에 대한 JVM 외관; 직접 Kotlin 출력 없음 |
-| Python | ctypes를 통한 기본 Rust 연결; 직접 Python 출력 없음 |
-| Go | cgo를 통한 기본 Rust 연결; 직접 Go 출력 없음 |
-| TypeScript | 공개 API에 대한 유형 선언; TypeScript에 대한 입력 프런트엔드 없음 |
+| Swift | 소스 코드 직접 생성 / 또는 Rust 네이티브 연동 (C ABI) |
+| Kotlin | 소스 코드 직접 생성 또는 생성된 Java 코드용 JVM 어댑터 |
+| Python | 소스 코드 직접 생성 / 또는 Rust 네이티브 연동 (ctypes) |
+| Go | 소스 코드 직접 생성 / 또는 Rust 네이티브 연동 (cgo) |
+| TypeScript | 지원되는 입력 함수의 타입 검사 및 공개 API 타입 선언 |
 
 구문과 의미는 대상에 따라 다양한 수준으로 지원됩니다. [대상 매트릭스](https://github.com/mamekudz/microJS2XXL/blob/main/TARGETS.json) 및 [변환기 가이드](https://github.com/mamekudz/microJS2XXL/tree/main/docs/compiler)가 관련됩니다. 직접 Swift 출력에는 클래스, 클로저, 컬렉션 및 제한된 UTF-16-RegExp 엔진이 포함됩니다. 확장된 RegExp 기능 및 Apple 장치 승인의 제한은 [Swift-RegExp 계약](https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/swift-regexp-018.de-DE.md)에 설명되어 있습니다.
 

@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {resolve,join} from 'node:path';
+import {CompileSource,CompileTypeScriptProject,PortableRuntimeSources} from '../src/compiler/index.mjs';
+const root=resolve('build/compiler100/closure3');mkdirSync(root,{recursive:true});
+const run=(exe,args)=>execFileSync(exe,args,{cwd:root,windowsHide:true,encoding:'utf8'}).trim();
+const sources={javascript:'function Make(/*#double*/n)/*#numfn3*/{return (/*#double*/a,/*#double*/b,/*#double*/c)=>n+=a-b+c;} function Order()/*#double*/{let /*#double*/n=1;const /*#numfn3*/f=(/*#double*/a,/*#double*/b,/*#double*/c)=>a-b+c;return f(n++,n++,n++)+n;}',typescript:'export function Make(n:number):(a:number,b:number,c:number)=>number{return (a:number,b:number,c:number)=>n+=a-b+c;} export function Order():number{let n=1;const f=(a:number,b:number,c:number)=>a-b+c;return f(n++,n++,n++)+n;}'};
+const js=Function(sources.javascript+';return {Make,Order};')(),f=js.Make(10),expected=[f(4,1,2),f(3,2,1),js.Order()];assert.deepEqual(expected,[15,17,6]);
+const j=process.env.MU_JAVA_HOME??process.env.JAVA_HOME,k=process.env.MU_KOTLIN_HOME;assert.ok(j&&k);const java=join(j,'bin',process.platform==='win32'?'java.exe':'java');
+const programs=[{language:'javascript',result:()=>CompileSource(sources.javascript,{language:'javascript',targets:['python','kotlin','go']})},{language:'typescript',result:()=>CompileSource(sources.typescript,{language:'typescript',targets:['python','kotlin','go']})},{language:'typescript modules',result:()=>CompileTypeScriptProject('source.ts',{'source.ts':"import {apply as call} from './other'; export function Make(n:number):(a:number,b:number,c:number)=>number{return (a:number,b:number,c:number)=>n+=a-b+c;} export function Order():number{let n=1;const f=(a:number,b:number,c:number)=>a-b+c;return call(f,n++,n++,n++)+n;}",'other.ts':'export function apply(f:(a:number,b:number,c:number)=>number,a:number,b:number,c:number):number{return f(a,b,c);}'},{targets:['python','kotlin','go']})}];
+for(const program of programs) for(const {target,methods} of program.result().outputs){
+ const runtime=readFileSync(PortableRuntimeSources[target],'utf8'),code=methods.map(m=>m.source).join('\n\n');let output;
+ if(target==='python'){writeFileSync(join(root,'main.py'),runtime+'\n'+code+'\nf=mu_Make(10)\nprint(",".join(str(x).removesuffix(".0") for x in [f(4,1,2),f(3,2,1),mu_Order()]))\n');output=run(process.env.MU_PYTHON??'python',['main.py']);}
+ else if(target==='kotlin'){writeFileSync(join(root,'Main.kt'),runtime+'\n'+code+'\nfun main(){val f=mu_Make(10.0);println(listOf(f(4.0,1.0,2.0),f(3.0,2.0,1.0),mu_Order()).joinToString(","){it.toString().removeSuffix(".0")})}\n');run(java,['-cp',join(k,'lib','*'),'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler','-kotlin-home',k,'-jvm-target','17','-d','classes','Main.kt']);output=run(java,['-cp',['classes',join(k,'lib','kotlin-stdlib.jar')].join(process.platform==='win32'?';':':'),'MainKt']);}
+ else {writeFileSync(join(root,'main.go'),runtime.replace('package generated','package main').replace('import "math"','import ("math";"fmt")')+'\n'+code+'\nfunc main(){f:=Mu_Make(10);fmt.Printf("%v,%v,%v\\n",f(4,1,2),f(3,2,1),Mu_Order())}\n');const w=process.env.MU_NATIVE_WSL,e=process.env.MU_GO??'go',p=root.replace(/^([A-Za-z]):/,(_,d)=>'/mnt/'+d.toLowerCase()).replaceAll('\\','/');output=w?run('wsl',['-d',w,'--cd',p,'--',e,'run','main.go']):run(e,['run','main.go']);}
+ assert.equal(output,expected.join(','));console.log(program.language+' -> '+target+': three-argument closure and call order match JavaScript');
+}
