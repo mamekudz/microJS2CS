@@ -1,6 +1,6 @@
 ## Español
 
-µJS2XXL convierte la lógica compartida de una aplicación en código fuente para nueve destinos. Admite JavaScript anotado y un subconjunto de TypeScript. Los primeros ejemplos usan C# por defecto. El capítulo 34 explica cómo generar y probar las nueve variantes. El ejemplo utiliza valores escalares. Consulta TARGETS.json antes de migrar clases o colecciones. La aplicación aporta las API del navegador, los gráficos, el audio y la red.
+µJS2XXL convierte la lógica compartida de una aplicación en código fuente para diez destinos. Admite JavaScript anotado y un subconjunto de TypeScript. Los primeros ejemplos usan C# por defecto. El capítulo 34 explica cómo generar y probar nueve variantes.
 
 ### Instalación
 
@@ -66,7 +66,7 @@ for (const output of result.outputs) {
 }
 ```
 
-Para Python, Kotlin y Go, CompileTypeScriptProject enlaza importaciones con nombre entre módulos que solo contienen declaraciones. Se permiten llamadas mutuas entre funciones de módulos distintos. No se admite la inicialización a nivel de módulo. Las vistas de solo lectura de arrays, Map y Set conservan las referencias. Los valores de Map deben ser numéricos.
+Para Python, Kotlin y Go, `CompileTypeScriptProject` enlaza importaciones con nombre y ejecuta los inicializadores de `const` y `let` una sola vez en orden de dependencia. Las importaciones solo de tipos no provocan la ejecución. Los callbacks unarios aceptan y devuelven números, cadenas y booleanos. Map también admite cadenas, booleanos y referencias a objetos como valores.
 
 ### Más ejemplos prácticos
 
@@ -146,9 +146,109 @@ console.log(JSON.parse(new TextDecoder().decode(result.bytes)).name);
 | Kotlin | Generación directa de código o adaptador JVM para el código Java generado |
 | Python | Generación directa de código o enlace nativo con Rust mediante ctypes |
 | Go | Generación directa de código o enlace nativo con Rust mediante cgo |
+| PHP | Funciones, cierres, arrays densos, Map, Set y clases (`MuScalar.php`) |
 | TypeScript | Entrada con comprobación de tipos para las funciones admitidas y declaraciones de tipos para las API públicas |
 
 La sintaxis y la semántica se admiten en distintos grados según el objetivo. La [Matriz de destino](https://github.com/mamekudz/microJS2XXL/blob/main/TARGETS.json) y las [Guías de convertidor](https://github.com/mamekudz/microJS2XXL/tree/main/docs/compiler) son relevantes. La salida directa Swift incluye clases, cierres, colecciones y un motor UTF-16-RegExp limitado. Los límites de las funciones ampliadas del RegExp y la aceptación de dispositivos Apple se describen en el [Acuerdo Swift-RegExp](https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/swift-regexp-018.de-DE.md).
+
+### PHP 8.4 CLI
+
+Guarda el archivo como `generate.mjs` y ejecuta `node generate.mjs`. El comando `php example.php` muestra `12`.
+
+```js
+import { readFileSync, writeFileSync } from "node:fs";
+import { CompileTypeScriptProject, PortableRuntimeSources } from "gulp-mu-js2xxl/compiler";
+
+const files = {
+    "prices.ts": `export function Minimum(): number { return 0; }
+    export default class PriceList {
+        constructor(public items: number[]) {}
+        get total(): number {
+            const prices = new Map<number, number>();
+            prices.set(1, 5).set(2, 7);
+            let sum = 0;
+            for (const id of this.items) sum += prices.get(id) ?? 0;
+            return sum;
+        }
+    }`,
+    "source.ts": `import Base, * as catalog from "./prices";
+    export async function ReadMinimum(path: string): Promise<number> {
+        const prices = await import(path);
+        return prices.Minimum();
+    }
+    export class Basket extends Base {
+        #discount = 0;
+        constructor(items: number[], rebate: number = 0) {
+            super(items);
+            this.rebate = rebate;
+        }
+        #clamp(min: number, value: number): number { return Math.max(min, value); }
+        private set rebate(value: number) {
+            const limits: [number] = [catalog.Minimum()];
+            const clamp = this.#clamp.bind(this, ...limits);
+            this.#discount = clamp(value);
+        }
+        private get rebate(): number { return this.#discount; }
+        override get total(): number { return super.total - this.rebate; }
+        async delayedTotal(): Promise<number> {
+            await new Promise<void>(resolve => setTimeout(resolve, 1));
+            return this.total;
+        }
+        async *[Symbol.asyncIterator]() { yield await this.delayedTotal(); }
+    }
+    export async function First(basket: Basket): Promise<number> {
+        for await (const total of basket) return total;
+        return 0;
+    }`
+};
+const [php] = CompileTypeScriptProject("source.ts", files, { targets: ["php"] }).outputs;
+const runtime = readFileSync(PortableRuntimeSources.php, "utf8");
+const program = [runtime, ...php.methods.map(m => m.source),
+    "$basket = new MuClass_Basket(new MuArray([1.0, 2.0]), MuPromise::await(mu_ReadMinimum('./prices')) - 2.0);",
+    "echo MuPromise::await(mu_First($basket));"
+];
+writeFileSync("example.php", program.join("\n"), { flag: "wx" });
+```
+
+La cesta suma 5 y 7 y devuelve 12. El capítulo 35 explica el entorno de ejecución de PHP y cómo generar una vista en PNG.
+
+#### Diseño y actualización de imágenes
+
+Guarda el ejemplo como view.php junto a node_modules. Asigna a NODE_BIN y CHROME_BIN las rutas absolutas de Node.js y Chromium. Ejecuta php view.php para crear un PNG de dos columnas. PHP debe permitir proc_open.
+
+```php
+<?php
+$dir = __DIR__ . '/node_modules/gulp-mu-js2xxl/src/runtime/php';
+require $dir . '/MuScalar.php';
+MuEventTarget::useLiveChromium(
+    getenv('NODE_BIN'), getenv('CHROME_BIN'), $dir . '/render.mjs'
+);
+try {
+    MuEventTarget::viewport(320, 80);
+    $doc = MuEventTarget::document();
+    $row = $doc->createElement('section');
+    $row->setAttribute('style',
+        'display:grid;grid-template-columns:2fr 1fr;' .
+        'background:#e8f4ff;padding:20px;font:24px sans-serif');
+    foreach (['3 × 4 EUR', '12 EUR'] as $label) {
+        $cell = $doc->createElement('span');
+        $cell->put('textContent', $label);
+        $row->appendChild($cell);
+    }
+    $doc->get('body')->appendChild($row);
+    file_put_contents('total.png', $doc->renderPng());
+} finally {
+    MuEventTarget::useGd();
+}
+```
+
+Chromium se encarga de Flexbox, Grid, texto multilingüe y árboles Shadow DOM abiertos o cerrados con slots. useLiveChromium mantiene el navegador abierto entre imágenes. requestAnimationFrame programa la siguiente llamada. renderPng espera los datos de imagen y la frecuencia puede variar. Para dibujar rectángulos sencillos basta con GD.
+
+#### Red y archivos
+
+La aplicación autoriza el acceso a la red. configure funciona en local. connect envía de forma síncrona. connectAsync requiere cURL con DNS asíncrono. Ambos limitan GET y POST a un origen y no siguen redirecciones.
+
+Carga por separado los archivos CSS, las imágenes y las fuentes WOFF con loadResource. Para subir archivos, la aplicación entrega un flujo a MuUpload::fromStream y selecciona el archivo con selectFiles. Un nombre por sí solo no abre un archivo local.
 
 ### Empaquetado de archivos y cargador de navegador
 

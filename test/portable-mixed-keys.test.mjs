@@ -14,7 +14,7 @@ test('unsupported key objects and dynamic protocols fail explicitly',()=>{
         'export function P():number{const m=new Map<unknown,number>();m.set(new Date(),1);return m.size;}',
         'export function P():number{const m=new Map<unknown,number>();m.set({...{x:1}},1);return m.size;}',
         'export function P(m:Map<symbol,number>):number{return m.size;}',
-        'export function P(m:Map<string,string>):number{return m.size;}',
+        'export function P(m:Map<string,symbol>):number{return m.size;}',
         'export function P(x:string):string{return x+"a";}',
         'export function P(s:Set<number>):number{for await(const x of s){return x;}return 0;}'
     ];

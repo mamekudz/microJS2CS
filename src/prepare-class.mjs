@@ -12,6 +12,10 @@ export function PrepareClassArtifact(_source, {types = {}, fields = [], bases = 
     if(declarations.length!==1||declarations[0]?.type!=='ClassDeclaration')Fail('SINGLE_CLASS_REQUIRED');
     const cls=declarations[0];
     if(!cls.id)Fail('UNSUPPORTED_CLASS_INHERITANCE');
+    if(target === 'php') {
+        const className=Name(cls.id.name);
+        return {preparedTarget:'php',annotatedSource:_source,metadata:{className,types:{...types},fields:[...fields],signatures:{},getters:{}},swiftClass:{source:_source,bases:{...bases}}};
+    }
     if(target === 'swift') {
         const className=Name(cls.id.name);
         for(const [name,type] of Object.entries(types)){Name(name);Type(type);}

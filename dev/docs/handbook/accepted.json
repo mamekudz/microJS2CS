@@ -1,6 +1,6 @@
 {
-  "sourceSHA256": "771e447474d2d1226ae94f9eb8f54bc95e1ba17b3632b43f15ba4fea33924f91",
-  "review": "1.0.0 multilingual review of README and handbook only. Eight localized editions, matching code, installed examples, badge, table of contents, cover and chapter 34 layout verified. No independent native-language certification.",
+  "sourceSHA256": "cd0e5893bf5e0b95b63a63b4f08b1ec7d61a9a1603c342f6f2c00f510b217f89",
+  "review": "1.1.0 README and handbook only. Reviewed eight locales, covers, contents, PHP layouts, matching source examples, installed outputs and PDF bookmarks. No independent native-language certification.",
   "activeLocales": [
     "en-US",
     "de-DE",
@@ -12,13 +12,13 @@
     "zh-CN"
   ],
   "translations": {
-    "en-US": "4d79bfe7d06ed5ba8cb5b79da66658d6f625cf110fb866f7fe811578cd5990c4",
-    "de-DE": "771e447474d2d1226ae94f9eb8f54bc95e1ba17b3632b43f15ba4fea33924f91",
-    "es-ES": "adb913eb991537cea335b9ccf0631ed149d8ba87fa156b82ae21ccdb60da458a",
-    "fr-FR": "82f25060ef4f7a5069a98847060556789ac33a5765b1223e05934a462e667509",
-    "ru-RU": "364acbc1411acfc254bdf61d41a1a3cb7c9a32f425ff1f43963fcd180220e7c0",
-    "ja-JP": "e589430c738bf23f89429d13293d9e61338b4e4c299d26652915e227ce8ed53c",
-    "ko-KR": "d2b463737c29c5784dc5db21684d24c739a54ea91b9b45532601de23a3982c26",
-    "zh-CN": "7b62fa4eb0e5c6e78e98802f18f98b1ffbd14e58dc7090d88f3ca2ac72f82858"
+    "en-US": "541bee9610c14df44ca59e3bc982ff7169454229563adf6a5c81c0c004dd5b60",
+    "de-DE": "cd0e5893bf5e0b95b63a63b4f08b1ec7d61a9a1603c342f6f2c00f510b217f89",
+    "es-ES": "2a4be5e0a2ede482e0096ba84eeca1a9c295576cafee1c7873df6c264a763c04",
+    "fr-FR": "e67d794f981d596e8ef15f415927a310383bcd858d2f42c2bb22828e27bfb024",
+    "ru-RU": "4619dbff73bb77489869c47e8b1883826ad8fd425b49f541170112aeb613cef5",
+    "ja-JP": "71028c9697dda1961d2de3c02dd1ed2cbe4298c622a012d05fb85c2215c9ef55",
+    "ko-KR": "ced4d27bcc8a923dd76a1d0e475545b38b04cd1e1cde63c48458e79703662eb1",
+    "zh-CN": "c9230f7e538d2415f2bae8efdf8e6f2bd2ccd1acf5953629abfa9b29da4f2440"
   }
 }

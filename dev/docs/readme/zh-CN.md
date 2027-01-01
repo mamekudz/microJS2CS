@@ -1,6 +1,6 @@
 ## 简体中文
 
-µJS2XXL 将共用的应用逻辑转换为九种目标代码。输入可以是带注释的 JavaScript 或支持范围内的 TypeScript。前面的示例默认使用 C#。第 34 章介绍如何生成并验证全部九种结果。 本例使用标量值。移植类或集合前请查阅 TARGETS.json。浏览器 API、图形、音频和网络功能由应用程序提供。
+µJS2XXL 将共用的应用逻辑转换为十种目标代码。输入可以是带注释的 JavaScript 或支持范围内的 TypeScript。前面的示例默认使用 C#。第 34 章介绍如何生成并验证九种结果。
 
 ### 安装
 
@@ -66,7 +66,7 @@ for (const output of result.outputs) {
 }
 ```
 
-对于 Python、Kotlin 和 Go，CompileTypeScriptProject 可以链接仅含声明的模块中的具名导入。不同模块中的函数可以互相调用，但不支持模块顶层初始化。只读数组、Map 和 Set 保留原有引用。Map 的值必须为数字。
+对于 Python、Kotlin 和 Go，`CompileTypeScriptProject` 会链接具名导入，并按依赖顺序执行 `const` 和 `let` 的初始化，每项只执行一次。仅导入类型不会触发执行。单参数回调支持以数字、字符串和布尔值作为参数和返回值。Map 还可存储字符串、布尔值和对象引用。
 
 ### 更多实际例子
 
@@ -146,9 +146,109 @@ console.log(JSON.parse(new TextDecoder().decode(result.bytes)).name);
 | Kotlin | 直接生成源代码 或为生成的 Java 代码提供 JVM 适配器 |
 | Python | 直接生成源代码 / 或通过原生接口调用 Rust (ctypes) |
 | Go | 直接生成源代码 / 或通过原生接口调用 Rust (cgo) |
+| PHP | 函数、闭包、密集数组、Map、Set 和类 (`MuScalar.php`) |
 | TypeScript | 对支持的输入函数进行类型检查，并为公共 API 提供类型声明 |
 
 根据目标不同程度地支持语法和语义。 [目标矩阵](https://github.com/mamekudz/microJS2XXL/blob/main/TARGETS.json) 和[转换器指南](https://github.com/mamekudz/microJS2XXL/tree/main/docs/compiler) 相关。直接 Swift 输出包括类、闭包、集合和有限的 UTF-16-RegExp 引擎。扩展的 RegExp 功能和 Apple 设备接受的限制在 [Swift-RegExp 协议](https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/swift-regexp-018.de-DE.md) 中描述。
+
+### PHP 8.4 CLI
+
+保存为 `generate.mjs` 并运行 `node generate.mjs`。执行 `php example.php` 会输出 `12`。
+
+```js
+import { readFileSync, writeFileSync } from "node:fs";
+import { CompileTypeScriptProject, PortableRuntimeSources } from "gulp-mu-js2xxl/compiler";
+
+const files = {
+    "prices.ts": `export function Minimum(): number { return 0; }
+    export default class PriceList {
+        constructor(public items: number[]) {}
+        get total(): number {
+            const prices = new Map<number, number>();
+            prices.set(1, 5).set(2, 7);
+            let sum = 0;
+            for (const id of this.items) sum += prices.get(id) ?? 0;
+            return sum;
+        }
+    }`,
+    "source.ts": `import Base, * as catalog from "./prices";
+    export async function ReadMinimum(path: string): Promise<number> {
+        const prices = await import(path);
+        return prices.Minimum();
+    }
+    export class Basket extends Base {
+        #discount = 0;
+        constructor(items: number[], rebate: number = 0) {
+            super(items);
+            this.rebate = rebate;
+        }
+        #clamp(min: number, value: number): number { return Math.max(min, value); }
+        private set rebate(value: number) {
+            const limits: [number] = [catalog.Minimum()];
+            const clamp = this.#clamp.bind(this, ...limits);
+            this.#discount = clamp(value);
+        }
+        private get rebate(): number { return this.#discount; }
+        override get total(): number { return super.total - this.rebate; }
+        async delayedTotal(): Promise<number> {
+            await new Promise<void>(resolve => setTimeout(resolve, 1));
+            return this.total;
+        }
+        async *[Symbol.asyncIterator]() { yield await this.delayedTotal(); }
+    }
+    export async function First(basket: Basket): Promise<number> {
+        for await (const total of basket) return total;
+        return 0;
+    }`
+};
+const [php] = CompileTypeScriptProject("source.ts", files, { targets: ["php"] }).outputs;
+const runtime = readFileSync(PortableRuntimeSources.php, "utf8");
+const program = [runtime, ...php.methods.map(m => m.source),
+    "$basket = new MuClass_Basket(new MuArray([1.0, 2.0]), MuPromise::await(mu_ReadMinimum('./prices')) - 2.0);",
+    "echo MuPromise::await(mu_First($basket));"
+];
+writeFileSync("example.php", program.join("\n"), { flag: "wx" });
+```
+
+购物篮将 5 和 7 相加得到 12。第 35 章介绍 PHP 运行时及将视图渲染为 PNG 的方法。
+
+#### 布局与连续渲染
+
+将示例保存为与 node_modules 同级的 view.php。将 NODE_BIN 和 CHROME_BIN 分别设为 Node.js 和 Chromium 的绝对路径。运行 php view.php 可生成两列布局的 PNG。PHP 必须允许调用 proc_open。
+
+```php
+<?php
+$dir = __DIR__ . '/node_modules/gulp-mu-js2xxl/src/runtime/php';
+require $dir . '/MuScalar.php';
+MuEventTarget::useLiveChromium(
+    getenv('NODE_BIN'), getenv('CHROME_BIN'), $dir . '/render.mjs'
+);
+try {
+    MuEventTarget::viewport(320, 80);
+    $doc = MuEventTarget::document();
+    $row = $doc->createElement('section');
+    $row->setAttribute('style',
+        'display:grid;grid-template-columns:2fr 1fr;' .
+        'background:#e8f4ff;padding:20px;font:24px sans-serif');
+    foreach (['3 × 4 EUR', '12 EUR'] as $label) {
+        $cell = $doc->createElement('span');
+        $cell->put('textContent', $label);
+        $row->appendChild($cell);
+    }
+    $doc->get('body')->appendChild($row);
+    file_put_contents('total.png', $doc->renderPng());
+} finally {
+    MuEventTarget::useGd();
+}
+```
+
+Chromium 负责 Flexbox、Grid、多语言排版以及带插槽的开放和封闭 Shadow DOM。useLiveChromium 在帧之间保持浏览器运行。requestAnimationFrame 安排下一次回调。renderPng 需要等待图像数据，帧率会随之变化。简单矩形可用 GD 绘制。
+
+#### 网络与文件
+
+应用程序负责授权网络访问。configure 仅在本地工作。connect 同步发送请求。connectAsync 需要支持异步 DNS 的 cURL。两种模式都将 GET 和 POST 限制在同一个源内，且不跟随重定向。
+
+使用 loadResource 分别加载 CSS、图像和 WOFF 字体。上传时，宿主程序将数据流传给 MuUpload::fromStream，再用 selectFiles 选择文件。仅提供文件名无法打开本地文件。
 
 ### 文件打包和浏览器加载器
 

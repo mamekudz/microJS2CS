@@ -1,6 +1,6 @@
 {
-  "sourceSHA256": "ad5dd569599afadd2ab52c28c13ee4d1d1a3f7c90abd2282361739908c51647a",
-  "review": "1.0.0 multilingual review of README and handbook only. Eight localized editions, matching code, installed examples, badge, table of contents, cover and chapter 34 layout verified. No independent native-language certification.",
+  "sourceSHA256": "f261bffab5c8f1823c05b3874e10554890e837a3fbd522a4ba81e327e7d5acba",
+  "review": "1.1.0 README and handbook only. Reviewed eight locales, covers, contents, PHP layouts, matching source examples, installed outputs and PDF bookmarks. No independent native-language certification.",
   "activeLocales": [
     "en-US",
     "de-DE",
@@ -12,13 +12,13 @@
     "zh-CN"
   ],
   "translations": {
-    "en-US": "26b071a22adaaad132c16378f65b5e7d281e9f287e69d4c4d4490e2d17d67a78",
-    "de-DE": "ad5dd569599afadd2ab52c28c13ee4d1d1a3f7c90abd2282361739908c51647a",
-    "es-ES": "e9d7c2567bdb49d1e39bacfc635760e88b4a2e9bbda67182753d5fc536a20ac1",
-    "fr-FR": "4d8c3cb9bb2608156f8c3c418386fc337a0b7071bfe500e00547af107520949b",
-    "ru-RU": "c02f7578cbfd07fcd9ae137ba87817bdb1916211b301ac40db4f1c63855998e9",
-    "ja-JP": "322e40d71fa27f045a4b80700912e2516285801693ffc7252841c91ef86de5cf",
-    "ko-KR": "f14f937f948f5b4e29f5cd6d2dffa4a133b78a01298355b04102434e70570f1c",
-    "zh-CN": "d8e32476271da22560a0b35a4758a5ad16a51f531ae9f33c7a6c1760e3bc1009"
+    "en-US": "cbcc01f6b521ac9bf09c5b8099ac85d206d5eddc21f2327dfc83593ba05df008",
+    "de-DE": "f261bffab5c8f1823c05b3874e10554890e837a3fbd522a4ba81e327e7d5acba",
+    "es-ES": "0cd95a227123c2e14c5bd393205a0a6e5a9e599100957e16caa681eefcd6cb5e",
+    "fr-FR": "f6735378998c986455a0f33ffd139ae1f4a43a91b955aca6f0ef61fb1a2e31d4",
+    "ru-RU": "98e2e429537fc67726f52419295f2490504d876a63394dcb276f68e16713a6c3",
+    "ja-JP": "d241e5fb1692e9eaa9fa7150a98c4d16280135ba10e1f09b1036f12ed7fe90cc",
+    "ko-KR": "c3d17c2a05b680ff14c6d1eea319557e58b849d146660e47a1b61a4f2cc1dfa0",
+    "zh-CN": "753baea04596ede182f06e39860b3f3c75d4c5c181c5e16735e7fe607da350c7"
   }
 }

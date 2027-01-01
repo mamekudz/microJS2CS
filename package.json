@@ -1,6 +1,6 @@
 {
   "name": "gulp-mu-js2xxl",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "keywords": [
     "javascript",
     "csharp",
@@ -17,7 +17,7 @@
     "java",
     "jvm"
   ],
-  "description": "Convert annotated JavaScript and supported TypeScript functions to C#, C++20, Rust, WebAssembly, Java, Swift, Python, Kotlin and Go.",
+  "description": "Convert annotated JavaScript and supported TypeScript functions to C#, C++20, Rust, WebAssembly, Java, Swift, Python, Kotlin, Go and PHP.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mamekudz/microJS2XXL.git"
@@ -164,7 +164,12 @@
     "dev/verify-portable-parameters.mjs",
     "test/fixtures/portable-parameters.mjs",
     "dev/verify-portable-native-bridges.mjs",
-    "test/fixtures/portable-native-bridges.mjs"
+    "dev/verify-portable-state.mjs",
+    "dev/verify-php.mjs",
+    "test/fixtures/portable-native-bridges.mjs",
+    "test/fixtures/php-inheritance.mjs",
+    "test/fixtures/php-modules.mjs",
+    "test/fixtures/portable-state.mjs"
   ],
   "scripts": {
     "project:init": "node dev/project-init.mjs",
@@ -211,7 +216,9 @@
     "docs:diff": "python dev/docs-diff.py",
     "docs:accept": "python dev/docs-diff.py --accept",
     "verify:docs-locales": "python dev/verify-doc-locales.py",
-    "verify:portable-scalar": "node dev/verify-portable-scalar.mjs && node dev/verify-portable-arrays.mjs && node dev/verify-portable-mutable.mjs && node dev/verify-portable-class.mjs && node dev/verify-portable-class-write.mjs && node dev/verify-portable-class-inheritance.mjs && node dev/verify-portable-override.mjs && node dev/verify-portable-closure2.mjs && node dev/verify-portable-closure3.mjs && node dev/verify-portable-copy.mjs && node dev/verify-portable-concat-effects.mjs && node dev/verify-portable-mapset.mjs && node dev/verify-portable-iterators.mjs && node dev/verify-portable-mixed-keys.mjs && node dev/verify-portable-object-iterators.mjs && node dev/verify-portable-prototypes.mjs && node dev/verify-portable-reflect.mjs && node dev/verify-portable-parameters.mjs && node dev/verify-portable-native-bridges.mjs",
+    "verify:portable-scalar": "node dev/verify-portable-scalar.mjs && node dev/verify-portable-arrays.mjs && node dev/verify-portable-mutable.mjs && node dev/verify-portable-class.mjs && node dev/verify-portable-class-write.mjs && node dev/verify-portable-class-inheritance.mjs && node dev/verify-portable-override.mjs && node dev/verify-portable-closure2.mjs && node dev/verify-portable-closure3.mjs && node dev/verify-portable-copy.mjs && node dev/verify-portable-concat-effects.mjs && node dev/verify-portable-mapset.mjs && node dev/verify-portable-iterators.mjs && node dev/verify-portable-mixed-keys.mjs && node dev/verify-portable-object-iterators.mjs && node dev/verify-portable-prototypes.mjs && node dev/verify-portable-reflect.mjs && node dev/verify-portable-parameters.mjs && node dev/verify-portable-native-bridges.mjs && node dev/verify-portable-state.mjs",
+    "verify:php": "node dev/verify-php.mjs",
+    "verify:portable-state": "node dev/verify-portable-state.mjs",
     "verify:language-filter": "node dev/verify-language-filter.mjs",
     "verify:language-vary": "node dev/verify-language-vary.mjs"
   },

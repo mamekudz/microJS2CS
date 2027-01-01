@@ -49,7 +49,7 @@ def muKeyStrict(a,b):
     if a.kind==0 and b.kind==0: return a.value==b.value
     return muKeyEqual(a,b)
 
-class MuKeyMap:
+class _MuOrderedKeys:
     def __init__(self): self.entries,self._serial=[],0
     def _index(self,key): return next((i for i,(k,_,_) in enumerate(self.entries) if muKeyEqual(k,key)),-1)
     def Set(self,key,value):
@@ -73,20 +73,27 @@ class MuKeyMap:
     def Clear(self): self.entries.clear()
     def Size(self): return float(len(self.entries))
     def KeyIterator(self): return MuKeyIterator(self)
+class MuKeyMap(_MuOrderedKeys):
     def ValueIterator(self): return MuNumberIterator(self,True)
+
+class MuKeyValueMap(_MuOrderedKeys):
+    def ValueIterator(self): return MuKeyIterator(self,True)
+    def Lookup(self,key):
+        i=self._index(key)
+        return self.entries[i][1] if i>=0 else muKeyUndefined()
 
 class MuKeyStep:
     def __init__(self,value=None,done=True): self.Value,self.Done=value if value is not None else muKeyUndefined(),done
 
 class MuKeyIterator:
-    def __init__(self,owner): self.owner,self.cursor,self.done,self._keepalive=owner,0,False,None
+    def __init__(self,owner,values=False): self.values=values; self.owner,self.cursor,self.done,self._keepalive=owner,0,False,None
     def KeepAlive(self,owner): self._keepalive=owner;return self
     def Next(self):
         if not self.done:
-            for key,_,serial in self.owner.entries:
+            for key,value,serial in self.owner.entries:
                 if serial>=self.cursor:
                     self.cursor=serial+1
-                    return MuKeyStep(key,False)
+                    return MuKeyStep(value if self.values else key,False)
         self.done=True;self.owner=None;self._keepalive=None
         return MuKeyStep()
     def Remaining(self):
@@ -401,7 +408,7 @@ def muIteratorClose(iterator):
 def muObjectIterator(obj):
     if obj.kind==5 and isinstance(obj.value,MuArrayObject):return muArrayIteratorKeyArray(obj.value.values).KeepAlive(obj)
     if obj.kind==5 and isinstance(obj.value,MuGeneralIterator):return obj.value
-    if obj.kind==5 and isinstance(obj.value,(MuNumberMap,MuBooleanMap,MuKeyMap)):return muEntries(obj.value)
+    if obj.kind==5 and isinstance(obj.value,(MuNumberMap,MuBooleanMap,MuKeyMap,MuKeyValueMap)):return muEntries(obj.value)
     if obj.kind==5 and isinstance(obj.value,(MuNumberSet,MuBooleanSet,MuKeySet)):return muBoxIterator(obj.value.KeyIterator())
     if obj.kind==5 and isinstance(obj.value,(MuNumberIterator,MuBooleanIterator,MuKeyIterator)):return muBoxIterator(obj.value)
     iterator=muObjectCall(obj,MuKey(7))
@@ -436,7 +443,7 @@ def muEntries(owner):
         if step.Done:return MuKeyStep()
         key=step.Value
         boxed=key if isinstance(key,MuKey) else muKeyBoolean(key) if isinstance(key,bool) else muKeyNumber(key)
-        value=muKeyNumber(owner.Get(key)) if isinstance(owner,(MuNumberMap,MuBooleanMap,MuKeyMap)) else boxed
+        value=owner.Get(key) if isinstance(owner,MuKeyValueMap) else muKeyNumber(owner.Get(key)) if isinstance(owner,(MuNumberMap,MuBooleanMap,MuKeyMap)) else boxed
         return MuKeyStep(muKeyReference(MuArrayObject([boxed,value])),False)
     return MuGeneralIterator(next_value)
 
@@ -558,9 +565,9 @@ def muMethodWithHome(body):
     method.Call=lambda receiver:method.Invoke(receiver,[])
     return method
 class MuParameterScope:
-    def __init__(self,count):self.values=[muKeyUndefined() for _ in range(count)];self.ready=[False]*count
+    def __init__(self,count,label='parameter'):self.label=label;self.values=[muKeyUndefined() for _ in range(count)];self.ready=[False]*count
 def muParameterGet(scope,index):
-    if not scope.ready[index]:raise ReferenceError('Uninitialized parameter')
+    if not scope.ready[index]:raise ReferenceError('Uninitialized '+scope.label)
     return scope.values[index]
 def muParameterSet(scope,index,value):scope.values[index]=value;scope.ready[index]=True
 def muRestArguments(args,index):return muKeyReference(MuArrayObject(args[index:]))
@@ -926,6 +933,97 @@ def muKeyToNumberFunction0(value):
     raise TypeError("Expected NumberFunction0")
 def MuKeyFromNumberFunction0(invoke):return muKeyNumberFunction0(muNativeNumberFunction0(invoke))
 
+class MuNativeStringToString:
+    def __init__(self,invoke,owner=None):self.Invoke,self.owner=invoke,owner
+    def Key(self):return muKeyReference(self) if self.owner is None else self.owner
+    def Raw(self):return self.Invoke
+def muNativeStringToString(invoke):return MuNativeStringToString(invoke)
+def muKeyStringToString(value):return value.Key()
+def muKeyToStringToString(value):
+    if value.kind!=5:raise TypeError("Expected StringToString")
+    if isinstance(value.value,MuNativeStringToString):return value.value
+    if muIsCallable(value):return MuNativeStringToString(lambda a0: muKeyToString(muInvokeMethod(value,muKeyUndefined(),[muKeyString(a0)])),value)
+    raise TypeError("Expected StringToString")
+def MuKeyFromStringToString(invoke):return muKeyStringToString(muNativeStringToString(invoke))
+
+class MuNativeStringToNumber:
+    def __init__(self,invoke,owner=None):self.Invoke,self.owner=invoke,owner
+    def Key(self):return muKeyReference(self) if self.owner is None else self.owner
+    def Raw(self):return self.Invoke
+def muNativeStringToNumber(invoke):return MuNativeStringToNumber(invoke)
+def muKeyStringToNumber(value):return value.Key()
+def muKeyToStringToNumber(value):
+    if value.kind!=5:raise TypeError("Expected StringToNumber")
+    if isinstance(value.value,MuNativeStringToNumber):return value.value
+    if muIsCallable(value):return MuNativeStringToNumber(lambda a0: muKeyToNumber(muInvokeMethod(value,muKeyUndefined(),[muKeyString(a0)])),value)
+    raise TypeError("Expected StringToNumber")
+def MuKeyFromStringToNumber(invoke):return muKeyStringToNumber(muNativeStringToNumber(invoke))
+
+class MuNativeStringToBoolean:
+    def __init__(self,invoke,owner=None):self.Invoke,self.owner=invoke,owner
+    def Key(self):return muKeyReference(self) if self.owner is None else self.owner
+    def Raw(self):return self.Invoke
+def muNativeStringToBoolean(invoke):return MuNativeStringToBoolean(invoke)
+def muKeyStringToBoolean(value):return value.Key()
+def muKeyToStringToBoolean(value):
+    if value.kind!=5:raise TypeError("Expected StringToBoolean")
+    if isinstance(value.value,MuNativeStringToBoolean):return value.value
+    if muIsCallable(value):return MuNativeStringToBoolean(lambda a0: muKeyToBoolean(muInvokeMethod(value,muKeyUndefined(),[muKeyString(a0)])),value)
+    raise TypeError("Expected StringToBoolean")
+def MuKeyFromStringToBoolean(invoke):return muKeyStringToBoolean(muNativeStringToBoolean(invoke))
+
+class MuNativeNumberToString:
+    def __init__(self,invoke,owner=None):self.Invoke,self.owner=invoke,owner
+    def Key(self):return muKeyReference(self) if self.owner is None else self.owner
+    def Raw(self):return self.Invoke
+def muNativeNumberToString(invoke):return MuNativeNumberToString(invoke)
+def muKeyNumberToString(value):return value.Key()
+def muKeyToNumberToString(value):
+    if value.kind!=5:raise TypeError("Expected NumberToString")
+    if isinstance(value.value,MuNativeNumberToString):return value.value
+    if muIsCallable(value):return MuNativeNumberToString(lambda a0: muKeyToString(muInvokeMethod(value,muKeyUndefined(),[muKeyNumber(a0)])),value)
+    raise TypeError("Expected NumberToString")
+def MuKeyFromNumberToString(invoke):return muKeyNumberToString(muNativeNumberToString(invoke))
+
+class MuNativeBooleanToString:
+    def __init__(self,invoke,owner=None):self.Invoke,self.owner=invoke,owner
+    def Key(self):return muKeyReference(self) if self.owner is None else self.owner
+    def Raw(self):return self.Invoke
+def muNativeBooleanToString(invoke):return MuNativeBooleanToString(invoke)
+def muKeyBooleanToString(value):return value.Key()
+def muKeyToBooleanToString(value):
+    if value.kind!=5:raise TypeError("Expected BooleanToString")
+    if isinstance(value.value,MuNativeBooleanToString):return value.value
+    if muIsCallable(value):return MuNativeBooleanToString(lambda a0: muKeyToString(muInvokeMethod(value,muKeyUndefined(),[muKeyBoolean(a0)])),value)
+    raise TypeError("Expected BooleanToString")
+def MuKeyFromBooleanToString(invoke):return muKeyBooleanToString(muNativeBooleanToString(invoke))
+
+class MuNativeBooleanToNumber:
+    def __init__(self,invoke,owner=None):self.Invoke,self.owner=invoke,owner
+    def Key(self):return muKeyReference(self) if self.owner is None else self.owner
+    def Raw(self):return self.Invoke
+def muNativeBooleanToNumber(invoke):return MuNativeBooleanToNumber(invoke)
+def muKeyBooleanToNumber(value):return value.Key()
+def muKeyToBooleanToNumber(value):
+    if value.kind!=5:raise TypeError("Expected BooleanToNumber")
+    if isinstance(value.value,MuNativeBooleanToNumber):return value.value
+    if muIsCallable(value):return MuNativeBooleanToNumber(lambda a0: muKeyToNumber(muInvokeMethod(value,muKeyUndefined(),[muKeyBoolean(a0)])),value)
+    raise TypeError("Expected BooleanToNumber")
+def MuKeyFromBooleanToNumber(invoke):return muKeyBooleanToNumber(muNativeBooleanToNumber(invoke))
+
+class MuNativeBooleanToBoolean:
+    def __init__(self,invoke,owner=None):self.Invoke,self.owner=invoke,owner
+    def Key(self):return muKeyReference(self) if self.owner is None else self.owner
+    def Raw(self):return self.Invoke
+def muNativeBooleanToBoolean(invoke):return MuNativeBooleanToBoolean(invoke)
+def muKeyBooleanToBoolean(value):return value.Key()
+def muKeyToBooleanToBoolean(value):
+    if value.kind!=5:raise TypeError("Expected BooleanToBoolean")
+    if isinstance(value.value,MuNativeBooleanToBoolean):return value.value
+    if muIsCallable(value):return MuNativeBooleanToBoolean(lambda a0: muKeyToBoolean(muInvokeMethod(value,muKeyUndefined(),[muKeyBoolean(a0)])),value)
+    raise TypeError("Expected BooleanToBoolean")
+def MuKeyFromBooleanToBoolean(invoke):return muKeyBooleanToBoolean(muNativeBooleanToBoolean(invoke))
+
 class MuNativeNumberFunction:
     def __init__(self,invoke,owner=None):self.Invoke,self.owner=invoke,owner
     def Key(self):return muKeyReference(self) if self.owner is None else self.owner
@@ -1033,6 +1131,10 @@ def muKeyToBooleanSet(value):
     if value.kind!=5 or not isinstance(value.value,MuBooleanSet):raise TypeError("Expected BooleanSet")
     return value.value
 
+def muKeyToKeyValueMap(value):
+    if value.kind!=5 or not isinstance(value.value,MuKeyValueMap):raise TypeError("Expected KeyValueMap")
+    return value.value
+
 def muKeyToKeyMap(value):
     if value.kind!=5 or not isinstance(value.value,MuKeyMap):raise TypeError("Expected KeyMap")
     return value.value
@@ -1117,9 +1219,16 @@ def muApiArray(value):
     return muBeforeBridgeApiArray(value)
 
 muBeforeNativeInvoke=muInvokeMethod
-def muIsCallable(value):return value.kind==5 and isinstance(value.value,(MuMethod,MuNativeNumberFunction0,MuNativeNumberFunction,MuNativeNumberFunction2,MuNativeNumberFunction3,MuNativeBooleanFunction0,MuNativeBooleanFunction1,MuNativeBooleanFunction2,MuNativeBooleanFunction3))
+def muIsCallable(value):return value.kind==5 and isinstance(value.value,(MuMethod,MuNativeNumberFunction0,MuNativeNumberFunction,MuNativeNumberFunction2,MuNativeNumberFunction3,MuNativeStringToString,MuNativeStringToNumber,MuNativeStringToBoolean,MuNativeNumberToString,MuNativeBooleanToString,MuNativeBooleanToNumber,MuNativeBooleanToBoolean,MuNativeBooleanFunction0,MuNativeBooleanFunction1,MuNativeBooleanFunction2,MuNativeBooleanFunction3))
 def muInvokeMethod(method,receiver,args):
     if method.kind==5 and isinstance(method.value,MuNativeNumberFunction0):return muKeyNumber(method.value.Invoke())
+    if method.kind==5 and isinstance(method.value,MuNativeStringToString):return muKeyString(method.value.Invoke(muKeyToString(muArgument(args,0))))
+    if method.kind==5 and isinstance(method.value,MuNativeStringToNumber):return muKeyNumber(method.value.Invoke(muKeyToString(muArgument(args,0))))
+    if method.kind==5 and isinstance(method.value,MuNativeStringToBoolean):return muKeyBoolean(method.value.Invoke(muKeyToString(muArgument(args,0))))
+    if method.kind==5 and isinstance(method.value,MuNativeNumberToString):return muKeyString(method.value.Invoke(muKeyToNumber(muArgument(args,0))))
+    if method.kind==5 and isinstance(method.value,MuNativeBooleanToString):return muKeyString(method.value.Invoke(muKeyToBoolean(muArgument(args,0))))
+    if method.kind==5 and isinstance(method.value,MuNativeBooleanToNumber):return muKeyNumber(method.value.Invoke(muKeyToBoolean(muArgument(args,0))))
+    if method.kind==5 and isinstance(method.value,MuNativeBooleanToBoolean):return muKeyBoolean(method.value.Invoke(muKeyToBoolean(muArgument(args,0))))
     if method.kind==5 and isinstance(method.value,MuNativeNumberFunction):return muKeyNumber(method.value.Invoke(muKeyToNumber(muArgument(args,0))))
     if method.kind==5 and isinstance(method.value,MuNativeNumberFunction2):return muKeyNumber(method.value.Invoke(muKeyToNumber(muArgument(args,0)),muKeyToNumber(muArgument(args,1))))
     if method.kind==5 and isinstance(method.value,MuNativeNumberFunction3):return muKeyNumber(method.value.Invoke(muKeyToNumber(muArgument(args,0)),muKeyToNumber(muArgument(args,1)),muKeyToNumber(muArgument(args,2))))

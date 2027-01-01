@@ -11,7 +11,7 @@ test('numeric Map/Set operations lower for JavaScript and checked TypeScript',()
 test('unsupported collection shapes fail explicitly',()=>{
     const cases=[
         'export function P(m:Map<number,number>):number{return m.get(1) as number;}',
-        'export function P():Map<string,string>{return new Map<string,string>();}',
+        'export function P():Map<string,symbol>{return new Map<string,symbol>();}',
         'export function P():Map<number,number>{return new Map<number,number>([[1,2]]);}',
         'export function P(m:Map<number,number>):number[]{return [0,...m.keys()];}',
         'export function P(s:Set<number>):number{return s.forEach(()=>1) as unknown as number;}',
