@@ -1,5 +1,5 @@
 /** Supported output targets. Direct Kotlin/Python/Go currently implement the pure scalar profile. */
-export type Target = 'cs' | 'cpp' | 'rust' | 'wasm' | 'java' | 'swift' | 'kotlin' | 'python' | 'go';
+export type Target = 'cs' | 'cpp' | 'rust' | 'wasm' | 'java' | 'swift' | 'kotlin' | 'php' | 'python' | 'go';
 export interface SourceMapping {
     generatedStart: number; generatedEnd: number; originalStart: number; originalEnd: number;
     line: number; column: number;
@@ -16,7 +16,7 @@ export interface MethodSignature {
     returnType: string; parameters: {name: string; type: string; default?: string}[];
 }
 export interface ClassArtifact {
-    preparedTarget?: "swift";
+    preparedTarget?: "swift" | "php";
     swiftClass?: { source: string; bases: Record<string,string> };
     annotatedSource: string;
     metadata: {

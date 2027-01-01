@@ -2,7 +2,39 @@
 
 ## Compiler-Ausbau in Entwicklung
 
-Der unveröffentlichte Zyklus 1.0.0 ersetzt die frühere Gleichsetzung von Bindings
+Im Entwicklungszyklus 1.1.0 unterstützen Python, Kotlin und Go unäre Callbacks für
+Zahlen, Strings und Wahrheitswerte, nichtnumerische Map-Werte sowie geordnete
+Modulinitialisierung für const und let.
+
+Die direkte PHP-Ausgabe für annotiertes JavaScript und geprüftes TypeScript
+unterstützt skalare Funktionen, Schleifen, Closures und benannte Funktionsimporte.
+Dichte Arrays, geordnete Map und Set mit lebenden Iteratoren sowie mehrstufige
+Klassenhierarchien sind ergänzt.
+Die PHP-CLI vergleicht Ergebnisse gegen JavaScript. Initialisierte Modulbindungen,
+Konstruktorberechnungen, skalare Standardwerte, statische Felder, Methoden,
+statische Blöcke und Accessors sind ergänzt. Erweiterte Klassen unterstützen Vererbung,
+private Felder, Getter, Setter und Methoden als freie oder gebundene Callbacks.
+Getrennte Modulbindungen, benannte Importe, Default-Importe und dynamische
+Namespace-Zugriffe mit typisierten Schlüsseln sind ergänzt.
+Bindung an andere Empfänger und Teilanwendung typisierter Callbacks sind ergänzt.
+Spread-Argumente bei bind und relative Laufzeitpfade im mitgelieferten
+Modulgraphen sind unterstützt. Asynchrone Funktionen liefern MuPromise.
+Die lokale Warteschlange unterstützt Verkettung und Promise-Kombinatoren.
+Timer, Stream-Bereitschaft, benannte Ereignisse, asynchrone Klassenmethoden
+und Generatoren mit for await...of sind ergänzt. Eigene Symbol.asyncIterator-Fabriken,
+Capture, Zielphase, Bubbling, Listener-Optionen und Ereignisgrenzen im
+lokalen Shadow DOM sind ergänzt. Die PHP-CLI unterstützt explizite UTF-8-Standardeingabe,
+Tasten und Zeigeraktionen vom Host, lokale Navigation mit Verlauf sowie
+Validierung, Absenden und Zurücksetzen von Formularen. Der PHP-Host kann
+HTTP(S) für einen Ursprung freigeben, Dateien per Multipart senden und
+Zeigerziele anhand von Pixelrechtecken und Masken bestimmen. cURL Multi ermöglicht
+parallele Anfragen neben Timern und Streams. GD zeichnet einfache CSS-Boxen
+als PNG. Ein optionaler lokaler Chromium-Helfer liefert Flexbox, Grid und
+Browsertextsatz. Eine fortlaufende Sitzung verarbeitet Shadow-Bäume, Slots,
+explizit geladene Bilder, Stylesheets und Schriften sowie Bild-Callbacks.
+Die synchrone PNG-Ausgabe hat keine garantierte Bildrate.
+
+Version 1.0.0 ersetzte die frühere Gleichsetzung von Bindings
 mit direkten Sprachausgaben. Ein geprüftes skalares TypeScript-Frontend und direkte
 skalare Python-/Kotlin-/Go-Emitter sind begonnen und unterstützen begrenzte dichte
 Zahlenarrays sowie Closures mit begrenzten veränderlichen numerischen Captures.

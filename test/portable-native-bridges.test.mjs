@@ -27,6 +27,6 @@ test('async and unsupported closure arities remain explicit failures',()=>{
 
 test('cyclic declarations link predicates and readonly collection parameters',()=>{
     assert.equal(CompileTypeScriptProject('source.ts',cycleFiles,{targets:['python','kotlin','go']}).outputs.length,3);
-    const invalid={...cycleFiles,'rules.ts':cycleFiles['rules.ts']+'export const seed=1;'};
+    const invalid={...cycleFiles,'rules.ts':cycleFiles['rules.ts']+'export var seed=1;'};
     assert.throws(()=>CompileTypeScriptProject('source.ts',invalid,{targets:['go']}),{code:'MODULE_INITIALIZATION_UNSUPPORTED'});
 });

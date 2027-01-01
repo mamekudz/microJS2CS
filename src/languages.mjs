@@ -8,6 +8,7 @@ const definitions = [
     ['java','Java',[],['.java'],'JAVA'],
     ['swift','Swift',[],['.swift'],'SWIFT'],
     ['kotlin','Kotlin',['kt'],['.kt','.kts'],'KOTLIN'],
+    ['php','PHP',[],['.php'],'PHP'],
     ['python','Python',['py'],['.py'],'PYTHON'],
     ['go','Go',['golang'],['.go'],'GO']
 ];

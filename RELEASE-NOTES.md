@@ -1,3 +1,10 @@
+## 1.1.0 — Direct PHP output and module initialization
+
+- Generate PHP 8.4 source from supported JavaScript and TypeScript with `gulp-mu-js2xxl/compiler`. Include `MuScalar.php` once. Chapter 35 of each manual shows how to generate a calculation and render a two-column receipt.
+- Use the PHP event loop for promises, timers and asynchronous iterators. Network access requires explicit host configuration. Asynchronous HTTP requires cURL with asynchronous DNS. The optional live layout helper uses Node.js and Chromium. Capturing a PNG waits for the browser.
+- Python, Kotlin and Go now support ordered initialization across modules, more callback signatures and nonnumeric Map values. Type-only imports do not initialize modules.
+- The shipping example still checks nine targets. The PHP examples are tested separately.
+
 ## 1.0.0 — Direct output for nine targets and TypeScript input
 
 µJS2XXL now generates Python, Kotlin and Go source directly alongside C#, C++20, Rust, WebAssembly via Rust, Java and Swift. The compiler accepts annotated JavaScript and a checked subset of TypeScript. Existing host bindings remain available.

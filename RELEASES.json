@@ -2,6 +2,32 @@
   "releases": [
     {
       "main": 1,
+      "minor": 1,
+      "revision": 0,
+      "date": "2027-01-01 15:30",
+      "beta": false,
+      "info": [
+        "Update the README and all eight manuals with PHP examples and the portable module contract.<context=\"release info\"/>",
+        "Support host-approved external resources, shadow trees and persistent PHP frame rendering.<context=\"release info\"/>",
+        "Render PHP DOM snapshots with optional local Chromium for Flexbox, Grid and browser typography.<context=\"release info\"/>",
+        "Add asynchronous PHP HTTP transfers and raster rendering for a CSS box subset.<context=\"release info\"/>",
+        "Add opt-in PHP HTTP transport, multipart uploads and coordinate-based pointer targeting.<context=\"release info\"/>",
+        "Connect PHP input streams and host controls to navigation, form validation, submission and reset actions.<context=\"release info\"/>",
+        "Support custom asynchronous iterators and DOM event propagation in the PHP target.<context=\"release info\"/>",
+        "Extend PHP with timers, stream readiness, async class methods and asynchronous generators.<context=\"release info\"/>",
+        "Add PHP promise jobs, async functions, runtime imports from bundled modules and spread arguments for bind.<context=\"release info\"/>",
+        "Extend PHP binding with receiver expressions, partial application and lazy imports from the checked project graph.<context=\"release info\"/>",
+        "Support checked dynamic PHP namespace reads, private accessors and private method callbacks.<context=\"release info\"/>",
+        "Add private PHP methods and isolate TypeScript module bindings across default, named and namespace imports.<context=\"release info\"/>",
+        "Extend PHP class inheritance, named TypeScript class imports and private instance and static fields.<context=\"release info\"/>",
+        "Add ordered PHP module initialization, constructor expressions, static members and checked property accessors.<context=\"release info\"/>",
+        "Extend PHP with dense array operations, ordered Map/Set, live iterators, checked classes and prepared JavaScript inheritance.<context=\"release info\"/>",
+        "Add direct PHP output for typed JavaScript and TypeScript scalar functions, control flow and callbacks.<context=\"release info\"/>",
+        "Extend direct Python, Kotlin and Go output with typed unary callbacks, nonnumeric Map values and ordered module initialization.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 1,
       "minor": 0,
       "revision": 0,
       "date": "2026-12-31 09:35",

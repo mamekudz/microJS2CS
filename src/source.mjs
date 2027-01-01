@@ -9,6 +9,7 @@ import { EmitPureCs, EmitPureCpp } from "./backends/pure.mjs";
 import { EmitPureRust } from "./backends/rust.mjs";
 import { EmitRustCompatibility } from "./backends/rust-compat.mjs";
 import { EmitJava } from "./backends/java.mjs";
+import { EmitPhp } from './backends/php.mjs';
 import { EmitPortableScalar } from './backends/portable-scalar.mjs';
 import { LanguageRegistry } from './languages.mjs';
 
@@ -90,8 +91,8 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
     const rust = ["rust", "wasm"].includes(_context.target);
     const java = _context.target === "java";
     const swift = _context.target === "swift";
-    const portable = ['python', 'kotlin', 'go'].includes(_context.target);
-    if (_context.target && !["cs", "cpp", "rust", "wasm", "java", "swift", "python", "kotlin", "go"].includes(_context.target)) Fail("UNSUPPORTED_TARGET", _context.target);
+    const portable = ['python', 'kotlin', 'go', 'php'].includes(_context.target);
+    if (_context.target && !["cs", "cpp", "rust", "wasm", "java", "swift", "python", "kotlin", "go", "php"].includes(_context.target)) Fail("UNSUPPORTED_TARGET", _context.target);
     if (java && /^\s*\/\*@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*(?:UCS|CS|CPP|RUST|WASM)/m.test(_source) && !/@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*JAVA/.test(_source)) Fail("MISSING_JAVA_VARIANT");
     if (rust && /^\s*\/\*@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*(?:UCS|CS|CPP)/m.test(_source) && !/@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*(?:RUST|WASM)/.test(_source)) Fail("MISSING_RUST_VARIANT");
     const TargetType = type => cpp ? CppType(type, _context) : Type(type);
@@ -145,8 +146,9 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
     });
     if (portable) {
         if (_context.referenceCompatibility || selected.raw.size || Object.keys(metadata.casts).length) Fail('PORTABLE_SCALAR_PROFILE', _context.target);
-        const ir = BuildPureIR(node, { name: _name, parameters, result, localType: id => metadata.types[id.name] ?? Before(id), fail: Fail, functions: _context.portableFunctions, shadowedGlobals:_context.portableGlobalNames, collections:true, updates:true });
+        const ir = BuildPureIR(node, { name: _name, parameters, result, localType: id => metadata.types[id.name] ?? Before(id), fail: Fail, functions: _context.portableFunctions, shadowedGlobals:_context.portableGlobalNames, collections:true, updates:true, denseArrayMethods:_context.target==='php', partialApplication:_context.target==='php', mutable:_context.target==='php' });
         if (!ir) Fail('PORTABLE_SCALAR_PROFILE', _context.target + ': direct scalar profile; other forms are pending');
+        if (_context.target === 'php') return EmitPhp(ir, Fail, _context.portableClassReceiver);
         return EmitPortableScalar(ir, _context.target, _context.portableClassReceiver);
     }
     if (_context.referenceCompatibility) {

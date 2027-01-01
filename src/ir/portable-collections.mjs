@@ -1,5 +1,5 @@
 import {ToPortableKey} from './portable-keys.mjs';
-const kinds=['NumberMap','NumberSet','BooleanMap','BooleanSet','KeyMap','KeySet'];
+const kinds=['NumberMap','NumberSet','BooleanMap','BooleanSet','KeyMap','KeyValueMap','KeySet'];
 export const IsNumberCollection=type=>kinds.includes(type);
 export const IsIterator=type=>['NumberIterator','BooleanIterator','KeyIterator','GeneralIterator'].includes(type);
 export const IsStep=type=>['NumberStep','BooleanStep','KeyStep'].includes(type);
@@ -31,7 +31,7 @@ export function CollectionEligible(n, eligible) {
         if(c.object.name==='Array' && c.property.name==='from' && n.arguments.length===1) {
             return eligible(n.arguments[0]);
         }
-        return ['set','add','has','delete','clear','keys','values','next','entries'].includes(c.property.name) && eligible(c.object) && n.arguments.every(eligible);
+        return ['get','set','add','has','delete','clear','keys','values','next','entries'].includes(c.property.name) && eligible(c.object) && n.arguments.every(eligible);
     }
     if(n.type==='LogicalExpression' && n.operator==='??') {
         const a=n.left;
@@ -50,6 +50,7 @@ export function LowerCollection(n,{child,make,require,shadowed,fail,expected}) {
     }
     if(n.type==='NewExpression') {
         if(shadowed(n.callee.name))fail('PORTABLE_COLLECTION_SHADOWED',n.callee.name);
+        if(expected==='KeyValueMap' && n.callee.name==='Map')return make('CollectionNew','KeyValueMap',{values:[]});
         const values=n.arguments.map(a=>child(a,expected==='KeySet'?'KeyArray':expected==='BooleanSet'?'BooleanArray':undefined));
         const key=expected==='KeyMap'||expected==='KeySet'||values[0]?.type==='KeyArray';
         if(key && values.length && ['NumberArray','BooleanArray'].includes(values[0].type))values[0]=make('ArrayBoxKeys','KeyArray',{array:values[0],conversion:values[0].type==='NumberArray'?'Number':'Boolean'});
@@ -70,6 +71,10 @@ export function LowerCollection(n,{child,make,require,shadowed,fail,expected}) {
         }
         let key=child(n.left.arguments[0]);const object=child(n.left.callee.object,['Key','String'].includes(key.type)?'KeyMap':key.type==='Boolean'?'BooleanMap':undefined),fallback=child(n.right);
         if(object.type==='Key')return {...make('KeyValueOr',fallback.type,{value:{...make('ObjectCall','Key',{object,key:ToPortableKey(make('Constant','String',{value:'get'}),fail),operands:[ToPortableKey(key,fail)]}),effect:'call'},fallback}),effect:'call'};
+        if(object.type==='KeyValueMap'){
+            const value={...make('CollectionCall','Key',{object,method:'Lookup',operands:[ToPortableKey(key,fail)]}),effect:'call'};
+            return {...make('KeyValueOr',fallback.type,{value,fallback}),effect:'call'};
+        }
         if(!['NumberMap','BooleanMap','KeyMap'].includes(object.type))fail('PORTABLE_COLLECTION_TYPE',object.type);
         if(object.type==='KeyMap')key=ToPortableKey(key,fail);
         require(key.type,CollectionElement(object.type),n);require(fallback.type,'Number64',n);
@@ -80,12 +85,16 @@ export function LowerCollection(n,{child,make,require,shadowed,fail,expected}) {
         if(shadowed('Array'))fail('PORTABLE_COLLECTION_SHADOWED','Array');
         return SnapshotIterator(child(n.arguments[0]),make,fail,expected);
     }
-    if(!['set','add','has','delete','clear','keys','values','next','entries'].includes(n.callee.property.name))return null;
+    if(!['get','set','add','has','delete','clear','keys','values','next','entries'].includes(n.callee.property.name))return null;
     const method=n.callee.property.name,operands=n.arguments.map(a=>child(a));
     const hinted=IsNumberCollection(expected)?expected:n.callee.object.type==='NewExpression' && ['Key','String','Boolean'].includes(operands[0]?.type)?(operands[0].type==='Boolean'?'Boolean':'Key')+n.callee.object.callee.name:undefined;
     const object=child(n.callee.object,hinted);
     if(object.type==='Key'){
         return {...make('ObjectCall','Key',{object,key:ToPortableKey(make('Constant','String',{value:method}),fail),operands:operands.map(o=>ToPortableKey(o,fail))}),effect:'call'};
+    }
+    if(method==='get'){
+        if(object.type!=='KeyValueMap'||operands.length!==1)fail('PORTABLE_COLLECTION_SIGNATURE',method);
+        return {...make('CollectionCall','Key',{object,method:'Lookup',operands:[ToPortableKey(operands[0],fail)]}),effect:'call'};
     }
     if(method==='entries'){
         if(!IsNumberCollection(object.type)||operands.length)fail('PORTABLE_ITERATOR_SIGNATURE',method);
@@ -99,12 +108,18 @@ export function LowerCollection(n,{child,make,require,shadowed,fail,expected}) {
     if(method==='keys'||method==='values') {
         if(operands.length)fail('PORTABLE_ITERATOR_SIGNATURE',method);
         const bool=object.type.startsWith('Boolean')&&(method==='keys'||object.type==='BooleanSet');
-        const key=object.type.startsWith('Key')&&(method==='keys'||object.type==='KeySet');
+        const key=object.type==='KeyValueMap'||object.type.startsWith('Key')&&(method==='keys'||object.type==='KeySet');
         return {...make('CollectionCall',key?'KeyIterator':bool?'BooleanIterator':'NumberIterator',{object,method:method==='keys'?'KeyIterator':'ValueIterator',operands}),effect:'call'};
     }
     const arity={set:2,add:1,has:1,delete:1,clear:0}[method];
     if(operands.length!==arity || method==='set' && !object.type.endsWith('Map') || method==='add' && !object.type.endsWith('Set'))fail('PORTABLE_COLLECTION_SIGNATURE',method);
     if(operands.length && object.type.startsWith('Key'))operands[0]=ToPortableKey(operands[0],fail);
-    operands.forEach((o,i)=>require(o.type,i===0?CollectionElement(object.type):'Number64',n));
+    if(method==='set'&&object.type==='KeyValueMap')operands[1]=ToPortableKey(operands[1],fail);
+    operands.forEach((operand,i)=>{
+        const type=i===0?CollectionElement(object.type):object.type==='KeyValueMap'?'Key':'Number64';
+        // Indexed reads are boxed. Check the value once at the typed collection boundary.
+        if(operand.type==='Key' && type!=='Key')operands[i]=make('KeyUnbox',type,{value:operand});
+        require(operands[i].type,type,n);
+    });
     return {...make('CollectionCall',method==='set'||method==='add'?object.type:method==='clear'?'Void':'Boolean',{object,method:method[0].toUpperCase()+method.slice(1),operands}),effect:'call'};
 }

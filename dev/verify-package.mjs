@@ -92,6 +92,32 @@ for (const marker of ["import { ShippingCents }", "import { CompileSource }"]) {
     if (marker.includes("ShippingCents")) assert.deepEqual(output.trim().split(/\r?\n/), ["600", "1890"]);
     else for (const target of ["python", "kotlin", "go"]) assert.match(output, new RegExp("^" + target + " ", "m"));
 }
+const phpSamples = samples.filter(source => source.includes("PortableRuntimeSources.php"));
+assert.equal(phpSamples.length, locales.active.length);
+assert.equal(new Set(phpSamples).size, 1);
+await writeFile(join(directory, "generate.mjs"), phpSamples[0]);
+execFileSync(process.execPath, ["generate.mjs"], { cwd: directory, windowsHide: true });
+assert.match(await readFile(join(directory, "example.php"), "utf8"), /class MuClass_Basket/);
+if (process.env.MU_PHP) {
+    const output = execFileSync(process.env.MU_PHP, ["-n", "example.php"], { cwd: directory, encoding: "utf8", windowsHide: true });
+    assert.equal(output, "12");
+    console.log("Installed archive: PHP README example returned 12.");
+}
+const views = [...readme.matchAll(/\x60{3}php\n([\s\S]*?)\x60{3}/g)]
+    .map(match => match[1]).filter(source => source.includes("MuEventTarget::useLiveChromium"));
+assert.equal(views.length, locales.active.length);
+assert.equal(new Set(views).size, 1);
+if (process.env.MU_PHP && process.env.MU_CHROMIUM) {
+    await writeFile(join(directory, "view.php"), views[0]);
+    execFileSync(process.env.MU_PHP, ["-n", "view.php"], {
+        cwd: directory, windowsHide: true, timeout: 45000,
+        env: { ...process.env, NODE_BIN: process.execPath, CHROME_BIN: process.env.MU_CHROMIUM }
+    });
+    const png = await readFile(join(directory, "total.png"));
+    assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [320, 80]);
+    console.log("Installed archive: PHP README view rendered at 320 x 80.");
+}
 const documents = ["docs/microgulp-ready.png", "docs/logo-readme.png"];
 for (const locale of locales.active) {
     for (const ext of ["pdf", "docx"]) documents.push("docs/microJS2XXL-" + locales.outputCodes[locale] + "." + ext);

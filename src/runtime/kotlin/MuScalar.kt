@@ -34,13 +34,40 @@ class MuKeyMap {
     fun KeyIterator(): MuKeyIterator = MuKeyIterator(this)
     fun ValueIterator(): MuNumberIterator = MuNumberIterator(this,true)
 }
+class MuKeyValueMap {
+    internal val entries=mutableListOf<Triple<MuKey,MuKey,Long>>()
+    private var serial=0L
+    private fun index(k: MuKey): Int = entries.indexOfFirst { muKeyEqual(it.first,k) }
+    fun Set(k: MuKey,v: MuKey): MuKeyValueMap {val key=if(k.kind==0&&(k.value as Double)==0.0)muKeyNumber(0.0)else k;val i=index(key);if(i<0){check(serial<Long.MAX_VALUE);entries.add(Triple(key,v,serial++))}else entries[i]=Triple(entries[i].first,v,entries[i].third);return this}
+    fun Has(k: MuKey): Boolean = index(k)>=0
+    fun Get(k: MuKey): MuKey {val i=index(k);check(i>=0);return entries[i].second}
+    fun Delete(k: MuKey): Boolean {val i=index(k);if(i<0)return false;entries.removeAt(i);return true}
+    fun Clear(){entries.clear()}
+    fun Size(): Double = entries.size.toDouble()
+    fun KeyIterator(): MuKeyIterator = MuKeyIterator(null,this)
+    fun ValueIterator(): MuKeyIterator = MuKeyIterator(null,this,true)
+    fun Lookup(k:MuKey):MuKey = entries.getOrNull(index(k))?.second ?: muKeyUndefined()
+}
 class MuKeyStep(val Value: MuKey=muKeyUndefined(),val Done: Boolean=true)
-class MuKeyIterator(private var owner: MuKeyMap?) {
+class MuKeyIterator(private var owner: MuKeyMap?,private var boxed:MuKeyValueMap?=null,private val values:Boolean=false) {
     private var cursor=0L
     private var done=false
     private var keepAlive: Any?=null
     fun KeepAlive(value: Any): MuKeyIterator {keepAlive=value;return this}
-    fun Next(): MuKeyStep {if(!done)for(e in owner!!.entries)if(e.third>=cursor){cursor=e.third+1;return MuKeyStep(e.first,false)};done=true;owner=null;keepAlive=null;return MuKeyStep()}
+    fun Next(): MuKeyStep {
+        if(!done) {
+            for(e in boxed?.entries ?: emptyList()) if(e.third>=cursor) {
+                cursor=e.third+1
+                return MuKeyStep(if(values)e.second else e.first,false)
+            }
+            for(e in owner?.entries ?: emptyList()) if(e.third>=cursor) {
+                cursor=e.third+1
+                return MuKeyStep(e.first,false)
+            }
+        }
+        done=true;owner=null;boxed=null;keepAlive=null
+        return MuKeyStep()
+    }
     fun Remaining(): MutableList<MuKey> {val r=mutableListOf<MuKey>();while(true){val s=Next();if(s.Done)return r;r.add(s.Value)}}
 }
 class MuKeySet(values: MutableList<MuKey> = mutableListOf()) {
@@ -179,7 +206,7 @@ class MuGeneralIterator(next:()->MuKeyStep,close:(()->Unit)?=null) {
 private fun muIteratorClose(iterator:Any){if(iterator is MuGeneralIterator)iterator.Close()}
 private fun muBeforeBridgeObjectIterator(obj:MuKey):MuGeneralIterator {
     if(obj.kind==5&&obj.value is MuArrayObject)return muArrayIteratorKeyArray(obj.value.values).KeepAlive(obj)
-    when(val data=obj.value){is MuGeneralIterator->return data;is MuNumberMap->return muEntries(data);is MuBooleanMap->return muEntries(data);is MuKeyMap->return muEntries(data);is MuNumberSet->return muBoxIterator(data.KeyIterator());is MuBooleanSet->return muBoxIterator(data.KeyIterator());is MuKeySet->return muBoxIterator(data.KeyIterator());is MuNumberIterator->return muBoxIterator(data);is MuBooleanIterator->return muBoxIterator(data);is MuKeyIterator->return muBoxIterator(data)}
+    when(val data=obj.value){is MuGeneralIterator->return data;is MuNumberMap->return muEntries(data);is MuBooleanMap->return muEntries(data);is MuKeyMap->return muEntries(data);is MuKeyValueMap->return muEntries(data);is MuNumberSet->return muBoxIterator(data.KeyIterator());is MuBooleanSet->return muBoxIterator(data.KeyIterator());is MuKeySet->return muBoxIterator(data.KeyIterator());is MuNumberIterator->return muBoxIterator(data);is MuBooleanIterator->return muBoxIterator(data);is MuKeyIterator->return muBoxIterator(data)}
     val iterator=muObjectCall(obj,MuKey(7));if(iterator.value is MuGeneralIterator||iterator.value is MuNumberIterator||iterator.value is MuBooleanIterator||iterator.value is MuKeyIterator)return muObjectIterator(iterator);check(iterator.kind==5&&iterator.value is MuObject)
     val method=muObjectGet(iterator,muName("next"));check(method.kind==5&&method.value is MuMethod)
     return MuGeneralIterator({val step=method.value.Call(iterator);check(step.kind==5&&step.value is MuObject);val done=muTruthy(muObjectGet(step,muName("done")));MuKeyStep(if(done)muKeyUndefined()else muObjectGet(step,muName("value")),done)},{val ret=muObjectGet(iterator,muName("return"));if(!ret.Nullish()){check(ret.kind==5&&ret.value is MuMethod);val result=ret.value.Call(iterator);check(result.kind==5){"Iterator.return must return an object"}}})
@@ -187,6 +214,7 @@ private fun muBeforeBridgeObjectIterator(obj:MuKey):MuGeneralIterator {
 private fun muEntryIterator(next:()->MuKeyStep,value:(MuKey)->MuKey):MuGeneralIterator=MuGeneralIterator({val s=next();if(s.Done)MuKeyStep()else MuKeyStep(muKeyReference(MuArrayObject(mutableListOf(s.Value,value(s.Value)))),false)})
 private fun muEntries(owner:MuNumberMap):MuGeneralIterator {val it=owner.KeyIterator();return muEntryIterator({val s=it.Next();MuKeyStep(muKeyNumber(s.Value),s.Done)},{muKeyNumber(owner.Get(muKeyToNumber(it)))})}
 private fun muEntries(owner:MuBooleanMap):MuGeneralIterator {val it=owner.KeyIterator();return muEntryIterator({val s=it.Next();MuKeyStep(muKeyBoolean(s.Value),s.Done)},{muKeyNumber(owner.Get(muKeyToBoolean(it)))})}
+private fun muEntries(owner:MuKeyValueMap):MuGeneralIterator {val it=owner.KeyIterator();return muEntryIterator({it.Next()},{owner.Get(it)})}
 private fun muEntries(owner:MuKeyMap):MuGeneralIterator {val it=owner.KeyIterator();return muEntryIterator({it.Next()},{muKeyNumber(owner.Get(it))})}
 private fun muEntries(owner:MuNumberSet):MuGeneralIterator {val it=owner.KeyIterator();return muEntryIterator({val s=it.Next();MuKeyStep(muKeyNumber(s.Value),s.Done)},{it})}
 private fun muEntries(owner:MuBooleanSet):MuGeneralIterator {val it=owner.KeyIterator();return muEntryIterator({val s=it.Next();MuKeyStep(muKeyBoolean(s.Value),s.Done)},{it})}
@@ -243,8 +271,8 @@ private fun muInstallObjectPrototype():Boolean {
 private val muObjectPrototypeInstalled=muInstallObjectPrototype()
 
 private fun muMethodWithHome(body:(MuKey,MutableList<MuKey>,MuKey)->MuKey):MuMethod {lateinit var method:MuMethod;method=MuMethod({body(it,mutableListOf(),method.Home?:muKeyUndefined())},{receiver,args->body(receiver,args,method.Home?:muKeyUndefined())});return method}
-class MuParameterScope(count:Int){val values=MutableList(count){muKeyUndefined()};val ready=MutableList(count){false}}
-private fun muParameterGet(scope:MuParameterScope,index:Int):MuKey{check(scope.ready[index]){"Uninitialized parameter"};return scope.values[index]}
+class MuParameterScope(count:Int,val label:String="parameter"){val values=MutableList(count){muKeyUndefined()};val ready=MutableList(count){false}}
+private fun muParameterGet(scope:MuParameterScope,index:Int):MuKey{check(scope.ready[index]){"Uninitialized "+scope.label};return scope.values[index]}
 private fun muParameterSet(scope:MuParameterScope,index:Int,value:MuKey){scope.values[index]=value;scope.ready[index]=true}
 private fun muRestArguments(args:MutableList<MuKey>,index:Int):MuKey=muKeyReference(MuArrayObject(args.drop(index).toMutableList()))
 private fun muNumericUpdate(old:MuKey,right:MuKey,op:Int):MuKey {val x=muKeyToNumber(old);val y=muKeyToNumber(right);return muKeyNumber(when(op){1,5->x+y;2,6->x-y;3->x*y;else->x/y})}
@@ -332,6 +360,48 @@ private fun muKeyNumberFunction0(value:MuNativeNumberFunction0)=value.Key()
 private fun muKeyToNumberFunction0(value:MuKey):MuNativeNumberFunction0{check(value.kind==5);val f=value.value;if(f is MuNativeNumberFunction0)return f;if(muIsCallable(value))return MuNativeNumberFunction0({muKeyToNumber(muInvokeMethod(value,muKeyUndefined(),mutableListOf()))},value);error("Expected NumberFunction0") }
 fun MuKeyFromNumberFunction0(invoke:()->Double):MuKey=muKeyNumberFunction0(muNativeNumberFunction0(invoke))
 
+private class MuNativeStringToString(val Invoke:(MuString)->MuString,val owner:MuKey?=null){fun Key():MuKey=owner?:muKeyReference(this);fun Raw()=Invoke}
+private fun muNativeStringToString(invoke:(MuString)->MuString)=MuNativeStringToString(invoke)
+private fun muKeyStringToString(value:MuNativeStringToString)=value.Key()
+private fun muKeyToStringToString(value:MuKey):MuNativeStringToString{check(value.kind==5);val f=value.value;if(f is MuNativeStringToString)return f;if(muIsCallable(value))return MuNativeStringToString({a0 -> muKeyToString(muInvokeMethod(value,muKeyUndefined(),mutableListOf(muKeyString(a0))))},value);error("Expected StringToString") }
+fun MuKeyFromStringToString(invoke:(MuString)->MuString):MuKey=muKeyStringToString(muNativeStringToString(invoke))
+
+private class MuNativeStringToNumber(val Invoke:(MuString)->Double,val owner:MuKey?=null){fun Key():MuKey=owner?:muKeyReference(this);fun Raw()=Invoke}
+private fun muNativeStringToNumber(invoke:(MuString)->Double)=MuNativeStringToNumber(invoke)
+private fun muKeyStringToNumber(value:MuNativeStringToNumber)=value.Key()
+private fun muKeyToStringToNumber(value:MuKey):MuNativeStringToNumber{check(value.kind==5);val f=value.value;if(f is MuNativeStringToNumber)return f;if(muIsCallable(value))return MuNativeStringToNumber({a0 -> muKeyToNumber(muInvokeMethod(value,muKeyUndefined(),mutableListOf(muKeyString(a0))))},value);error("Expected StringToNumber") }
+fun MuKeyFromStringToNumber(invoke:(MuString)->Double):MuKey=muKeyStringToNumber(muNativeStringToNumber(invoke))
+
+private class MuNativeStringToBoolean(val Invoke:(MuString)->Boolean,val owner:MuKey?=null){fun Key():MuKey=owner?:muKeyReference(this);fun Raw()=Invoke}
+private fun muNativeStringToBoolean(invoke:(MuString)->Boolean)=MuNativeStringToBoolean(invoke)
+private fun muKeyStringToBoolean(value:MuNativeStringToBoolean)=value.Key()
+private fun muKeyToStringToBoolean(value:MuKey):MuNativeStringToBoolean{check(value.kind==5);val f=value.value;if(f is MuNativeStringToBoolean)return f;if(muIsCallable(value))return MuNativeStringToBoolean({a0 -> muKeyToBoolean(muInvokeMethod(value,muKeyUndefined(),mutableListOf(muKeyString(a0))))},value);error("Expected StringToBoolean") }
+fun MuKeyFromStringToBoolean(invoke:(MuString)->Boolean):MuKey=muKeyStringToBoolean(muNativeStringToBoolean(invoke))
+
+private class MuNativeNumberToString(val Invoke:(Double)->MuString,val owner:MuKey?=null){fun Key():MuKey=owner?:muKeyReference(this);fun Raw()=Invoke}
+private fun muNativeNumberToString(invoke:(Double)->MuString)=MuNativeNumberToString(invoke)
+private fun muKeyNumberToString(value:MuNativeNumberToString)=value.Key()
+private fun muKeyToNumberToString(value:MuKey):MuNativeNumberToString{check(value.kind==5);val f=value.value;if(f is MuNativeNumberToString)return f;if(muIsCallable(value))return MuNativeNumberToString({a0 -> muKeyToString(muInvokeMethod(value,muKeyUndefined(),mutableListOf(muKeyNumber(a0))))},value);error("Expected NumberToString") }
+fun MuKeyFromNumberToString(invoke:(Double)->MuString):MuKey=muKeyNumberToString(muNativeNumberToString(invoke))
+
+private class MuNativeBooleanToString(val Invoke:(Boolean)->MuString,val owner:MuKey?=null){fun Key():MuKey=owner?:muKeyReference(this);fun Raw()=Invoke}
+private fun muNativeBooleanToString(invoke:(Boolean)->MuString)=MuNativeBooleanToString(invoke)
+private fun muKeyBooleanToString(value:MuNativeBooleanToString)=value.Key()
+private fun muKeyToBooleanToString(value:MuKey):MuNativeBooleanToString{check(value.kind==5);val f=value.value;if(f is MuNativeBooleanToString)return f;if(muIsCallable(value))return MuNativeBooleanToString({a0 -> muKeyToString(muInvokeMethod(value,muKeyUndefined(),mutableListOf(muKeyBoolean(a0))))},value);error("Expected BooleanToString") }
+fun MuKeyFromBooleanToString(invoke:(Boolean)->MuString):MuKey=muKeyBooleanToString(muNativeBooleanToString(invoke))
+
+private class MuNativeBooleanToNumber(val Invoke:(Boolean)->Double,val owner:MuKey?=null){fun Key():MuKey=owner?:muKeyReference(this);fun Raw()=Invoke}
+private fun muNativeBooleanToNumber(invoke:(Boolean)->Double)=MuNativeBooleanToNumber(invoke)
+private fun muKeyBooleanToNumber(value:MuNativeBooleanToNumber)=value.Key()
+private fun muKeyToBooleanToNumber(value:MuKey):MuNativeBooleanToNumber{check(value.kind==5);val f=value.value;if(f is MuNativeBooleanToNumber)return f;if(muIsCallable(value))return MuNativeBooleanToNumber({a0 -> muKeyToNumber(muInvokeMethod(value,muKeyUndefined(),mutableListOf(muKeyBoolean(a0))))},value);error("Expected BooleanToNumber") }
+fun MuKeyFromBooleanToNumber(invoke:(Boolean)->Double):MuKey=muKeyBooleanToNumber(muNativeBooleanToNumber(invoke))
+
+private class MuNativeBooleanToBoolean(val Invoke:(Boolean)->Boolean,val owner:MuKey?=null){fun Key():MuKey=owner?:muKeyReference(this);fun Raw()=Invoke}
+private fun muNativeBooleanToBoolean(invoke:(Boolean)->Boolean)=MuNativeBooleanToBoolean(invoke)
+private fun muKeyBooleanToBoolean(value:MuNativeBooleanToBoolean)=value.Key()
+private fun muKeyToBooleanToBoolean(value:MuKey):MuNativeBooleanToBoolean{check(value.kind==5);val f=value.value;if(f is MuNativeBooleanToBoolean)return f;if(muIsCallable(value))return MuNativeBooleanToBoolean({a0 -> muKeyToBoolean(muInvokeMethod(value,muKeyUndefined(),mutableListOf(muKeyBoolean(a0))))},value);error("Expected BooleanToBoolean") }
+fun MuKeyFromBooleanToBoolean(invoke:(Boolean)->Boolean):MuKey=muKeyBooleanToBoolean(muNativeBooleanToBoolean(invoke))
+
 private class MuNativeNumberFunction(val Invoke:(Double)->Double,val owner:MuKey?=null){fun Key():MuKey=owner?:muKeyReference(this);fun Raw()=Invoke}
 private fun muNativeNumberFunction(invoke:(Double)->Double)=MuNativeNumberFunction(invoke)
 private fun muKeyNumberFunction(value:MuNativeNumberFunction)=value.Key()
@@ -382,6 +452,7 @@ private fun muKeyToBooleanMap(value:MuKey):MuBooleanMap{check(value.kind==5);ret
 
 private fun muKeyToBooleanSet(value:MuKey):MuBooleanSet{check(value.kind==5);return value.value as? MuBooleanSet?:error("Expected BooleanSet") }
 
+private fun muKeyToKeyValueMap(value:MuKey):MuKeyValueMap {check(value.kind==5);return value.value as MuKeyValueMap}
 private fun muKeyToKeyMap(value:MuKey):MuKeyMap{check(value.kind==5);return value.value as? MuKeyMap?:error("Expected KeyMap") }
 
 private fun muKeyToKeySet(value:MuKey):MuKeySet{check(value.kind==5);return value.value as? MuKeySet?:error("Expected KeySet") }
@@ -411,9 +482,16 @@ private fun muBindingObject(value:MuKey){if(value.kind==5&&value.value is MuNati
 private fun muBindingKeys(value:MuKey):MutableList<MuKey>{val v=value.value;return if(value.kind==5&&v is MuNativeArrayBridge)(0 until v.Length().toInt()).map{muName(it.toString())}.toMutableList() else muBeforeBridgeBindingKeys(value)}
 private fun muApiArray(value:MuKey):MutableList<MuKey>{val v=value.value;return if(value.kind==5&&v is MuNativeArrayBridge)(0 until v.Length().toInt()).map{v.GetKey(it)}.toMutableList() else muBeforeBridgeApiArray(value)}
 
-private fun muIsCallable(value:MuKey):Boolean=value.kind==5&&(value.value is MuMethod||value.value is MuNativeNumberFunction0||value.value is MuNativeNumberFunction||value.value is MuNativeNumberFunction2||value.value is MuNativeNumberFunction3||value.value is MuNativeBooleanFunction0||value.value is MuNativeBooleanFunction1||value.value is MuNativeBooleanFunction2||value.value is MuNativeBooleanFunction3)
+private fun muIsCallable(value:MuKey):Boolean=value.kind==5&&(value.value is MuMethod||value.value is MuNativeNumberFunction0||value.value is MuNativeNumberFunction||value.value is MuNativeNumberFunction2||value.value is MuNativeNumberFunction3||value.value is MuNativeStringToString||value.value is MuNativeStringToNumber||value.value is MuNativeStringToBoolean||value.value is MuNativeNumberToString||value.value is MuNativeBooleanToString||value.value is MuNativeBooleanToNumber||value.value is MuNativeBooleanToBoolean||value.value is MuNativeBooleanFunction0||value.value is MuNativeBooleanFunction1||value.value is MuNativeBooleanFunction2||value.value is MuNativeBooleanFunction3)
 private fun muInvokeMethod(method:MuKey,receiver:MuKey,args:MutableList<MuKey>):MuKey{if(method.kind!=5)error("Expected method");return when(val f=method.value){
 is MuNativeNumberFunction0->muKeyNumber(f.Invoke())
+is MuNativeStringToString->muKeyString(f.Invoke(muKeyToString(muArgument(args,0))))
+is MuNativeStringToNumber->muKeyNumber(f.Invoke(muKeyToString(muArgument(args,0))))
+is MuNativeStringToBoolean->muKeyBoolean(f.Invoke(muKeyToString(muArgument(args,0))))
+is MuNativeNumberToString->muKeyString(f.Invoke(muKeyToNumber(muArgument(args,0))))
+is MuNativeBooleanToString->muKeyString(f.Invoke(muKeyToBoolean(muArgument(args,0))))
+is MuNativeBooleanToNumber->muKeyNumber(f.Invoke(muKeyToBoolean(muArgument(args,0))))
+is MuNativeBooleanToBoolean->muKeyBoolean(f.Invoke(muKeyToBoolean(muArgument(args,0))))
 is MuNativeNumberFunction->muKeyNumber(f.Invoke(muKeyToNumber(muArgument(args,0))))
 is MuNativeNumberFunction2->muKeyNumber(f.Invoke(muKeyToNumber(muArgument(args,0)),muKeyToNumber(muArgument(args,1))))
 is MuNativeNumberFunction3->muKeyNumber(f.Invoke(muKeyToNumber(muArgument(args,0)),muKeyToNumber(muArgument(args,1)),muKeyToNumber(muArgument(args,2))))

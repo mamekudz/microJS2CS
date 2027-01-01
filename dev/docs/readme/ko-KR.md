@@ -1,6 +1,6 @@
 ## 한국어
 
-µJS2XXL은 공통 애플리케이션 로직을 아홉 가지 대상의 소스 코드로 변환합니다. 주석이 있는 JavaScript 또는 지원 범위 내의 TypeScript를 입력합니다. 첫 예제에서는 기본 대상인 C#을 사용합니다. 34장에서는 아홉 가지 결과물을 생성하고 검증하는 방법을 설명합니다. 이 예제는 스칼라 값을 사용합니다. 클래스나 컬렉션을 이식하기 전에 TARGETS.json을 확인하세요. 브라우저 API, 그래픽, 오디오 및 네트워크는 애플리케이션에서 제공합니다.
+µJS2XXL은 공통 애플리케이션 로직을 열 가지 대상의 소스 코드로 변환합니다. 주석이 있는 JavaScript 또는 지원 범위 내의 TypeScript를 입력합니다. 첫 예제에서는 기본 대상인 C#을 사용합니다. 34장에서는 아홉 가지 결과물을 생성하고 검증하는 방법을 설명합니다.
 
 ### 설치
 
@@ -66,7 +66,7 @@ for (const output of result.outputs) {
 }
 ```
 
-Python, Kotlin, Go에서는 CompileTypeScriptProject가 선언만 포함하는 모듈의 이름 있는 가져오기를 연결합니다. 서로 다른 모듈의 함수가 서로를 호출할 수 있습니다. 모듈 최상위 초기화는 지원하지 않습니다. 읽기 전용 배열, Map, Set은 참조를 공유합니다. Map의 값은 숫자여야 합니다.
+Python, Kotlin, Go에서 `CompileTypeScriptProject`는 이름 있는 가져오기를 연결하고 의존성 순서에 따라 `const`와 `let` 초기화 코드를 한 번씩 실행합니다. 타입만 가져오면 코드가 실행되지 않습니다. 인수가 하나인 콜백은 숫자, 문자열, 불리언을 받고 반환할 수 있습니다. Map에는 문자열, 불리언, 객체 참조도 저장할 수 있습니다.
 
 ### 더 실제적인 예
 
@@ -146,9 +146,109 @@ console.log(JSON.parse(new TextDecoder().decode(result.bytes)).name);
 | Kotlin | 소스 코드 직접 생성 또는 생성된 Java 코드용 JVM 어댑터 |
 | Python | 소스 코드 직접 생성 / 또는 Rust 네이티브 연동 (ctypes) |
 | Go | 소스 코드 직접 생성 / 또는 Rust 네이티브 연동 (cgo) |
+| PHP | 함수, 클로저, 빈 슬롯이 없는 배열, Map, Set, 클래스 (`MuScalar.php`) |
 | TypeScript | 지원되는 입력 함수의 타입 검사 및 공개 API 타입 선언 |
 
 구문과 의미는 대상에 따라 다양한 수준으로 지원됩니다. [대상 매트릭스](https://github.com/mamekudz/microJS2XXL/blob/main/TARGETS.json) 및 [변환기 가이드](https://github.com/mamekudz/microJS2XXL/tree/main/docs/compiler)가 관련됩니다. 직접 Swift 출력에는 클래스, 클로저, 컬렉션 및 제한된 UTF-16-RegExp 엔진이 포함됩니다. 확장된 RegExp 기능 및 Apple 장치 승인의 제한은 [Swift-RegExp 계약](https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/swift-regexp-018.de-DE.md)에 설명되어 있습니다.
+
+### PHP 8.4 CLI
+
+`generate.mjs`로 저장한 다음 `node generate.mjs`를 실행합니다. `php example.php`를 실행하면 `12`가 출력됩니다.
+
+```js
+import { readFileSync, writeFileSync } from "node:fs";
+import { CompileTypeScriptProject, PortableRuntimeSources } from "gulp-mu-js2xxl/compiler";
+
+const files = {
+    "prices.ts": `export function Minimum(): number { return 0; }
+    export default class PriceList {
+        constructor(public items: number[]) {}
+        get total(): number {
+            const prices = new Map<number, number>();
+            prices.set(1, 5).set(2, 7);
+            let sum = 0;
+            for (const id of this.items) sum += prices.get(id) ?? 0;
+            return sum;
+        }
+    }`,
+    "source.ts": `import Base, * as catalog from "./prices";
+    export async function ReadMinimum(path: string): Promise<number> {
+        const prices = await import(path);
+        return prices.Minimum();
+    }
+    export class Basket extends Base {
+        #discount = 0;
+        constructor(items: number[], rebate: number = 0) {
+            super(items);
+            this.rebate = rebate;
+        }
+        #clamp(min: number, value: number): number { return Math.max(min, value); }
+        private set rebate(value: number) {
+            const limits: [number] = [catalog.Minimum()];
+            const clamp = this.#clamp.bind(this, ...limits);
+            this.#discount = clamp(value);
+        }
+        private get rebate(): number { return this.#discount; }
+        override get total(): number { return super.total - this.rebate; }
+        async delayedTotal(): Promise<number> {
+            await new Promise<void>(resolve => setTimeout(resolve, 1));
+            return this.total;
+        }
+        async *[Symbol.asyncIterator]() { yield await this.delayedTotal(); }
+    }
+    export async function First(basket: Basket): Promise<number> {
+        for await (const total of basket) return total;
+        return 0;
+    }`
+};
+const [php] = CompileTypeScriptProject("source.ts", files, { targets: ["php"] }).outputs;
+const runtime = readFileSync(PortableRuntimeSources.php, "utf8");
+const program = [runtime, ...php.methods.map(m => m.source),
+    "$basket = new MuClass_Basket(new MuArray([1.0, 2.0]), MuPromise::await(mu_ReadMinimum('./prices')) - 2.0);",
+    "echo MuPromise::await(mu_First($basket));"
+];
+writeFileSync("example.php", program.join("\n"), { flag: "wx" });
+```
+
+장바구니에서 5와 7을 더해 12를 반환합니다. 35장에서는 PHP 런타임과 PNG로 렌더링하는 방법을 설명합니다.
+
+#### 레이아웃과 연속 렌더링
+
+node_modules와 같은 위치에 view.php를 저장하고 NODE_BIN과 CHROME_BIN에 Node.js와 Chromium의 절대 경로를 지정하세요. php view.php를 실행하면 두 열로 구성된 PNG가 생성됩니다. PHP에서 proc_open을 허용해야 합니다.
+
+```php
+<?php
+$dir = __DIR__ . '/node_modules/gulp-mu-js2xxl/src/runtime/php';
+require $dir . '/MuScalar.php';
+MuEventTarget::useLiveChromium(
+    getenv('NODE_BIN'), getenv('CHROME_BIN'), $dir . '/render.mjs'
+);
+try {
+    MuEventTarget::viewport(320, 80);
+    $doc = MuEventTarget::document();
+    $row = $doc->createElement('section');
+    $row->setAttribute('style',
+        'display:grid;grid-template-columns:2fr 1fr;' .
+        'background:#e8f4ff;padding:20px;font:24px sans-serif');
+    foreach (['3 × 4 EUR', '12 EUR'] as $label) {
+        $cell = $doc->createElement('span');
+        $cell->put('textContent', $label);
+        $row->appendChild($cell);
+    }
+    $doc->get('body')->appendChild($row);
+    file_put_contents('total.png', $doc->renderPng());
+} finally {
+    MuEventTarget::useGd();
+}
+```
+
+Chromium은 Flexbox, Grid, 다국어 조판과 슬롯을 포함한 개방형 및 폐쇄형 Shadow DOM을 처리합니다. useLiveChromium은 프레임 사이에 브라우저를 유지합니다. requestAnimationFrame은 다음 호출을 예약합니다. renderPng는 이미지 데이터를 기다리므로 프레임 속도가 달라집니다. 단순한 사각형에는 GD로 충분합니다.
+
+#### 네트워크와 파일
+
+애플리케이션이 네트워크 접근을 허용합니다. configure는 로컬에서 동작합니다. connect는 동기식으로 전송하며 connectAsync에는 비동기 DNS를 지원하는 cURL이 필요합니다. 두 방식 모두 GET과 POST를 하나의 출처로 제한하며 리디렉션을 따르지 않습니다.
+
+CSS, 이미지, WOFF 글꼴은 loadResource로 각각 불러오세요. 업로드할 때 호스트는 MuUpload::fromStream에 스트림을 전달하고 selectFiles로 파일을 선택합니다. 이름만으로는 로컬 파일을 열 수 없습니다.
 
 ### 파일 패키징 및 브라우저 로더
 

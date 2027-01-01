@@ -1,9 +1,8 @@
 // Internal, target-neutral IR for the first pure scalar subset.
 import {CollectionEligible,LowerCollection,IsNumberCollection,IsIterator,IsStep,SnapshotIterator,AsPortableIterator,CollectionElement} from './portable-collections.mjs';
-import {KeyArrays,KeyFunctions,KeyReferences,ToPortableKey} from './portable-keys.mjs';
+import {CallbackAnnotations,CallbackType,CallbackTypes,KeyArrays,KeyFunctions,KeyReferences,ToPortableKey} from './portable-keys.mjs';
 import {GetObjectApi} from './portable-object-api.mjs';
-const FunctionArity = type => KeyFunctions.has(type) ? Number(type.match(/\d$/)?.[0] ?? 1) : -1;
-const TYPE = Object.freeze({ __proto__: null, double: "Number64", bool: "Boolean", string:'String', key:'Key', 'key[]':'KeyArray', keymap:'KeyMap', keyset:'KeySet', geniter:'GeneralIterator', keyiter:'KeyIterator', keystep:'KeyStep', 'double[]': 'NumberArray', 'bool[]':'BooleanArray', boolfn0:'BooleanFunction0', boolfn1:'BooleanFunction1', boolfn2:'BooleanFunction2', boolfn3:'BooleanFunction3', boolmap:'BooleanMap', boolset:'BooleanSet', numiter:'NumberIterator', booliter:'BooleanIterator', numstep:'NumberStep', boolstep:'BooleanStep', numset:'NumberSet', nummap:'NumberMap', numfn:'NumberFunction', numfn0:'NumberFunction0', numfn2:'NumberFunction2', numfn3:'NumberFunction3' });
+const TYPE = Object.freeze({ __proto__: null, double: "Number64", bool: "Boolean", string:'String', key:'Key', 'key[]':'KeyArray', valuemap:'KeyValueMap', keymap:'KeyMap', keyset:'KeySet', geniter:'GeneralIterator', keyiter:'KeyIterator', keystep:'KeyStep', 'double[]': 'NumberArray', 'bool[]':'BooleanArray', ...CallbackAnnotations, boolmap:'BooleanMap', boolset:'BooleanSet', numiter:'NumberIterator', booliter:'BooleanIterator', numstep:'NumberStep', boolstep:'BooleanStep', numset:'NumberSet', nummap:'NumberMap' });
 const OUTSIDE = Symbol("outside pure subset");
 const ObjectOperation=GetObjectApi;
 
@@ -56,7 +55,7 @@ export function BuildPureIR(_node, _options) {
         case 'Super': return collections;
         case 'ThisExpression': return collections;
         case "ArrayExpression": return collections && (n.elements.length===1 && n.elements[0]?.type==='SpreadElement'?Eligible(n.elements[0].argument):n.elements.every(e=>e && Eligible(e)));
-        case 'FunctionExpression': case "ArrowFunctionExpression": return collections && !n.async && !n.generator && !n.id && (n.expression||n.body.type==='BlockStatement'&&n.body.body.length===1&&n.body.body[0].type==='ReturnStatement'&&n.body.body[0].argument) && n.params.length<=3 && n.params.every(p=>p.type==='Identifier' && localType(p)==='double') && Eligible(n.body);
+        case 'FunctionExpression': case "ArrowFunctionExpression": return collections && !n.async && !n.generator && !n.id && (n.expression||n.body.type==='BlockStatement'&&n.body.body.length===1&&n.body.body[0].type==='ReturnStatement'&&n.body.body[0].argument) && n.params.length<=3 && n.params.every(p=>p.type==='Identifier' && ['double','bool','string'].includes(localType(p))) && Eligible(n.body);
         case "MemberExpression": return !n.optional && (collections&&Eligible(n.object)&&(!n.computed||Eligible(n.property)) || !mutable && n.computed && n.object.type === "ArrayExpression" && n.object.elements.length > 0 && n.object.elements.every(e => e && Eligible(e)) && n.property.type === "Literal" && Number.isSafeInteger(n.property.value) && n.property.value >= 0 && n.property.value < n.object.elements.length);
         case "UnaryExpression": return (["+", "-", "!"].includes(n.operator) || mutable && n.operator === "~") && Eligible(n.argument);
         case "BinaryExpression": return (["+", "-", "*", "/", "<", "<=", ">", ">=", "===", "!==", "==", "!="].includes(n.operator) || mutable && ["%", "&", "|", "^", "<<", ">>", ">>>"].includes(n.operator)) && Eligible(n.left) && Eligible(n.right);
@@ -114,7 +113,28 @@ export function BuildPureIR(_node, _options) {
             const type=api.result==='bool'?'Boolean':api.result==='array'&&expected!=='Key'?'KeyArray':'Key';
             return {...make('ObjectBuiltin',type,{operation:api.id,operands:n.arguments.map(a=>child(a,'Key'))}),effect:'call'};
         }
-        if(collections && CollectionEligible(n,Eligible))return LowerCollection(n,{child,make,require:Require,shadowed:name=>!!Lookup(scope,name) || _options.shadowedGlobals?.includes(name),fail,expected:expected ?? (n.type==='NewExpression'?TYPE[localType(n)]:undefined)});
+        if (_options.denseArrayMethods && n.type==='CallExpression' && n.callee.type==='MemberExpression' &&
+            !n.callee.computed && !n.callee.optional && !n.optional &&
+            ['push','pop','shift','unshift','includes','indexOf','reverse','slice','concat'].includes(n.callee.property.name)) {
+            const object=child(n.callee.object);
+            if (KeyArrays.has(object.type)) {
+                const method=n.callee.property.name, count=n.arguments.length;
+                const element=object.type==='KeyArray'?'Key':object.type==='BooleanArray'?'Boolean':'Number64';
+                const search=method==='includes'||method==='indexOf';
+                if ((search && (count<1 || count>2)) || (method==='slice' && count>2) ||
+                    (['reverse','shift','pop'].includes(method) && count) || n.arguments.some(a=>a.type==='SpreadElement'))
+                    fail('PORTABLE_ARRAY_SIGNATURE',method);
+                const operands=n.arguments.map((arg,i)=>{
+                    const type=method==='concat'?object.type:method==='slice'||search&&i===1?'Number64':element;
+                    const value=child(arg,type);
+                    Require(value.type,type,arg);
+                    return value;
+                });
+                const type=({push:'Number64',unshift:'Number64',pop:'Key',shift:'Key',includes:'Boolean',indexOf:'Number64'})[method]??object.type;
+                return {...make('DenseArrayCall',type,{object,method,operands}),effect:'call'};
+            }
+        }
+        if(collections && CollectionEligible(n,Eligible))return LowerCollection(n,{child,make,require:Require,shadowed:name=>!!Lookup(scope,name) || _options.shadowedGlobals?.includes(name),fail,expected:n.type==='NewExpression'&&TYPE[localType(n)]==='KeyValueMap'?'KeyValueMap':expected ?? (n.type==='NewExpression'?TYPE[localType(n)]:undefined)});
         if(n.type==='LogicalExpression'&&n.operator==='??'){
             const value=child(n.left);Require(value.type,'Key',n.left);const fallback=child(n.right,expected);
             return {...make('KeyValueOr',fallback.type,{value,fallback}),effect:'call'};
@@ -131,6 +151,14 @@ export function BuildPureIR(_node, _options) {
                 return {...make('ObjectUpdate','Key',{object,key,value,operation:op,home}),effect:'call'};
             }
             const id = n.left ?? n.argument, symbol = Lookup(scope, id.name);
+            if (!symbol && functions[id.name]?.moduleIndex!==undefined) {
+                const binding=functions[id.name],type=TYPE[binding.result];
+                if(!binding.mutable)fail('IR_CONST_ASSIGNMENT',id.name);
+                const value=n.right?child(n.right,type):make('Constant','Number64',{value:'1'});
+                Require(value.type,type,n);
+                if(n.operator!=='=')Require(type,'Number64',n);
+                return {...make('ModuleAssign',type,{index:binding.moduleIndex,operator:n.operator,value,prefix:n.prefix??true}),effect:'write'};
+            }
             if (!symbol) throw OUTSIDE;
             if (!initialized.has(symbol.id)&&!defaultParameters?.has(symbol.id)) fail("IR_UNINITIALIZED_BINDING", id.name);
             if (symbol.kind === "const") fail("IR_CONST_ASSIGNMENT", id.name);
@@ -170,14 +198,15 @@ export function BuildPureIR(_node, _options) {
         }
         if (n.type === 'ArrowFunctionExpression'||n.type==='FunctionExpression') {
             const inner=NewScope(scope), ready=new Set(initialized);
-            const params=n.params.map(p=>Declare(inner,p,'Number64','parameter'));
+            const params=n.params.map(p=>Declare(inner,p,TYPE[localType(p)],'parameter'));
             for(const symbol of params)ready.add(symbol.id);
             const savedThis=thisSymbol,savedHome=homeSymbol;if(n.type==='FunctionExpression'){thisSymbol=null;homeSymbol=null;}
             const expression=n.body.type==='BlockStatement'?n.body.body[0].argument:n.body;
-            const body=Expr(expression,inner,ready,KeyFunctions.has(expected)&&expected.startsWith('BooleanFunction')?'Boolean':'Number64');thisSymbol=savedThis;homeSymbol=savedHome;
-            if(body.type==='Boolean')return make('Closure','BooleanFunction'+params.length,{parameters:params.map(symbol=>symbol.id),body});
-            Require(body.type,'Number64',n.body);
-            return make('Closure',['NumberFunction0','NumberFunction','NumberFunction2','NumberFunction3'][params.length],{parameters:params.map(symbol=>symbol.id),body});
+            const body=Expr(expression,inner,ready,CallbackTypes[expected]?.result ?? 'Number64');
+            thisSymbol=savedThis;homeSymbol=savedHome;
+            const type=CallbackType(params.map(p=>p.type),body.type);
+            if(!type)throw OUTSIDE;
+            return make('Closure',type,{parameters:params.map(symbol=>symbol.id),body});
         }
         if (n.type === "ArrayExpression") {
             if(n.elements.length===1 && n.elements[0]?.type==='SpreadElement')return SnapshotIterator(child(n.elements[0].argument),make,fail,expected);
@@ -232,7 +261,8 @@ export function BuildPureIR(_node, _options) {
         if (n.type === "Identifier") {
             const symbol = Lookup(scope, n.name);
             if(collections && !symbol && n.name==='undefined' && !_options.shadowedGlobals?.includes('undefined'))return make('KeyUndefined','Key',{});
-            if(!symbol&&collections&&functions[n.name]){let target=n.name;const seen=new Set();while(functions[target]?.alias&&!seen.has(target)){seen.add(target);target=functions[target].alias;}const signature=functions[target];if(!signature.advanced&&signature.parameters.every(t=>t==='double')&&signature.parameters.length<=3&&(signature.result==='double'||signature.result==='bool'))return make('FunctionReference',signature.result==='bool'?'BooleanFunction'+signature.parameters.length:['NumberFunction0','NumberFunction','NumberFunction2','NumberFunction3'][signature.parameters.length],{name:target});}
+            if(!symbol&&functions[n.name]?.moduleIndex!==undefined)return {...make('ModuleRead',TYPE[functions[n.name].result],{index:functions[n.name].moduleIndex}),effect:'call'};
+            if(!symbol&&collections&&functions[n.name]){let target=n.name;const seen=new Set();while(functions[target]?.alias&&!seen.has(target)){seen.add(target);target=functions[target].alias;}const signature=functions[target];const type=!signature.advanced&&CallbackType(signature.parameters.map(t=>TYPE[t]),TYPE[signature.result]);if(type)return make('FunctionReference',type,{name:target});}
             if (!symbol) throw OUTSIDE;
             if(defaultParameters?.has(symbol.id))return {...make('ParameterRead',symbol.type,{...defaultParameters.get(symbol.id)}),effect:'call'};
             if (!initialized.has(symbol.id)) fail("IR_UNINITIALIZED_BINDING", n.name);
@@ -250,15 +280,35 @@ export function BuildPureIR(_node, _options) {
             }
             if(n.callee.type==='MemberExpression'&&n.callee.object.name!=='Math'&&(!n.callee.computed||!IteratorSymbol(n.callee.property))){
                 const object=child(n.callee.object);
+                if (_options.partialApplication && CallbackTypes[object.type] && !n.callee.computed && n.callee.property.name==='bind') {
+                    const {parameters,result}=CallbackTypes[object.type];
+                    const [receiver,...fixed]=n.arguments;
+                    if (n.arguments.some(a=>a.type==='SpreadElement')) {
+                        const spreads=n.arguments.map(a=>a.type==='SpreadElement');
+                        const width=n.arguments.reduce((n,a)=>n+(a.type==='SpreadElement' ? a.argument.elements?.length??1 : 1),-1);
+                        const count=CallbackTypes[expected] ? parameters.length-CallbackTypes[expected].parameters.length : width;
+                        const type=CallbackType(parameters.slice(count),result);
+                        if (!type || count<0 || count>parameters.length) throw OUTSIDE;
+                        const operands=n.arguments.map((a,i)=>child(spreads[i]?a.argument:a,'Key'));
+                        return {...make('BindSpread',type,{object,operands,spreads,count}),effect:'call'};
+                    }
+                    if (!receiver || fixed.length>parameters.length) throw OUTSIDE;
+                    const type=CallbackType(parameters.slice(fixed.length),result);
+                    if (!type) throw OUTSIDE;
+                    const operands=fixed.map((arg,i)=>child(arg,parameters[i]));
+                    operands.forEach((value,i)=>Require(value.type,parameters[i],fixed[i]));
+                    return {...make('BindValue',type,{object,receiver:child(receiver,'Key'),operands}),effect:'call'};
+                }
+
                 if(object.type==='Key'){
                     return {...make('ObjectCall','Key',{object,key:property(n.callee.property,n.callee.computed),operands:n.arguments.map(a=>child(a,'Key'))}),effect:'call'};
                 }
             }
             if(['CallExpression','ConditionalExpression','AssignmentExpression'].includes(n.callee.type)) {
-                const callable=child(n.callee),arity=FunctionArity(callable.type);
-                if(arity<0||n.arguments.length!==arity)throw OUTSIDE;
-                const operands=n.arguments.map(c=>child(c,'Number64'));operands.forEach((v,i)=>Require(v.type,'Number64',n.arguments[i]));
-                return {...make('InvokeExpression',callable.type.startsWith('BooleanFunction')?'Boolean':'Number64',{callable,operands}),effect:'call'};
+                const callable=child(n.callee),signature=CallbackTypes[callable.type];
+                if(!signature||n.arguments.length!==signature.parameters.length)throw OUTSIDE;
+                const operands=n.arguments.map((c,i)=>child(c,signature.parameters[i]));operands.forEach((v,i)=>Require(v.type,signature.parameters[i],n.arguments[i]));
+                return {...make('InvokeExpression',signature.result,{callable,operands}),effect:'call'};
             }
             if (n.callee.type==='MemberExpression' && n.callee.property.name==='slice' && n.arguments.length===0) {
                 const array=child(n.callee.object);Require(array.type,'NumberArray',n.callee.object);
@@ -277,12 +327,19 @@ export function BuildPureIR(_node, _options) {
             }
             if (n.callee.type === 'Identifier') {
                 const local=Lookup(scope, n.callee.name);
+                if(!local && functions[n.callee.name]?.moduleIndex!==undefined) {
+                    const callable=child(n.callee), signature=CallbackTypes[callable.type];
+                    if(!signature||n.arguments.length!==signature.parameters.length)throw OUTSIDE;
+                    const operands=n.arguments.map((arg,i)=>child(arg,signature.parameters[i]));
+                    operands.forEach((v,i)=>Require(v.type,signature.parameters[i],n.arguments[i]));
+                    return {...make('InvokeExpression',signature.result,{callable,operands}),effect:'call'};
+                }
                 if(local) {
-                    const arity=FunctionArity(local.type);
-                    if(arity<0 || !initialized.has(local.id)&&!defaultParameters?.has(local.id) || n.arguments.length!==arity) throw OUTSIDE;
-                    const operands=n.arguments.map(c=>child(c,'Number64'));operands.forEach((operand,i)=>Require(operand.type,'Number64',n.arguments[i]));
-                    if(defaultParameters?.has(local.id))return {...make('InvokeExpression',local.type.startsWith('BooleanFunction')?'Boolean':'Number64',{callable:child(n.callee),operands}),effect:'call'};
-                    return {...make('InvokeValue',local.type.startsWith('BooleanFunction')?'Boolean':'Number64',{symbol:local.id,operands}),effect:'call'};
+                    const signature=CallbackTypes[local.type];
+                    if(!signature || !initialized.has(local.id)&&!defaultParameters?.has(local.id) || n.arguments.length!==signature.parameters.length) throw OUTSIDE;
+                    const operands=n.arguments.map((c,i)=>child(c,signature.parameters[i]));operands.forEach((v,i)=>Require(v.type,signature.parameters[i],n.arguments[i]));
+                    if(defaultParameters?.has(local.id))return {...make('InvokeExpression',signature.result,{callable:child(n.callee),operands}),effect:'call'};
+                    return {...make('InvokeValue',signature.result,{symbol:local.id,operands}),effect:'call'};
                 }
                 const signature=functions[n.callee.name];if(!signature||!TYPE[signature.result])throw OUTSIDE;
                 const operands=n.arguments.map((arg,i)=>child(arg.type==='SpreadElement'?arg.argument:arg,signature.advanced?(arg.type==='ArrayExpression'&&KeyArrays.has(TYPE[signature.parameters[i]])||['ArrowFunctionExpression','FunctionExpression'].includes(arg.type)&&KeyFunctions.has(TYPE[signature.parameters[i]])?TYPE[signature.parameters[i]]:'Key'):TYPE[signature.parameters[i]]));
@@ -372,7 +429,7 @@ export function BuildPureIR(_node, _options) {
             const create=(kind,type,fields)=>({kind,type,effect:'call',span:Span(n.right),...fields});
             const iterator=AsPortableIterator(value,create,fail);
             if(symbols.length===2&&iterator.type!=='GeneralIterator')fail('PORTABLE_ITERATOR_DESTRUCTURE','Pair destructuring requires entries or a custom iterator.');
-            if(symbols.length===1&&iterator.type!=='GeneralIterator')Require(symbols[0].type,CollectionElement(iterator.type),decl);
+            if(symbols.length===1&&!['GeneralIterator','KeyIterator'].includes(iterator.type))Require(symbols[0].type,CollectionElement(iterator.type),decl);
             for(const symbol of symbols)loopReady.add(symbol.id);loopDepth++;
             const body=Statement(n.body,loopScope,loopReady).nodes;loopDepth--;
             return {nodes:[{kind:'IteratorLoop',iterator,bindings:symbols.map((s,i)=>({symbol:s.id,index:symbols.length===1?null:i})),scope:loopScope.id,body,span:Span(n)}],returns:false};
@@ -404,6 +461,10 @@ export function BuildPureIR(_node, _options) {
         }
         if (n.type === "VariableDeclaration") return { returns: false, nodes: n.declarations.map(d => {
             const symbol = scope.bindings.get(d.id.name), value = Expr(d.init, scope, ready, symbol.type);
+            // The same TS iterator type can use a native or boxed cursor.
+            // Keep the producer's representation through local aliases and next().
+            if(value.type==='KeyIterator' && ['BooleanIterator','NumberIterator'].includes(symbol.type) ||
+               value.type==='KeyStep' && ['BooleanStep','NumberStep'].includes(symbol.type))symbol.type=value.type;
             Require(value.type, symbol.type, d);
             ready.add(symbol.id);
             return { kind: "Initialize", symbol: symbol.id, value, span: Span(d) };
@@ -424,7 +485,7 @@ export function BuildPureIR(_node, _options) {
         if(advanced){const binding=BindParameters(_node.params,root,initialized);initializers=binding.initializers;parameterScope=binding.scope;params=binding.params.map(p=>p.id);params.forEach(id=>initialized.add(id));}
         const body = Block(_node.body, root, initialized, true);
         if (!body.returns) fail("IR_MISSING_RETURN", name);
-        return _Freeze({ kind: "Function", version: mutable ? 2 : 1, name, result: TYPE[result], parameters: params, parameterScope, initializers, advanced, symbols, scopes: scopes.map(s => ({ id: s.id, parent: s.parent })), body, effect: mutable ? "local-state" : "pure", span: Span(_node) });
+        return _Freeze({ kind: "Function", ...(functions[name]?.factory?{moduleFactory:true}:{}), version: mutable ? 2 : 1, name, result: TYPE[result], parameters: params, parameterScope, initializers, advanced, symbols, scopes: scopes.map(s => ({ id: s.id, parent: s.parent })), body, effect: mutable ? "local-state" : "pure", span: Span(_node) });
     } catch (error) {
         if (error === OUTSIDE) return null;
         throw error;

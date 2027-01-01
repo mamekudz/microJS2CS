@@ -1,21 +1,20 @@
-import {KeyArrays,KeyFunctions,KeyReferences} from '../ir/portable-keys.mjs';
+import {CallbackTypes,CallbackType,KeyArrays,KeyFunctions,KeyReferences} from '../ir/portable-keys.mjs';
 // Direct source printers over the existing typed, bound scalar IR.
 // No foreign-language runtime, FFI, AST reparsing or source execution.
 export function EmitPortableScalar(_ir, _target, _classReceiver = null) {
     const python = _target === 'python', go = _target === 'go';
-    const types = python ? { Number64: 'float', Boolean: 'bool', NumberArray:'list[float]', NumberFunction:'Callable[[float], float]', NumberFunction0:'Callable[[], float]', NumberFunction2:'Callable[[float, float], float]', NumberFunction3:'Callable[[float, float, float], float]' }
-        : go ? { Number64: 'float64', Boolean: 'bool', NumberArray:'[]float64', NumberFunction:'func(float64) float64', NumberFunction0:'func() float64', NumberFunction2:'func(float64, float64) float64', NumberFunction3:'func(float64, float64, float64) float64' } : { Number64: 'Double', Boolean: 'Boolean', NumberArray:'MutableList<Double>', NumberFunction:'(Double) -> Double', NumberFunction0:'() -> Double', NumberFunction2:'(Double, Double) -> Double', NumberFunction3:'(Double, Double, Double) -> Double' };
+    const types = python ? {Number64:'float',Boolean:'bool',NumberArray:'list[float]'} : go ? {Number64:'float64',Boolean:'bool',NumberArray:'[]float64'} : {Number64:'Double',Boolean:'Boolean',NumberArray:'MutableList<Double>'};
     const names = _ir.symbols.map(s => 'muLocal' + s.id);
     Object.assign(types,{NumberMap:go?'*MuNumberMap':'MuNumberMap',NumberSet:go?'*MuNumberSet':'MuNumberSet',Void:python?'None':go?'':'Unit'});
     Object.assign(types,{BooleanArray:python?'list[bool]':go?'[]bool':'MutableList<Boolean>'});
-    for(let count=1;count<=3;count++) {
-        const args=Array(count).fill(types.Number64).join(', ');
-        types['BooleanFunction'+count]=python?'Callable[['+args+'], bool]':go?'func('+args+') bool':'('+args+') -> Boolean';
-    }
-    types.BooleanFunction0=python?'Callable[[], bool]':go?'func() bool':'() -> Boolean';
-    for(const name of ['BooleanMap','BooleanSet','NumberIterator','BooleanIterator','NumberStep','BooleanStep','KeyMap','KeySet','KeyIterator','KeyStep','KeyObject'])types[name]=(go?'*Mu':'Mu')+name;
+    for(const name of ['BooleanMap','BooleanSet','NumberIterator','BooleanIterator','NumberStep','BooleanStep','KeyMap','KeyValueMap','KeySet','KeyIterator','KeyStep','KeyObject'])types[name]=(go?'*Mu':'Mu')+name;
     Object.assign(types,{String:'MuString',Key:'MuKey',KeyArray:python?'list[MuKey]':go?'[]MuKey':'MutableList<MuKey>'});
     types.GeneralIterator=go?'*MuGeneralIterator':'MuGeneralIterator';
+    for (const [name, signature] of Object.entries(CallbackTypes)) {
+        const args = signature.parameters.map(t => types[t]).join(', ');
+        const result = types[signature.result];
+        types[name] = python ? 'Callable[['+args+'], '+result+']' : go ? 'func('+args+') '+result : '('+args+') -> '+result;
+    }
     const nativeTypes={...types};
     const carriers=new Set([...KeyArrays,...KeyFunctions]);
     for(const t of carriers)types[t]=(go?'*':'')+'MuNative'+t;
@@ -60,8 +59,10 @@ export function EmitPortableScalar(_ir, _target, _classReceiver = null) {
         const unbox=unboxCode;
         switch (n.kind) {
         case 'FunctionReference': return 'muReference_'+n.name;
+        case 'ModuleRead': return unbox('muParameterGet(muModuleSlots,'+n.index+')',n.type);
         case 'ParameterRead': return unbox('muParameterGet('+names[n.scope]+','+n.index+')',n.type);
-        case 'ParameterAssign': {const op=({'=':0,'+=':1,'-=':2,'*=':3,'/=':4,'++':n.prefix?1:5,'--':n.prefix?2:6})[n.operator],rhs=python?'lambda: '+box(n.value):go?'func() MuKey { return '+box(n.value)+' }':'{ '+box(n.value)+' }';return unbox('muParameterUpdate('+names[n.scope]+','+n.index+','+op+','+rhs+')',n.type);}
+        case 'ModuleAssign':
+        case 'ParameterAssign': {const op=({'=':0,'+=':1,'-=':2,'*=':3,'/=':4,'++':n.prefix?1:5,'--':n.prefix?2:6})[n.operator],rhs=python?'lambda: '+box(n.value):go?'func() MuKey { return '+box(n.value)+' }':'{ '+box(n.value)+' }';return unbox('muParameterUpdate('+(n.kind==='ModuleAssign'?'muModuleSlots':names[n.scope])+','+n.index+','+op+','+rhs+')',n.type);}
         case 'SuperGet': return 'muSuperGet('+Expr(n.home)+','+Expr(n.receiver)+','+Expr(n.key)+')';
         case 'ObjectPrototype': return 'muObjectPrototype';
         case 'ObjectBuiltin': {const call=v=>{const result='muObjectApi('+n.operation+','+(python?'[':go?'[]MuKey{':'mutableListOf<MuKey>(')+v.join(', ')+(python?']':go?'}':')')+')';return n.type==='Boolean'?'muKeyToBoolean('+result+')':n.type==='KeyArray'?wrapArray('KeyArray','muApiArray('+result+')'):result;};return go?OrderedGo(n.operands,n.type,call):call(n.operands.map(Expr));}
@@ -96,7 +97,7 @@ export function EmitPortableScalar(_ir, _target, _classReceiver = null) {
             return '(func() '+types[n.type]+' { muObj := '+Expr(n.object)+'; muName := '+Expr(n.key)+'; muValue := muObjectGet(muObj,muName); if muValue.Nullish() { return '+fallback+' }; return '+value+' }())';
         }
         case 'KeyValueOr': {
-            const fallback=Expr(n.fallback),value=n.type==='Key'?'muValue':'muKeyTo'+({Number64:'Number',Boolean:'Boolean',String:'String'})[n.type]+'(muValue)';
+            const fallback=Expr(n.fallback),value=unboxCode('muValue',n.type);
             return python?'(lambda muValue: '+fallback+' if muValue.Nullish() else '+value+')('+Expr(n.value)+')':go?'(func() '+types[n.type]+' { muValue := '+Expr(n.value)+'; if muValue.Nullish() { return '+fallback+' }; return '+value+' }())':'run { val muValue = '+Expr(n.value)+'; if(muValue.Nullish()) '+fallback+' else '+value+' }';
         }
         case 'ObjectMethod': {
@@ -164,10 +165,10 @@ export function EmitPortableScalar(_ir, _target, _classReceiver = null) {
             const params=n.parameters;
             const captures=python?FreeSymbols(n.body,params).map(id=>names[id]+'='+names[id]):[];
             if(!params.length) return 'muNative'+n.type+'('+(python ? '(lambda'+(captures.length?' '+captures.join(', '):'')+': '+Expr(n.body)+')' : go ? '(func() '+types[n.body.type]+' { return '+Expr(n.body)+' })' : '({ '+Expr(n.body)+' })')+')';
-            if(python) return 'muNative'+n.type+'((lambda '+[...params.map(id=>names[id]),...captures].join(', ')+': (lambda '+params.map(id=>names[id]).join(', ')+': '+Expr(n.body)+')('+params.map(id=>_ir.symbols[id].mutable?'[float('+names[id]+')]':'float('+names[id]+')').join(', ')+')))';
-            if(go) return 'muNative'+n.type+'(func('+params.map(id=>names[id]+' float64').join(', ')+') '+types[n.body.type]+' { return '+Expr(n.body)+' })';
-            const declarations=params.filter(id=>_ir.symbols[id].mutable).map(id=>'var '+names[id]+': Double = muInput'+id+'; ').join('');
-            return 'muNative'+n.type+'({ '+params.map(id=>(_ir.symbols[id].mutable?'muInput'+id:names[id])+': Double').join(', ')+' -> '+declarations+Expr(n.body)+' })';
+            if(python) return 'muNative'+n.type+'((lambda '+[...params.map(id=>names[id]),...captures].join(', ')+': (lambda '+params.map(id=>names[id]).join(', ')+': '+Expr(n.body)+')('+params.map(id=>{const val=_ir.symbols[id].type==='Number64'?'float('+names[id]+')':names[id];return _ir.symbols[id].mutable?'['+val+']':val;}).join(', ')+')))';
+            if(go) return 'muNative'+n.type+'(func('+params.map(id=>names[id]+' '+types[_ir.symbols[id].type]).join(', ')+') '+types[n.body.type]+' { return '+Expr(n.body)+' })';
+            const declarations=params.filter(id=>_ir.symbols[id].mutable).map(id=>'var '+names[id]+': '+types[_ir.symbols[id].type]+' = muInput'+id+'; ').join('');
+            return 'muNative'+n.type+'({ '+params.map(id=>(_ir.symbols[id].mutable?'muInput'+id:names[id])+': '+types[_ir.symbols[id].type]).join(', ')+' -> '+declarations+Expr(n.body)+' })';
         }
         case 'InvokeValue': { const call=values=>names[n.symbol]+(python&&_ir.symbols[n.symbol].mutable?'[0]':'')+'.Invoke('+values.join(', ')+')';if(go&&_ir.symbols[n.symbol].mutable)return OrderedGo([{kind:'Read',symbol:n.symbol,type:_ir.symbols[n.symbol].type},...n.operands],n.type,v=>v[0]+'.Invoke('+v.slice(1).join(', ')+')'); return go && n.operands.some(HasEffect) ? OrderedGo(n.operands,n.type,call) : python && n.type==='Number64' ? 'float('+call(n.operands.map(Expr))+')' : call(n.operands.map(Expr)); }
         case 'InvokeExpression': {
@@ -218,7 +219,7 @@ export function EmitPortableScalar(_ir, _target, _classReceiver = null) {
         case 'Continue': return pad+'continue';
         case 'IteratorLoop': {
             const it='muIter'+n.scope,step='muStep'+n.scope;
-            const binding=(b,d)=>{const symbol=_ir.symbols[b.symbol],name=names[b.symbol];let value=step+'.Value';if(b.index!==null)value='muPairAt('+value+', muKeyNumber('+(go?'muNumber('+b.index+')':b.index+'.0')+'))';if((n.iterator.type==='GeneralIterator'||b.index!==null)&&symbol.type!=='Key')value=unboxCode(value,symbol.type);const p='    '.repeat(d);return p+(python?name+' = '+(symbol.mutable?'['+value+']':value):go?'var '+name+' '+types[symbol.type]+' = '+value:(symbol.mutable?'var ':'val ')+name+': '+types[symbol.type]+' = '+value)+(go?'\n'+p+'_ = '+name:'');};
+            const binding=(b,d)=>{const symbol=_ir.symbols[b.symbol],name=names[b.symbol];let value=step+'.Value';if(b.index!==null)value='muPairAt('+value+', muKeyNumber('+(go?'muNumber('+b.index+')':b.index+'.0')+'))';if((['GeneralIterator','KeyIterator'].includes(n.iterator.type)||b.index!==null)&&symbol.type!=='Key')value=unboxCode(value,symbol.type);const p='    '.repeat(d);return p+(python?name+' = '+(symbol.mutable?'['+value+']':value):go?'var '+name+' '+types[symbol.type]+' = '+value:(symbol.mutable?'var ':'val ')+name+': '+types[symbol.type]+' = '+value)+(go?'\n'+p+'_ = '+name:'');};
             const loopBodyDepth=depth+2;
             if(python)return pad+it+' = '+Expr(n.iterator)+'\n'+pad+'try:\n'+pad+'    while True:\n'+pad+'        '+step+' = '+it+'.Next()\n'+pad+'        if '+step+'.Done: break\n'+n.bindings.map(b=>binding(b,loopBodyDepth)).join('\n')+'\n'+Statements(n.body,loopBodyDepth)+'\n'+pad+'except BaseException:\n'+pad+'    try: muIteratorClose('+it+')\n'+pad+'    except BaseException: pass\n'+pad+'    raise\n'+pad+'finally:\n'+pad+'    muIteratorClose('+it+')';
             if(!go)return pad+'val '+it+' = '+Expr(n.iterator)+'\n'+pad+'try {\n'+pad+'    while (true) {\n'+pad+'        val '+step+' = '+it+'.Next()\n'+pad+'        if ('+step+'.Done) { break }\n'+n.bindings.map(b=>binding(b,loopBodyDepth)).join('\n')+'\n'+Statements(n.body,loopBodyDepth)+'\n'+pad+'    }\n'+pad+'} catch (muError: Throwable) {\n'+pad+'    try { muIteratorClose('+it+') } catch (muIgnored: Throwable) {}\n'+pad+'    throw muError\n'+pad+'} finally { muIteratorClose('+it+') }';
@@ -252,13 +253,13 @@ export function EmitPortableScalar(_ir, _target, _classReceiver = null) {
     const cells = python && _classReceiver ? _classReceiver.fields.map((field,i)=>({field,id:_ir.parameters[i]})).filter(({id})=>_ir.symbols[id].mutable).map(({field,id})=>'    '+names[id]+' = '+_classReceiver.cell+'(self, '+JSON.stringify(field)+')').join('\n') : '';
     const body = [carrierCoercions,_ir.advanced?[!python&&!go?'    val muArguments = muInputArguments.toMutableList()':'',ParameterInitialization(_ir.parameters,_ir.initializers,_ir.parameterScope,'    ')].filter(Boolean).join('\n'):coercions, cells, Statements(_ir.body.statements, 1)].filter(Boolean).join('\n');
     const implementation=(helpers.length?helpers.join('\n\n')+'\n\n':'')+(python?'def ':go?'func ':_classReceiver?'fun ':'private fun ')+(_classReceiver?(go?'Mu_':'mu_'):'mu_impl_')+_ir.name+'('+parameters+')'+result+types[_ir.result]+(python?':\n'+body:' {\n'+body+'\n}');
-    if(_classReceiver)return implementation;
+    if(_classReceiver||_ir.moduleFactory)return implementation;
     const publicParameters=_ir.advanced?parameters:_ir.parameters.map(id=>go?names[id]+' '+nativeTypes[_ir.symbols[id].type]:names[id]+': '+nativeTypes[_ir.symbols[id].type]).join(', ');
     const passed=_ir.advanced?(python?'*muArguments':go?'muArguments...':'*muInputArguments'):_ir.parameters.map(id=>carriers.has(_ir.symbols[id].type)?'muNative'+_ir.symbols[id].type+'('+names[id]+')':names[id]).join(', ');
     const call='mu_impl_'+_ir.name+'('+passed+')';
     const value=carriers.has(_ir.result)?call+'.Raw()':call;
-    const referencable=!_ir.advanced&&_ir.parameters.length<=3&&_ir.parameters.every(id=>_ir.symbols[id].type==='Number64')&&(_ir.result==='Number64'||_ir.result==='Boolean');
-    const fnType=_ir.result==='Boolean'?'BooleanFunction'+_ir.parameters.length:['NumberFunction0','NumberFunction','NumberFunction2','NumberFunction3'][_ir.parameters.length];
+    const fnType=CallbackType(_ir.parameters.map(id=>_ir.symbols[id].type),_ir.result);
+    const referencable=!_ir.advanced && !!fnType;
     const reference=referencable&&go?'\n\nvar muReference_'+_ir.name+' *MuNative'+fnType+'\nfunc init(){muReference_'+_ir.name+' = muNative'+fnType+'(mu_impl_'+_ir.name+')}':referencable?'\n\n'+(python?'muReference_':go?'var muReference_':'private val muReference_')+_ir.name+' = muNative'+fnType+'('+(go?'mu_impl_':python?'mu_impl_':'::mu_impl_')+_ir.name+')':'';
     return implementation+'\n\n'+prefix+_ir.name+'('+publicParameters+')'+result+nativeTypes[_ir.result]+(python?':\n    return '+value:' {\n    return '+value+'\n}')+reference;
 }

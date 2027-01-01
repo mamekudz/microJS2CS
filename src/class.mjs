@@ -1,3 +1,4 @@
+import { EmitPhpClass } from './backends/php-class.mjs';
 import { EmitSwiftClass, EmitPreparedSwiftClass } from './backends/swift-class.mjs';
 import { EmitReferenceClass } from './backends/reference-class.mjs';
 import { CppParameterAttribute } from "./backends/cpp-parameters.mjs";
@@ -10,11 +11,15 @@ import { EmitPortableClass } from './backends/portable-class.mjs';
 
 /** Lower a µVary class artifact. Composition and qualified method ownership stay with µVary. */
 export function ConvertClass(_artifact, _options = {}) {
+    if (_artifact?.preparedTarget && _artifact.preparedTarget !== _options.target) Fail("PREPARED_TARGET_MISMATCH");
+    if (_options.target === 'php') {
+        if (!_artifact?.swiftClass?.source) Fail('PORTABLE_SCALAR_PROFILE','Expected a prepared class');
+        return EmitPhpClass(_artifact,_options);
+    }
     if (['python','kotlin','go'].includes(_options.target)) {
         if (!_artifact?.swiftClass?.source) Fail('PORTABLE_SCALAR_PROFILE', 'Use a prepared ES class for the direct class profile.');
         return EmitPortableClass(_artifact,_options);
     }
-    if (_artifact?.preparedTarget && _artifact.preparedTarget !== _options.target) Fail("PREPARED_TARGET_MISMATCH");
     const swift = _options.target === "swift";
     if (swift && _artifact?.plan) Fail("SWIFT_CLASS_COMPOSITION_UNSUPPORTED");
     if (swift && _artifact?.swiftClass) return EmitPreparedSwiftClass(_artifact, _options, ConvertMethodSource, Fail);

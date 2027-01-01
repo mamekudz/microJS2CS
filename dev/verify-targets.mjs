@@ -5,7 +5,8 @@ import { resolve, join } from 'node:path';
 
 // Every selected group must actually execute; unavailable compilers are failures.
 const groups = {
-    'portable-scalar': ['verify-portable-scalar.mjs','verify-portable-arrays.mjs','verify-portable-mutable.mjs','verify-portable-class.mjs','verify-portable-class-write.mjs','verify-portable-class-inheritance.mjs','verify-portable-override.mjs','verify-portable-closure2.mjs','verify-portable-closure3.mjs','verify-portable-copy.mjs','verify-portable-concat-effects.mjs','verify-portable-mapset.mjs','verify-portable-iterators.mjs','verify-portable-mixed-keys.mjs','verify-portable-object-iterators.mjs','verify-portable-prototypes.mjs','verify-portable-reflect.mjs','verify-portable-parameters.mjs','verify-portable-native-bridges.mjs'],
+    'portable-scalar': ['verify-portable-scalar.mjs','verify-portable-arrays.mjs','verify-portable-mutable.mjs','verify-portable-class.mjs','verify-portable-class-write.mjs','verify-portable-class-inheritance.mjs','verify-portable-override.mjs','verify-portable-closure2.mjs','verify-portable-closure3.mjs','verify-portable-copy.mjs','verify-portable-concat-effects.mjs','verify-portable-mapset.mjs','verify-portable-iterators.mjs','verify-portable-mixed-keys.mjs','verify-portable-object-iterators.mjs','verify-portable-prototypes.mjs','verify-portable-reflect.mjs','verify-portable-parameters.mjs','verify-portable-native-bridges.mjs','verify-portable-state.mjs'],
+    php: ['verify-php.mjs'],
     rust: ['verify-rust-all.mjs'],
     java: ['verify-java.mjs'],
     native: ['verify-native-core.mjs'],
@@ -18,7 +19,7 @@ const groups = {
     types: ['verify-types.mjs']
 };
 const args = process.argv.slice(2);
-if (args.length > 1 || (args[0] && !args[0].startsWith('--only='))) throw new Error('Usage: verify-targets.mjs [--only=portable-scalar,rust,java,native,bindings,swift-go,swift-scalar,swift-collections,swift-objects,swift-inheritance,types]');
+if (args.length > 1 || (args[0] && !args[0].startsWith('--only='))) throw new Error('Usage: verify-targets.mjs [--only=portable-scalar,php,rust,java,native,bindings,swift-go,swift-scalar,swift-collections,swift-objects,swift-inheritance,types]');
 const selected = args.length ? args[0].slice(7).split(',') : Object.keys(groups);
 if (selected.some(name => !Object.hasOwn(groups, name)) || new Set(selected).size !== selected.length) throw new Error('Unknown or duplicate target group');
 const root = resolve('build/target-acceptance'); mkdirSync(root, { recursive: true });

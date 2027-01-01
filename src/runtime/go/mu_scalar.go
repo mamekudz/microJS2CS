@@ -37,10 +37,39 @@ func (m *MuKeyMap) Clear(){m.entries=nil}
 func (m *MuKeyMap) Size() float64 {return float64(len(m.entries))}
 func (m *MuKeyMap) KeyIterator() *MuKeyIterator {return &MuKeyIterator{owner:m}}
 func (m *MuKeyMap) ValueIterator() *MuNumberIterator {return &MuNumberIterator{keyOwner:m,values:true}}
+type muKeyValueEntry struct {key MuKey;value MuKey;serial uint64}
+type MuKeyValueMap struct {entries []muKeyValueEntry;serial uint64}
+func NewMuKeyValueMap() *MuKeyValueMap {return &MuKeyValueMap{}}
+func (m *MuKeyValueMap) index(k MuKey) int {for i,e:=range m.entries{if muKeyEqual(e.key,k){return i}};return -1}
+func (m *MuKeyValueMap) Set(k MuKey,v MuKey) *MuKeyValueMap {if k.kind==0&&k.number==0{k.number=0};i:=m.index(k);if i<0{if m.serial==^uint64(0){panic("iterator sequence exhausted")};m.entries=append(m.entries,muKeyValueEntry{k,v,m.serial});m.serial++}else{m.entries[i].value=v};return m}
+func (m *MuKeyValueMap) Has(k MuKey) bool {return m.index(k)>=0}
+func (m *MuKeyValueMap) Get(k MuKey) MuKey {i:=m.index(k);if i<0{panic("missing map key")};return m.entries[i].value}
+func (m *MuKeyValueMap) Delete(k MuKey) bool {i:=m.index(k);if i<0{return false};copy(m.entries[i:],m.entries[i+1:]);m.entries[len(m.entries)-1]=muKeyValueEntry{};m.entries=m.entries[:len(m.entries)-1];return true}
+func (m *MuKeyValueMap) Clear(){m.entries=nil}
+func (m *MuKeyValueMap) Size() float64 {return float64(len(m.entries))}
+func (m *MuKeyValueMap) KeyIterator() *MuKeyIterator {return &MuKeyIterator{boxed:m}}
+func (m *MuKeyValueMap) ValueIterator() *MuKeyIterator {return &MuKeyIterator{boxed:m,values:true}}
+func (m *MuKeyValueMap) Lookup(k MuKey) MuKey {i:=m.index(k);if i<0{return muKeyUndefined()};return m.entries[i].value}
 type MuKeyStep struct {Value MuKey;Done bool}
-type MuKeyIterator struct {owner *MuKeyMap;cursor uint64;done bool;keepAlive any}
+type MuKeyIterator struct {boxed *MuKeyValueMap;values bool;owner *MuKeyMap;cursor uint64;done bool;keepAlive any}
 func (it *MuKeyIterator) KeepAlive(owner any) *MuKeyIterator {it.keepAlive=owner;return it}
-func (it *MuKeyIterator) Next() *MuKeyStep {if !it.done{for _,e:=range it.owner.entries{if e.serial>=it.cursor{it.cursor=e.serial+1;return &MuKeyStep{Value:e.key}}}};it.done=true;it.owner=nil;it.keepAlive=nil;return &MuKeyStep{Value:muKeyUndefined(),Done:true}}
+func (it *MuKeyIterator) Next() *MuKeyStep {
+    if !it.done && it.boxed != nil {
+        for _,e:=range it.boxed.entries {
+            if e.serial>=it.cursor {
+                it.cursor=e.serial+1
+                if it.values {return &MuKeyStep{Value:e.value}}
+                return &MuKeyStep{Value:e.key}
+            }
+        }
+    } else if !it.done {
+        for _,e:=range it.owner.entries {
+            if e.serial>=it.cursor {it.cursor=e.serial+1;return &MuKeyStep{Value:e.key}}
+        }
+    }
+    it.done=true;it.owner=nil;it.boxed=nil;it.keepAlive=nil
+    return &MuKeyStep{Value:muKeyUndefined(),Done:true}
+}
 func (it *MuKeyIterator) Remaining() []MuKey {r:=[]MuKey{};for{s:=it.Next();if s.Done{return r};r=append(r,s.Value)}}
 type MuKeySet struct {data *MuKeyMap}
 func NewMuKeySet(values []MuKey) *MuKeySet {s:=&MuKeySet{NewMuKeyMap()};for _,v:=range values{s.Add(v)};return s}
@@ -149,10 +178,11 @@ func(it *MuGeneralIterator)Close(){if it.active&&it.close!=nil{close:=it.close;i
 func(it *MuGeneralIterator)Remaining()[]MuKey{r:=[]MuKey{};for{s:=it.Next();if s.Done{return r};r=append(r,s.Value)}}
 func muIteratorClose(it any){if g,ok:=it.(*MuGeneralIterator);ok{g.Close()}}
 func muIteratorGuard(it any)func(){return func(){if p:=recover();p!=nil{func(){defer func(){_ = recover()}();muIteratorClose(it)}();panic(p)};muIteratorClose(it)}}
-func muBeforeBridgeObjectIterator(obj MuKey)*MuGeneralIterator {if data,ok:=obj.reference.(*MuArrayObject);obj.kind==5&&ok{return muArrayIteratorKeyArray(data.values).KeepAlive(obj)};switch data:=obj.reference.(type){case *MuGeneralIterator:return data;case *MuNumberMap:return muEntriesNumberMap(data);case *MuBooleanMap:return muEntriesBooleanMap(data);case *MuKeyMap:return muEntriesKeyMap(data);case *MuNumberSet:return muBoxNumberIterator(data.KeyIterator());case *MuBooleanSet:return muBoxBooleanIterator(data.KeyIterator());case *MuKeySet:return muBoxKeyIterator(data.KeyIterator());case *MuNumberIterator:return muBoxNumberIterator(data);case *MuBooleanIterator:return muBoxBooleanIterator(data);case *MuKeyIterator:return muBoxKeyIterator(data)};iterator:=muObjectCall(obj,MuKey{kind:7});switch iterator.reference.(type){case *MuGeneralIterator,*MuNumberIterator,*MuBooleanIterator,*MuKeyIterator:return muObjectIterator(iterator)};if _,ok:=iterator.reference.(*MuObject);iterator.kind!=5||!ok{panic("Iterator must be object")};method:=muObjectGet(iterator,muName("next"));next,ok:=method.reference.(*MuMethod);if method.kind!=5||!ok{panic("Iterator.next must be callable")};return newMuGeneralIterator(func()*MuKeyStep{step:=next.Call(iterator);if _,ok:=step.reference.(*MuObject);step.kind!=5||!ok{panic("Iterator result must be object")};done:=muTruthy(muObjectGet(step,muName("done")));value:=muKeyUndefined();if !done{value=muObjectGet(step,muName("value"))};return &MuKeyStep{value,done}},func(){ret:=muObjectGet(iterator,muName("return"));if ret.Nullish(){return};call,ok:=ret.reference.(*MuMethod);if ret.kind!=5||!ok{panic("Iterator.return must be callable")};result:=call.Call(iterator);if result.kind!=5{panic("Iterator.return must return object")}})}
+func muBeforeBridgeObjectIterator(obj MuKey)*MuGeneralIterator {if data,ok:=obj.reference.(*MuArrayObject);obj.kind==5&&ok{return muArrayIteratorKeyArray(data.values).KeepAlive(obj)};switch data:=obj.reference.(type){case *MuGeneralIterator:return data;case *MuNumberMap:return muEntriesNumberMap(data);case *MuBooleanMap:return muEntriesBooleanMap(data);case *MuKeyMap:return muEntriesKeyMap(data);case *MuKeyValueMap:return muEntriesKeyValueMap(data);case *MuNumberSet:return muBoxNumberIterator(data.KeyIterator());case *MuBooleanSet:return muBoxBooleanIterator(data.KeyIterator());case *MuKeySet:return muBoxKeyIterator(data.KeyIterator());case *MuNumberIterator:return muBoxNumberIterator(data);case *MuBooleanIterator:return muBoxBooleanIterator(data);case *MuKeyIterator:return muBoxKeyIterator(data)};iterator:=muObjectCall(obj,MuKey{kind:7});switch iterator.reference.(type){case *MuGeneralIterator,*MuNumberIterator,*MuBooleanIterator,*MuKeyIterator:return muObjectIterator(iterator)};if _,ok:=iterator.reference.(*MuObject);iterator.kind!=5||!ok{panic("Iterator must be object")};method:=muObjectGet(iterator,muName("next"));next,ok:=method.reference.(*MuMethod);if method.kind!=5||!ok{panic("Iterator.next must be callable")};return newMuGeneralIterator(func()*MuKeyStep{step:=next.Call(iterator);if _,ok:=step.reference.(*MuObject);step.kind!=5||!ok{panic("Iterator result must be object")};done:=muTruthy(muObjectGet(step,muName("done")));value:=muKeyUndefined();if !done{value=muObjectGet(step,muName("value"))};return &MuKeyStep{value,done}},func(){ret:=muObjectGet(iterator,muName("return"));if ret.Nullish(){return};call,ok:=ret.reference.(*MuMethod);if ret.kind!=5||!ok{panic("Iterator.return must be callable")};result:=call.Call(iterator);if result.kind!=5{panic("Iterator.return must return object")}})}
 func muEntryIterator(next func()*MuKeyStep,value func(MuKey)MuKey)*MuGeneralIterator{return newMuGeneralIterator(func()*MuKeyStep{s:=next();if s.Done{return s};return &MuKeyStep{muKeyReference(&MuArrayObject{[]MuKey{s.Value,value(s.Value)}}),false}},nil)}
 func muEntriesNumberMap(owner *MuNumberMap)*MuGeneralIterator{it:=owner.KeyIterator();return muEntryIterator(func()*MuKeyStep{s:=it.Next();return &MuKeyStep{muKeyNumber(s.Value),s.Done}},func(k MuKey)MuKey{return muKeyNumber(owner.Get(muKeyToNumber(k)))})}
 func muEntriesBooleanMap(owner *MuBooleanMap)*MuGeneralIterator{it:=owner.KeyIterator();return muEntryIterator(func()*MuKeyStep{s:=it.Next();return &MuKeyStep{muKeyBoolean(s.Value),s.Done}},func(k MuKey)MuKey{return muKeyNumber(owner.Get(muKeyToBoolean(k)))})}
+func muEntriesKeyValueMap(owner *MuKeyValueMap)*MuGeneralIterator{it:=owner.KeyIterator();return muEntryIterator(it.Next,owner.Get)}
 func muEntriesKeyMap(owner *MuKeyMap)*MuGeneralIterator{it:=owner.KeyIterator();return muEntryIterator(it.Next,func(k MuKey)MuKey{return muKeyNumber(owner.Get(k))})}
 func muEntriesNumberSet(owner *MuNumberSet)*MuGeneralIterator{it:=owner.KeyIterator();return muEntryIterator(func()*MuKeyStep{s:=it.Next();return &MuKeyStep{muKeyNumber(s.Value),s.Done}},func(k MuKey)MuKey{return k})}
 func muEntriesBooleanSet(owner *MuBooleanSet)*MuGeneralIterator{it:=owner.KeyIterator();return muEntryIterator(func()*MuKeyStep{s:=it.Next();return &MuKeyStep{muKeyBoolean(s.Value),s.Done}},func(k MuKey)MuKey{return k})}
@@ -211,9 +241,10 @@ func init(){
 }
 
 func muMethodWithHome(body func(MuKey,[]MuKey,MuKey)MuKey)*MuMethod{var m *MuMethod;home:=func()MuKey{if m.Home==nil{return muKeyUndefined()};return *m.Home};m=&MuMethod{Call:func(r MuKey)MuKey{return body(r,nil,home())},Invoke:func(r MuKey,a []MuKey)MuKey{return body(r,a,home())}};return m}
-type MuParameterScope struct{values []MuKey;ready []bool}
-func newMuParameterScope(count int)*MuParameterScope{return &MuParameterScope{make([]MuKey,count),make([]bool,count)}}
-func muParameterGet(s *MuParameterScope,i int)MuKey{if !s.ready[i]{panic("Uninitialized parameter")};return s.values[i]}
+type MuParameterScope struct{values []MuKey;ready []bool;label string}
+func newMuParameterScope(count int)*MuParameterScope{return &MuParameterScope{make([]MuKey,count),make([]bool,count),"parameter"}}
+func newMuModuleScope(count int)*MuParameterScope{s:=newMuParameterScope(count);s.label="module binding";return s}
+func muParameterGet(s *MuParameterScope,i int)MuKey{if !s.ready[i]{panic("Uninitialized "+s.label)};return s.values[i]}
 func muParameterSet(s *MuParameterScope,i int,v MuKey){s.values[i]=v;s.ready[i]=true}
 func muRestArguments(a []MuKey,i int)MuKey{if i>len(a){i=len(a)};return muKeyReference(&MuArrayObject{values:append([]MuKey{},a[i:]...)})}
 func muNumericUpdate(old,right MuKey,op int)MuKey{x,y:=muKeyToNumber(old),muKeyToNumber(right);switch op{case 1,5:return muKeyNumber(x+y);case 2,6:return muKeyNumber(x-y);case 3:return muKeyNumber(x*y)};return muKeyNumber(muDiv(x,y))}
@@ -344,6 +375,62 @@ func muKeyNumberFunction0(value *MuNativeNumberFunction0)MuKey{return value.Key(
 func muKeyToNumberFunction0(value MuKey)*MuNativeNumberFunction0{if value.kind!=5{panic("Expected NumberFunction0")};if f,ok:=value.reference.(*MuNativeNumberFunction0);ok{return f};if muIsCallable(value){return &MuNativeNumberFunction0{owner:&value,Invoke:func()float64{return muKeyToNumber(muInvokeMethod(value,muKeyUndefined(),[]MuKey{}))}}};panic("Expected NumberFunction0") }
 func MuKeyFromNumberFunction0(invoke func()float64)MuKey{return muKeyNumberFunction0(muNativeNumberFunction0(invoke))}
 
+type MuNativeStringToString struct{Invoke func(MuString)MuString;owner *MuKey}
+func muNativeStringToString(invoke func(MuString)MuString)*MuNativeStringToString{return &MuNativeStringToString{Invoke:invoke}}
+func(f *MuNativeStringToString)Key()MuKey{if f.owner!=nil{return *f.owner};return muKeyReference(f)}
+func(f *MuNativeStringToString)Raw()func(MuString)MuString{return f.Invoke}
+func muKeyStringToString(value *MuNativeStringToString)MuKey{return value.Key()}
+func muKeyToStringToString(value MuKey)*MuNativeStringToString{if value.kind!=5{panic("Expected StringToString")};if f,ok:=value.reference.(*MuNativeStringToString);ok{return f};if muIsCallable(value){return &MuNativeStringToString{owner:&value,Invoke:func(a0 MuString)MuString{return muKeyToString(muInvokeMethod(value,muKeyUndefined(),[]MuKey{muKeyString(a0)}))}}};panic("Expected StringToString") }
+func MuKeyFromStringToString(invoke func(MuString)MuString)MuKey{return muKeyStringToString(muNativeStringToString(invoke))}
+
+type MuNativeStringToNumber struct{Invoke func(MuString)float64;owner *MuKey}
+func muNativeStringToNumber(invoke func(MuString)float64)*MuNativeStringToNumber{return &MuNativeStringToNumber{Invoke:invoke}}
+func(f *MuNativeStringToNumber)Key()MuKey{if f.owner!=nil{return *f.owner};return muKeyReference(f)}
+func(f *MuNativeStringToNumber)Raw()func(MuString)float64{return f.Invoke}
+func muKeyStringToNumber(value *MuNativeStringToNumber)MuKey{return value.Key()}
+func muKeyToStringToNumber(value MuKey)*MuNativeStringToNumber{if value.kind!=5{panic("Expected StringToNumber")};if f,ok:=value.reference.(*MuNativeStringToNumber);ok{return f};if muIsCallable(value){return &MuNativeStringToNumber{owner:&value,Invoke:func(a0 MuString)float64{return muKeyToNumber(muInvokeMethod(value,muKeyUndefined(),[]MuKey{muKeyString(a0)}))}}};panic("Expected StringToNumber") }
+func MuKeyFromStringToNumber(invoke func(MuString)float64)MuKey{return muKeyStringToNumber(muNativeStringToNumber(invoke))}
+
+type MuNativeStringToBoolean struct{Invoke func(MuString)bool;owner *MuKey}
+func muNativeStringToBoolean(invoke func(MuString)bool)*MuNativeStringToBoolean{return &MuNativeStringToBoolean{Invoke:invoke}}
+func(f *MuNativeStringToBoolean)Key()MuKey{if f.owner!=nil{return *f.owner};return muKeyReference(f)}
+func(f *MuNativeStringToBoolean)Raw()func(MuString)bool{return f.Invoke}
+func muKeyStringToBoolean(value *MuNativeStringToBoolean)MuKey{return value.Key()}
+func muKeyToStringToBoolean(value MuKey)*MuNativeStringToBoolean{if value.kind!=5{panic("Expected StringToBoolean")};if f,ok:=value.reference.(*MuNativeStringToBoolean);ok{return f};if muIsCallable(value){return &MuNativeStringToBoolean{owner:&value,Invoke:func(a0 MuString)bool{return muKeyToBoolean(muInvokeMethod(value,muKeyUndefined(),[]MuKey{muKeyString(a0)}))}}};panic("Expected StringToBoolean") }
+func MuKeyFromStringToBoolean(invoke func(MuString)bool)MuKey{return muKeyStringToBoolean(muNativeStringToBoolean(invoke))}
+
+type MuNativeNumberToString struct{Invoke func(float64)MuString;owner *MuKey}
+func muNativeNumberToString(invoke func(float64)MuString)*MuNativeNumberToString{return &MuNativeNumberToString{Invoke:invoke}}
+func(f *MuNativeNumberToString)Key()MuKey{if f.owner!=nil{return *f.owner};return muKeyReference(f)}
+func(f *MuNativeNumberToString)Raw()func(float64)MuString{return f.Invoke}
+func muKeyNumberToString(value *MuNativeNumberToString)MuKey{return value.Key()}
+func muKeyToNumberToString(value MuKey)*MuNativeNumberToString{if value.kind!=5{panic("Expected NumberToString")};if f,ok:=value.reference.(*MuNativeNumberToString);ok{return f};if muIsCallable(value){return &MuNativeNumberToString{owner:&value,Invoke:func(a0 float64)MuString{return muKeyToString(muInvokeMethod(value,muKeyUndefined(),[]MuKey{muKeyNumber(a0)}))}}};panic("Expected NumberToString") }
+func MuKeyFromNumberToString(invoke func(float64)MuString)MuKey{return muKeyNumberToString(muNativeNumberToString(invoke))}
+
+type MuNativeBooleanToString struct{Invoke func(bool)MuString;owner *MuKey}
+func muNativeBooleanToString(invoke func(bool)MuString)*MuNativeBooleanToString{return &MuNativeBooleanToString{Invoke:invoke}}
+func(f *MuNativeBooleanToString)Key()MuKey{if f.owner!=nil{return *f.owner};return muKeyReference(f)}
+func(f *MuNativeBooleanToString)Raw()func(bool)MuString{return f.Invoke}
+func muKeyBooleanToString(value *MuNativeBooleanToString)MuKey{return value.Key()}
+func muKeyToBooleanToString(value MuKey)*MuNativeBooleanToString{if value.kind!=5{panic("Expected BooleanToString")};if f,ok:=value.reference.(*MuNativeBooleanToString);ok{return f};if muIsCallable(value){return &MuNativeBooleanToString{owner:&value,Invoke:func(a0 bool)MuString{return muKeyToString(muInvokeMethod(value,muKeyUndefined(),[]MuKey{muKeyBoolean(a0)}))}}};panic("Expected BooleanToString") }
+func MuKeyFromBooleanToString(invoke func(bool)MuString)MuKey{return muKeyBooleanToString(muNativeBooleanToString(invoke))}
+
+type MuNativeBooleanToNumber struct{Invoke func(bool)float64;owner *MuKey}
+func muNativeBooleanToNumber(invoke func(bool)float64)*MuNativeBooleanToNumber{return &MuNativeBooleanToNumber{Invoke:invoke}}
+func(f *MuNativeBooleanToNumber)Key()MuKey{if f.owner!=nil{return *f.owner};return muKeyReference(f)}
+func(f *MuNativeBooleanToNumber)Raw()func(bool)float64{return f.Invoke}
+func muKeyBooleanToNumber(value *MuNativeBooleanToNumber)MuKey{return value.Key()}
+func muKeyToBooleanToNumber(value MuKey)*MuNativeBooleanToNumber{if value.kind!=5{panic("Expected BooleanToNumber")};if f,ok:=value.reference.(*MuNativeBooleanToNumber);ok{return f};if muIsCallable(value){return &MuNativeBooleanToNumber{owner:&value,Invoke:func(a0 bool)float64{return muKeyToNumber(muInvokeMethod(value,muKeyUndefined(),[]MuKey{muKeyBoolean(a0)}))}}};panic("Expected BooleanToNumber") }
+func MuKeyFromBooleanToNumber(invoke func(bool)float64)MuKey{return muKeyBooleanToNumber(muNativeBooleanToNumber(invoke))}
+
+type MuNativeBooleanToBoolean struct{Invoke func(bool)bool;owner *MuKey}
+func muNativeBooleanToBoolean(invoke func(bool)bool)*MuNativeBooleanToBoolean{return &MuNativeBooleanToBoolean{Invoke:invoke}}
+func(f *MuNativeBooleanToBoolean)Key()MuKey{if f.owner!=nil{return *f.owner};return muKeyReference(f)}
+func(f *MuNativeBooleanToBoolean)Raw()func(bool)bool{return f.Invoke}
+func muKeyBooleanToBoolean(value *MuNativeBooleanToBoolean)MuKey{return value.Key()}
+func muKeyToBooleanToBoolean(value MuKey)*MuNativeBooleanToBoolean{if value.kind!=5{panic("Expected BooleanToBoolean")};if f,ok:=value.reference.(*MuNativeBooleanToBoolean);ok{return f};if muIsCallable(value){return &MuNativeBooleanToBoolean{owner:&value,Invoke:func(a0 bool)bool{return muKeyToBoolean(muInvokeMethod(value,muKeyUndefined(),[]MuKey{muKeyBoolean(a0)}))}}};panic("Expected BooleanToBoolean") }
+func MuKeyFromBooleanToBoolean(invoke func(bool)bool)MuKey{return muKeyBooleanToBoolean(muNativeBooleanToBoolean(invoke))}
+
 type MuNativeNumberFunction struct{Invoke func(float64)float64;owner *MuKey}
 func muNativeNumberFunction(invoke func(float64)float64)*MuNativeNumberFunction{return &MuNativeNumberFunction{Invoke:invoke}}
 func(f *MuNativeNumberFunction)Key()MuKey{if f.owner!=nil{return *f.owner};return muKeyReference(f)}
@@ -408,6 +495,7 @@ func muKeyToBooleanMap(value MuKey)*MuBooleanMap{if value.kind==5{if ref,ok:=val
 
 func muKeyToBooleanSet(value MuKey)*MuBooleanSet{if value.kind==5{if ref,ok:=value.reference.(*MuBooleanSet);ok{return ref}};panic("Expected BooleanSet") }
 
+func muKeyToKeyValueMap(value MuKey)*MuKeyValueMap{if value.kind==5{if ref,ok:=value.reference.(*MuKeyValueMap);ok{return ref}};panic("Expected KeyValueMap")}
 func muKeyToKeyMap(value MuKey)*MuKeyMap{if value.kind==5{if ref,ok:=value.reference.(*MuKeyMap);ok{return ref}};panic("Expected KeyMap") }
 
 func muKeyToKeySet(value MuKey)*MuKeySet{if value.kind==5{if ref,ok:=value.reference.(*MuKeySet);ok{return ref}};panic("Expected KeySet") }
@@ -437,9 +525,16 @@ func muBindingObject(value MuKey){if _,ok:=value.reference.(muNativeArrayBridge)
 func muBindingKeys(value MuKey)[]MuKey{if v,ok:=value.reference.(muNativeArrayBridge);value.kind==5&&ok{keys:=[]MuKey{};for i:=0;i<int(v.Length());i++{keys=append(keys,muName(muIndexText(i)))};return keys};return muBeforeBridgeBindingKeys(value)}
 func muApiArray(value MuKey)[]MuKey{if v,ok:=value.reference.(muNativeArrayBridge);value.kind==5&&ok{values:=[]MuKey{};for i:=0;i<int(v.Length());i++{values=append(values,v.GetKey(i))};return values};return muBeforeBridgeApiArray(value)}
 
-func muIsCallable(value MuKey)bool{if value.kind!=5{return false};switch value.reference.(type){case *MuMethod,*MuNativeNumberFunction0,*MuNativeNumberFunction,*MuNativeNumberFunction2,*MuNativeNumberFunction3,*MuNativeBooleanFunction0,*MuNativeBooleanFunction1,*MuNativeBooleanFunction2,*MuNativeBooleanFunction3:return true};return false}
+func muIsCallable(value MuKey)bool{if value.kind!=5{return false};switch value.reference.(type){case *MuMethod,*MuNativeNumberFunction0,*MuNativeNumberFunction,*MuNativeNumberFunction2,*MuNativeNumberFunction3,*MuNativeStringToString,*MuNativeStringToNumber,*MuNativeStringToBoolean,*MuNativeNumberToString,*MuNativeBooleanToString,*MuNativeBooleanToNumber,*MuNativeBooleanToBoolean,*MuNativeBooleanFunction0,*MuNativeBooleanFunction1,*MuNativeBooleanFunction2,*MuNativeBooleanFunction3:return true};return false}
 func muInvokeMethod(method,receiver MuKey,args []MuKey)MuKey{if method.kind!=5{panic("Expected method")};switch f:=method.reference.(type){
 case *MuNativeNumberFunction0:return muKeyNumber(f.Invoke())
+case *MuNativeStringToString:return muKeyString(f.Invoke(muKeyToString(muArgument(args,0))))
+case *MuNativeStringToNumber:return muKeyNumber(f.Invoke(muKeyToString(muArgument(args,0))))
+case *MuNativeStringToBoolean:return muKeyBoolean(f.Invoke(muKeyToString(muArgument(args,0))))
+case *MuNativeNumberToString:return muKeyString(f.Invoke(muKeyToNumber(muArgument(args,0))))
+case *MuNativeBooleanToString:return muKeyString(f.Invoke(muKeyToBoolean(muArgument(args,0))))
+case *MuNativeBooleanToNumber:return muKeyNumber(f.Invoke(muKeyToBoolean(muArgument(args,0))))
+case *MuNativeBooleanToBoolean:return muKeyBoolean(f.Invoke(muKeyToBoolean(muArgument(args,0))))
 case *MuNativeNumberFunction:return muKeyNumber(f.Invoke(muKeyToNumber(muArgument(args,0))))
 case *MuNativeNumberFunction2:return muKeyNumber(f.Invoke(muKeyToNumber(muArgument(args,0)),muKeyToNumber(muArgument(args,1))))
 case *MuNativeNumberFunction3:return muKeyNumber(f.Invoke(muKeyToNumber(muArgument(args,0)),muKeyToNumber(muArgument(args,1)),muKeyToNumber(muArgument(args,2))))
