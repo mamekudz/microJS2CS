@@ -1,6 +1,6 @@
 ## Español
 
-µJS2XXL traduce los métodos y clases anotados de JavaScript al código fuente para otros lenguajes de programación. Es adecuado para lógica de aplicación compartida con especificaciones de tipo explícitas y límites de lenguaje documentados. Una aplicación de navegador completa no se traslada automáticamente; no se incluye el reemplazo para DOM, gráficos, audio o API de red.
+µJS2XXL convierte la lógica compartida de una aplicación en código fuente para nueve destinos. Admite JavaScript anotado y un subconjunto de TypeScript. Los primeros ejemplos usan C# por defecto. El capítulo 34 explica cómo generar y probar las nueve variantes. El ejemplo utiliza valores escalares. Consulta TARGETS.json antes de migrar clases o colecciones. La aplicación aporta las API del navegador, los gráficos, el audio y la red.
 
 ### Instalación
 
@@ -23,6 +23,50 @@ console.log(csharp);
 ```
 
 El destino predeterminado es C#. Se puede elegir otro objetivo compatible mediante el argumento de opción, como `{ target: "cpp" }`. El convertidor proporciona código fuente; el proyecto de usuario proporciona la aplicación circundante, el tiempo de ejecución requerido y el compilador.
+
+### Gastos de envío para nueve destinos
+
+ShippingCents recibe el peso en gramos, el subtotal en céntimos y un indicador de envío urgente. Hasta 5 kg, el envío estándar es gratuito a partir de 7500 céntimos. La entrega urgente añade 600 céntimos. Para un pedido de 7500 céntimos, el envío urgente cuesta 600 céntimos con 5000 g y 1890 con 5001 g. El valor −1 indica que no se puede enviar el pedido.
+
+```js
+import { ShippingCents } from
+    "./node_modules/gulp-mu-js2xxl/examples/shipping/rates.mjs";
+console.log(ShippingCents(5000, 7500, true)); // 600
+console.log(ShippingCents(5001, 7500, true)); // 1890
+```
+
+Tras instalar el paquete, ejecuta el generador desde el directorio del proyecto. Guarda los archivos en build/shipping. Ejecuta la versión de Python y compara las once líneas con expected.json en ese directorio.
+
+```sh
+node node_modules/gulp-mu-js2xxl/examples/shipping/generate.mjs
+python build/shipping/python/main.py
+```
+
+Con todas las herramientas instaladas, ejecuta el verificador. Compila y ejecuta las nueve variantes, incluida WebAssembly mediante Rust. Compara 99 resultados con JavaScript y con los precios previstos.
+
+```sh
+node node_modules/gulp-mu-js2xxl/examples/shipping/verify.mjs
+```
+
+[Archivos fuente y requisitos](https://github.com/mamekudz/microJS2XXL/tree/main/examples/shipping)
+
+### Entrada TypeScript y generación directa
+
+CompileSource comprueba la entrada y devuelve fragmentos de métodos. Guarda el ejemplo en un archivo .mjs y ejecútalo con Node.js. El programa imprime la función en tres lenguajes. La aplicación incorpora el entorno de ejecución de PortableRuntimeSources y compila el código.
+
+```js
+import { CompileSource } from "gulp-mu-js2xxl/compiler";
+const source = "export function Fee(x: number): number { return x + 600; }";
+const result = CompileSource(source, {
+    language: "typescript",
+    targets: ["python", "kotlin", "go"]
+});
+for (const output of result.outputs) {
+    console.log(output.target, output.methods[0].source);
+}
+```
+
+Para Python, Kotlin y Go, CompileTypeScriptProject enlaza importaciones con nombre entre módulos que solo contienen declaraciones. Se permiten llamadas mutuas entre funciones de módulos distintos. No se admite la inicialización a nivel de módulo. Las vistas de solo lectura de arrays, Map y Set conservan las referencias. Los valores de Map deben ser numéricos.
 
 ### Más ejemplos prácticos
 
@@ -99,10 +143,10 @@ console.log(JSON.parse(new TextDecoder().decode(result.bytes)).name);
 | Rust y WebAssembly | Código fuente Rust; Luego, el objetivo WASM se compila en un módulo `.wasm` usando Rust |
 | Java/JVM | Código fuente Java y tiempo de ejecución que lo acompaña |
 | Swift | Salida de código fuente directa con tiempo de ejecución Swift; alternativamente, una conexión Rust nativa a través de C-ABI |
-| Kotlin | Fachada JVM sobre Java generado; sin salida directa Kotlin |
-| Python | Conexión nativa Rust a través de ctypes; sin salida directa Python |
-| Go | Conexión nativa Rust a través de cgo; sin salida directa Go |
-| TypeScript | Declaraciones de tipo para los API públicos; sin interfaz de entrada para TypeScript |
+| Kotlin | Generación directa de código o adaptador JVM para el código Java generado |
+| Python | Generación directa de código o enlace nativo con Rust mediante ctypes |
+| Go | Generación directa de código o enlace nativo con Rust mediante cgo |
+| TypeScript | Entrada con comprobación de tipos para las funciones admitidas y declaraciones de tipos para las API públicas |
 
 La sintaxis y la semántica se admiten en distintos grados según el objetivo. La [Matriz de destino](https://github.com/mamekudz/microJS2XXL/blob/main/TARGETS.json) y las [Guías de convertidor](https://github.com/mamekudz/microJS2XXL/tree/main/docs/compiler) son relevantes. La salida directa Swift incluye clases, cierres, colecciones y un motor UTF-16-RegExp limitado. Los límites de las funciones ampliadas del RegExp y la aceptación de dispositivos Apple se describen en el [Acuerdo Swift-RegExp](https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/swift-regexp-018.de-DE.md).
 

@@ -1,3 +1,26 @@
+## Compiler-Ausbau in Entwicklung
+
+Der unveröffentlichte Zyklus 1.0.0 ersetzt die frühere Gleichsetzung von Bindings
+mit direkten Sprachausgaben. Ein geprüftes skalares TypeScript-Frontend und direkte
+skalare Python-/Kotlin-/Go-Emitter sind begonnen und unterstützen begrenzte dichte
+Zahlenarrays sowie Closures mit begrenzten veränderlichen numerischen Captures.
+Vorbereitete JS-Klassen mit skalaren Feldern, numerischen Feldmutationen und begrenzten
+Basisketten mit Überschreibungen werden ebenfalls direkt für Python, Kotlin und Go ausgegeben;
+allgemeine Klassen bleiben offen. Ergänzt sind Kopien dichter Zahlenarrays,
+numerische Closures mit bis zu drei Parametern, Arrayverkettung und begrenzte Modul-Aliase.
+Geordnete numerische Map/Set mit SameValueZero, Mutation, Referenzidentität,
+Momentaufnahmen und verzögertem get-Ersatz sind ergänzt; diese Zustände können
+auch durch numerische Closures und benannte Modul-Aliase geteilt werden.
+Ergänzt sind getrennt typisierte boolesche Schlüssel, lebende Schlüssel-/Wertiteratoren
+mit geteiltem Cursor und konsumierenden Momentaufnahmen sowie parameterlose
+boolesche Closures und passende Fabriken über Modulgrenzen.
+Gemeinsame Sprach-IDs, der Build-Filter-Adapter und eine opt-in-kompatible
+µVary-Tagregel sind ergänzt.
+Die vollständige Zielmatrix, breitere Typ-/Sprach-IR,
+Module, Klassen-/Collection-Parität und die achtsprachige Gesamtdokumentation sind
+weiter verbindliche offene Abnahmearbeiten. [Aktueller Entwicklungsvertrag](docs/compiler/compiler-foundation.de-DE.md).
+Die folgenden versionierten Einträge sind die historische Ausbaufolge.
+
 ## 0.18.0: Direkte Swift-RegExp
 
 Begrenzte UTF-16-Engine und String-Fallbacks implementiert. [Vertrag](docs/compiler/swift-regexp-018.de-DE.md). Offen bleiben Unicode-RegExp, Lookarounds, Rückreferenzen, benannte Gruppen, replaceAll und vollständige Prototyp-/Species-Semantik. Keine Spieleänderung.
@@ -252,3 +275,29 @@ Browserpausen und Speicherbudgets bleiben offen. Details stehen im
 [Rust-Erweiterungsvertrag](docs/compiler/rust-extended-012.de-DE.md).
 
 Direktes Swift 0.17.0 ergänzt eigene Symbol.match/matchAll/replace/search-Hooks einschließlich matchAll-Globalprüfung. RegExp-Engine und String-Fallbacks ohne Hook bleiben zukünftige Arbeiten; sie sind keine Voraussetzung für eine Veröffentlichung des dokumentierten Teilumfangs.
+
+## Ergänzung: gemischte Schlüssel und Iteratorverbraucher
+
+Unter der unveröffentlichten 1.0.0 sind UTF-16-Stringschlüssel, gemischte
+getaggte Schlüssel, leere Objektidentitäten und native Iteratorverbraucher für
+Python/Kotlin/Go implementiert. Die genaue Grenze und Beispiele stehen in
+`compiler-foundation.de-DE.src.md`. Ergänzt sind Datenobjekte mit eigenen Feldern,
+Methoden/Arrow-Eigenschaften mit bis zu acht geprüften Parametern, eigene synchrone Iteratoren mit
+geprüftem Schließen, entries und Standard-Map-Iteration, Paar-Destrukturierung und
+getrennte veränderliche Captures pro for-of-Iteration. Ergänzt sind gewöhnliche
+Prototypketten, Getter/Setter, Deskriptorattribute, Object.defineProperty(s),
+Ordinary-Reflect-Operationen sowie HomeObject-super und geordnete Default-/Restparameter
+von Datenobjektmethoden. Ergänzt sind verschachtelte Parameterbindungen und
+Default-/Restparameter eigenständiger Funktionen mit boxed variadischer ABI,
+sowie unverändert feste einfache Signaturen. Die native Prüfung umfasst Descriptorfehler, Receiver,
+Schreibschutz, Home-Borrowing, TDZ und frische Restarrays. Grenzen: Reflect.construct/Proxy,
+Array-Exotic-Deskriptoren, allgemeine Klassen-/Datenobjekt-Interoperabilität,
+breitere Funktionssignaturen, allgemeine arguments-/this-Semantik,
+Generatoren/Async und vollständige Modulinitialisierung. Native Collection- und
+skalare Funktionswertbrücken sowie gemeinsam veränderliche Parameterumgebungen für
+Initialisierer-Closures sind ergänzt; rohe Hostimporte und nicht kopierbar exportierbare
+Zahlen-/Boolansichten haben explizite Grenzen im Compilervertrag.
+Zyklische benannte Funktionsimporte, schreibgeschützte TS-Collection-Parameter und
+Prädikate mit bis zu drei Zahlenparametern sind ergänzt. Die Initialisierung von
+Modulzustand und beliebige Callback-Signaturen bleiben offen.
+Die Gesamtfreigabe von 1.0.0 folgt daraus nicht.

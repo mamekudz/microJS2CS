@@ -1,6 +1,6 @@
 ## 日本語
 
-µJS2XXL は、注釈付き JavaScript のメソッドとクラスを他の言語のソース コードに変換します。これは、明示的な型仕様と文書化された言語境界を持つ共有アプリケーション ロジックに適しています。フルブラウザ アプリケーションは自動的には移植されません。 DOM、グラフィックス、オーディオ、ネットワーク API の交換品は含まれていません。
+µJS2XXL は共通のアプリケーションロジックを 9 種類のターゲット向けに変換します。入力には注釈付き JavaScript または対応範囲内の TypeScript を使います。最初の例では既定の C# を使い、第 34 章では全ターゲットの生成と検証を説明します。 この例はスカラー値を使います。クラスやコレクションを移植する前に TARGETS.json を確認してください。ブラウザー API、描画、音声、通信はアプリケーション側で用意します。
 
 ### インストール
 
@@ -23,6 +23,50 @@ console.log(csharp);
 ```
 
 デフォルトの宛先は C# です。サポートされている別のターゲットは、`{ target: "cpp" }` などのオプション引数を介して選択できます。コンバーターはソース コードを提供します。ユーザー プロジェクトは、周囲のアプリケーション、必要な付随ランタイム、およびコンパイラーを提供します。
+
+### 9 種類のターゲットで送料を計算する
+
+ShippingCents は重量（グラム）、注文小計（セント）、速達の指定を受け取ります。5 kg 以下で小計が 7500 セント以上なら通常送料は無料です。速達は 600 セント加算されます。小計が 7500 セントの場合、速達送料は 5000 g で 600 セント、5001 g で 1890 セントです。−1 は配送不可を表します。
+
+```js
+import { ShippingCents } from
+    "./node_modules/gulp-mu-js2xxl/examples/shipping/rates.mjs";
+console.log(ShippingCents(5000, 7500, true)); // 600
+console.log(ShippingCents(5001, 7500, true)); // 1890
+```
+
+パッケージのインストール後、プロジェクトのディレクトリで生成コマンドを実行します。ソースは build/shipping に出力されます。Python 版を実行し、出力の 11 行を同じディレクトリの expected.json と比較します。
+
+```sh
+node node_modules/gulp-mu-js2xxl/examples/shipping/generate.mjs
+python build/shipping/python/main.py
+```
+
+必要なツールをすべてインストールしたら、検証スクリプトを実行します。Rust 経由の WebAssembly を含む全 9 種類をビルドして実行し、99 件の結果を JavaScript の実行結果と規定の料金に照らして確認します。
+
+```sh
+node node_modules/gulp-mu-js2xxl/examples/shipping/verify.mjs
+```
+
+[ソースと実行条件](https://github.com/mamekudz/microJS2XXL/tree/main/examples/shipping)
+
+### TypeScript 入力とソースコードの直接生成
+
+CompileSource は入力を検査してメソッドのコード片を返します。例を .mjs ファイルに保存して Node.js で実行すると、同じ関数が 3 言語で出力されます。アプリケーション側で PortableRuntimeSources のランタイムを追加してビルドします。
+
+```js
+import { CompileSource } from "gulp-mu-js2xxl/compiler";
+const source = "export function Fee(x: number): number { return x + 600; }";
+const result = CompileSource(source, {
+    language: "typescript",
+    targets: ["python", "kotlin", "go"]
+});
+for (const output of result.outputs) {
+    console.log(output.target, output.methods[0].source);
+}
+```
+
+Python、Kotlin、Go では CompileTypeScriptProject が宣言だけのモジュール間で名前付きインポートを解決します。異なるモジュールの関数は相互に呼び出せます。モジュール直下の初期化には対応していません。読み取り専用の配列、Map、Set は参照を共有します。Map の値は数値に限られます。
 
 ### より実践的な例
 
@@ -98,11 +142,11 @@ console.log(JSON.parse(new TextDecoder().decode(result.bytes)).name);
 | C# および C++20 |スカラー値と参照ランタイムの文書化された契約を含むソース コードの直接出力 |
 | Rust および WebAssembly | Rust ソースコード; WASM ターゲットは、Rust | を使用して `.wasm` モジュールにコンパイルされます。
 | Java/JVM | Java ソース コードと付随するランタイム |
-| Swift | Swift ランタイムによるソース コードの直接出力。あるいは、C-ABI | 経由のネイティブ Rust 接続。
-| Kotlin |生成された Java 上の JVM ファサード。直接の Kotlin 出力はありません |
-| Python | ctypes 経由のネイティブ Rust 接続。直接の Python 出力はありません |
-| Go | cgo 経由のネイティブ Rust 接続。直接の Go 出力はありません |
-| TypeScript |パブリック API の型宣言。 TypeScript の入力フロントエンドはありません |
+| Swift | ソースコードの直接生成 / または Rust とのネイティブ連携 (C ABI) |
+| Kotlin | ソースコードの直接生成 または生成した Java コード用の JVM アダプター |
+| Python | ソースコードの直接生成 / または Rust とのネイティブ連携 (ctypes) |
+| Go | ソースコードの直接生成 / または Rust とのネイティブ連携 (cgo) |
+| TypeScript | 対応する入力関数の型検査と公開 API の型宣言 |
 
 構文とセマンティクスは、ターゲットに応じてさまざまな程度でサポートされます。 [ターゲット マトリクス](https://github.com/mamekudz/microJS2XXL/blob/main/TARGETS.json)と[コンバータ ガイド](https://github.com/mamekudz/microJS2XXL/tree/main/docs/compiler)が該当します。直接の Swift 出力には、クラス、クロージャ、コレクション、および限定された UTF-16 ～ RegExp エンジンが含まれます。拡張された RegExp 機能の制限と Apple デバイスの受け入れについては、[Swift-RegExp 契約](https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/swift-regexp-018.de-DE.md) に記載されています。
 

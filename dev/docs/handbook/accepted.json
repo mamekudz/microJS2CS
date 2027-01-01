@@ -1,6 +1,6 @@
 {
-  "sourceSHA256": "bc656f7d550f471290b8e48636b001a4f154dbbd6693b65accaf22707127ed7a",
-  "review": "Eight-locale README/manual review: feature-based headings, current C# reference checked by compilation/execution, preserved code and command identifiers, corrected inline examples, PDF overview and detailed layout checks. Machine-assisted translations reviewed technically; no independent native-language certification. Init remains DE/EN; technical guides unchanged.",
+  "sourceSHA256": "771e447474d2d1226ae94f9eb8f54bc95e1ba17b3632b43f15ba4fea33924f91",
+  "review": "1.0.0 multilingual review of README and handbook only. Eight localized editions, matching code, installed examples, badge, table of contents, cover and chapter 34 layout verified. No independent native-language certification.",
   "activeLocales": [
     "en-US",
     "de-DE",
@@ -12,13 +12,13 @@
     "zh-CN"
   ],
   "translations": {
-    "en-US": "67abd55cfa71cc0d8733b5882ad51b5882e0612c01497659679d58e91f6e3706",
-    "de-DE": "bc656f7d550f471290b8e48636b001a4f154dbbd6693b65accaf22707127ed7a",
-    "es-ES": "3e747ea921bccb994dec6446526f2ec128b89e0511969546d234c3c43e574539",
-    "fr-FR": "532d95e54d82f91f441421cedaf88eb80e4ce228f13042af3dcc7b3e22fd86ca",
-    "ru-RU": "246ae2063c0210481c70b488d6a11f6277ccec142e8babcf0de9cf29ba4769cc",
-    "ja-JP": "ab44f611f977fe44681954084c6be40996b2dfd44e8845f2c1f81e654d9c6024",
-    "ko-KR": "932c9aa40d93e534fd37be33fedc905b5b0b16cbded2570d0cd0e78ad407f320",
-    "zh-CN": "2973f920c13fd8035f4d52452f73149747954d8b8ee61cd87194ba0e0730584d"
+    "en-US": "4d79bfe7d06ed5ba8cb5b79da66658d6f625cf110fb866f7fe811578cd5990c4",
+    "de-DE": "771e447474d2d1226ae94f9eb8f54bc95e1ba17b3632b43f15ba4fea33924f91",
+    "es-ES": "adb913eb991537cea335b9ccf0631ed149d8ba87fa156b82ae21ccdb60da458a",
+    "fr-FR": "82f25060ef4f7a5069a98847060556789ac33a5765b1223e05934a462e667509",
+    "ru-RU": "364acbc1411acfc254bdf61d41a1a3cb7c9a32f425ff1f43963fcd180220e7c0",
+    "ja-JP": "e589430c738bf23f89429d13293d9e61338b4e4c299d26652915e227ce8ed53c",
+    "ko-KR": "d2b463737c29c5784dc5db21684d24c739a54ea91b9b45532601de23a3982c26",
+    "zh-CN": "7b62fa4eb0e5c6e78e98802f18f98b1ffbd14e58dc7090d88f3ca2ac72f82858"
   }
 }

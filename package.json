@@ -1,6 +1,6 @@
 {
   "name": "gulp-mu-js2xxl",
-  "version": "0.18.2",
+  "version": "1.0.0",
   "keywords": [
     "javascript",
     "csharp",
@@ -17,7 +17,7 @@
     "java",
     "jvm"
   ],
-  "description": "Comment-driven JavaScript translation to C#, C++20, Rust, WebAssembly and Java/JVM, with annotated methods, composed classes and shared collections.",
+  "description": "Convert annotated JavaScript and supported TypeScript functions to C#, C++20, Rust, WebAssembly, Java, Swift, Python, Kotlin and Go.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mamekudz/microJS2XXL.git"
@@ -52,10 +52,19 @@
     "./bindings": {
       "types": "./src/bindings.d.mts",
       "default": "./src/bindings.mjs"
+    },
+    "./compiler": {
+      "types": "./src/compiler/index.d.mts",
+      "default": "./src/compiler/index.mjs"
+    },
+    "./languages": {
+      "types": "./src/languages.d.mts",
+      "default": "./src/languages.mjs"
     }
   },
   "files": [
     "src",
+    "examples/shipping",
     "RELEASES.json",
     "docs/*.pdf",
     "docs/*.docx",
@@ -124,7 +133,38 @@
     "dev/verify-swift-inheritance.mjs",
     "test/fixtures/swift-inheritance-cases.mjs",
     "test/fixtures/swift-regexp-cases.mjs",
-    "docs/logo-readme.png"
+    "docs/logo-readme.png",
+    "docs/microgulp-ready.png",
+    "dev/verify-portable-scalar.mjs",
+    "dev/verify-portable-arrays.mjs",
+    "dev/verify-portable-mutable.mjs",
+    "dev/verify-portable-class.mjs",
+    "dev/verify-portable-class-write.mjs",
+    "dev/verify-portable-class-inheritance.mjs",
+    "dev/verify-portable-override.mjs",
+    "dev/verify-portable-closure2.mjs",
+    "dev/verify-portable-closure3.mjs",
+    "dev/verify-portable-copy.mjs",
+    "dev/verify-portable-mapset.mjs",
+    "dev/verify-portable-iterators.mjs",
+    "test/fixtures/portable-iterator-cases.mjs",
+    "test/fixtures/portable-mapset.mjs",
+    "dev/verify-portable-concat-effects.mjs",
+    "dev/verify-language-filter.mjs",
+    "dev/verify-language-vary.mjs",
+    "test/fixtures/portable-scalar-cases.mjs",
+    "dev/verify-portable-mixed-keys.mjs",
+    "test/fixtures/portable-mixed-keys.mjs",
+    "dev/verify-portable-object-iterators.mjs",
+    "test/fixtures/portable-object-iterators.mjs",
+    "dev/verify-portable-prototypes.mjs",
+    "test/fixtures/portable-prototypes.mjs",
+    "dev/verify-portable-reflect.mjs",
+    "test/fixtures/portable-reflect.mjs",
+    "dev/verify-portable-parameters.mjs",
+    "test/fixtures/portable-parameters.mjs",
+    "dev/verify-portable-native-bridges.mjs",
+    "test/fixtures/portable-native-bridges.mjs"
   ],
   "scripts": {
     "project:init": "node dev/project-init.mjs",
@@ -160,6 +200,8 @@
     "verify:types": "node dev/verify-types.mjs",
     "verify:swift-go": "node dev/verify-swift-go.mjs",
     "verify:rust-corrections": "node dev/verify-rust-corrections.mjs",
+    "example:shipping": "node examples/shipping/generate.mjs",
+    "verify:shipping": "node examples/shipping/verify.mjs",
     "verify:targets": "node dev/verify-targets.mjs",
     "verify:swift-scalar": "node dev/verify-swift-scalar.mjs",
     "verify:swift-collections": "node dev/verify-swift-collections.mjs",
@@ -168,7 +210,10 @@
     "verify:docs-examples": "node dev/verify-doc-examples.mjs",
     "docs:diff": "python dev/docs-diff.py",
     "docs:accept": "python dev/docs-diff.py --accept",
-    "verify:docs-locales": "python dev/verify-doc-locales.py"
+    "verify:docs-locales": "python dev/verify-doc-locales.py",
+    "verify:portable-scalar": "node dev/verify-portable-scalar.mjs && node dev/verify-portable-arrays.mjs && node dev/verify-portable-mutable.mjs && node dev/verify-portable-class.mjs && node dev/verify-portable-class-write.mjs && node dev/verify-portable-class-inheritance.mjs && node dev/verify-portable-override.mjs && node dev/verify-portable-closure2.mjs && node dev/verify-portable-closure3.mjs && node dev/verify-portable-copy.mjs && node dev/verify-portable-concat-effects.mjs && node dev/verify-portable-mapset.mjs && node dev/verify-portable-iterators.mjs && node dev/verify-portable-mixed-keys.mjs && node dev/verify-portable-object-iterators.mjs && node dev/verify-portable-prototypes.mjs && node dev/verify-portable-reflect.mjs && node dev/verify-portable-parameters.mjs && node dev/verify-portable-native-bridges.mjs",
+    "verify:language-filter": "node dev/verify-language-filter.mjs",
+    "verify:language-vary": "node dev/verify-language-vary.mjs"
   },
   "engines": {
     "node": ">=20"
@@ -176,15 +221,15 @@
   "devDependencies": {
     "gulp": "5.0.1",
     "gulp-mu-gulp-api": "0.3.12",
-    "gulp-mu-vary": "0.2.0",
-    "typescript": "7.1.2"
+    "gulp-mu-vary": "0.2.0"
   },
   "microgulp": {
     "ready": true,
     "gulpfile": "gulpfile.mjs"
   },
   "dependencies": {
-    "acorn": "8.19.2"
+    "acorn": "8.19.2",
+    "typescript": "7.1.2"
   },
   "license": "MIT",
   "releaseMetadata": {
@@ -193,5 +238,8 @@
     "compatibility": "COMPATIBILITY.json",
     "guide": "RELEASE-NOTES.md"
   },
-  "types": "./src/index.d.mts"
+  "types": "./src/index.d.mts",
+  "bin": {
+    "mu-js2xxl": "./src/compiler/cli.mjs"
+  }
 }

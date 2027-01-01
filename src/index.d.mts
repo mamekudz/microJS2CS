@@ -1,5 +1,5 @@
-/** Supported output targets. Swift has a bounded value/collection profile; Kotlin/Python/Go are host bindings. */
-export type Target = 'cs' | 'cpp' | 'rust' | 'wasm' | 'java' | 'swift';
+/** Supported output targets. Direct Kotlin/Python/Go currently implement the pure scalar profile. */
+export type Target = 'cs' | 'cpp' | 'rust' | 'wasm' | 'java' | 'swift' | 'kotlin' | 'python' | 'go';
 export interface SourceMapping {
     generatedStart: number; generatedEnd: number; originalStart: number; originalEnd: number;
     line: number; column: number;
