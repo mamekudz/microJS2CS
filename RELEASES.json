@@ -2,6 +2,18 @@
   "releases": [
     {
       "main": 1,
+      "minor": 2,
+      "revision": 0,
+      "date": "2027-01-01 16:05",
+      "beta": false,
+      "info": [
+        "Support compound bitwise and shift assignments to typed properties in C# and C++ with single receiver evaluation.<context=\"release info\"/>",
+        "Use explicit parameter signatures for qualified calls and import integer parameter types in the optional compatibility check.<context=\"release info\"/>",
+        "Support compound bitwise and shift writes through dynamic numeric fields, array and list indices, and dictionary keys in C# and C++.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 1,
       "minor": 1,
       "revision": 0,
       "date": "2027-01-01 15:30",

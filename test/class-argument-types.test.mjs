@@ -16,4 +16,12 @@ for (const target of ['cs', 'cpp']) {
         });
         assert.doesNotMatch(code, /CheckedInt32|checked_int32/);
     });
+    test(`${target}: foreign integer arguments require the matching receiver path`, () => {
+        const code = ConvertMethodSource('Run', 'function(/*#Other*/a,/*#Other*/b,/*#double*/x){a.Change(x+1);b.Change(x+1);}', {
+            target, className: 'Own', referenceTypes: ['Other'],
+            methodSignatures: {'a.Change': {returnType:'void', parameters:[{name:'value',type:'int'}]}}
+        });
+        assert.equal(code.match(/CheckedInt32|checked_int32/g)?.length, 1);
+        assert.match(code, /a(?:\.|->)Change\((MuJs\.Runtime\.CheckedInt32|mu_js::checked_int32)/);
+    });
 }

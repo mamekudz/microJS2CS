@@ -2,7 +2,70 @@
 
 # Numerische Korrekturen und native Abnahme
 
-## Version 0.5.3: Bitzuweisungen und berechnete Indizes
+## Bit- und Shift-Zuweisungen auf Eigenschaften ab 1.2.0
+
+`ConvertMethodSource` und `ConvertClass` unterstützen in C# und C++ die Operatoren
+`&=`, `|=`, `^=`, `<<=`, `>>=` und `>>>=` auf Eigenschaften vom Typ `int` oder
+`double`. Im Beispiel ergibt ein Ausgangswert von 5 mit der Maske 2 den Wert 7.
+
+```js
+import { ConvertMethodSource } from "gulp-mu-js2xxl";
+const source = "function(/*#int*/mask)/*#int*/{return this.flags |= mask;}";
+for (const target of ["cs", "cpp"]) {
+    console.log(ConvertMethodSource("Enable", source, {
+        target, className: "Bits", types: { flags: "int" }
+    }));
+}
+```
+
+Der Name kann auch als festes Stringliteral wie `this["flags"]` angegeben werden.
+Neben Instanz- und statischen Mitgliedern werden bekannte Referenzempfänger
+unterstützt. Der erzeugte Code wertet den Empfänger einmal aus, liest den alten
+Wert, wertet die rechte Seite einmal aus und schreibt das Ergebnis einmal.
+Der Ausdruck liefert den berechneten Wert auch dann, wenn der Setter ihn beim
+Speichern verändert. Die geprüfte `int`-Grenze gilt weiterhin, auch bei `>>>=`.
+
+### Dynamische Schlüssel und Indizes
+
+```js
+// Mit ConvertMethodSource und denselben Zieloptionen wie oben
+const apply = "function(/*#string*/key)/*#int*/{return this[key] ^= 3;}";
+const shift = "function(/*#int[]*/a,/*#int*/i)/*#int*/{return a[i++] <<= 1;}";
+for (const target of ["cs", "cpp"]) {
+    console.log(ConvertMethodSource("Apply", apply, {
+        target, className: "Bits", types: { flags: "int", mask: "int" }
+    }));
+    console.log(ConvertMethodSource("Shift", shift, { target }));
+}
+```
+
+- Für `this[key]` wählt ein typisierter String zur Laufzeit ein bekanntes
+  numerisches Feld aus. Bei `ConvertMethodSource` beschreiben die einfachen
+  Namen in `types` die verfügbaren Felder. Bei `ConvertClass` begrenzen die
+  Felddeklarationen die Auswahl. Für fremde Referenzen sind qualifizierte
+  Einträge wie `"obj.flags": "int"` möglich. Ein unbekannter Name löst vor
+  Auswertung der rechten Seite eine Ausnahme aus.
+- Arrays, verschachtelte Arrays und `List<T>` verwenden geprüfte int32-Indizes.
+  In C# sind zusätzlich Rechteckarrays mit zwei Indizes möglich. Der Zugriff
+  bleibt an die Grenzen der vorhandenen Sammlung gebunden. C++ benötigt die
+  gemeinsamen Collection-Handles der Runtime.
+- `Dictionary<K,V>` unterstützt Schlüssel vom Typ `string`, `int` oder
+  `double` und wie die anderen Ziele Werte vom Typ `int` oder `double`.
+  Fehlende Einträge zählen für die Bitoperation als 0 und entstehen erst beim
+  Schreiben. Schlüssel werden gemäß ihrem nativen Typ verglichen.
+- Die Zuweisung hält die ursprüngliche Sammlung und den Schlüssel fest.
+  Bei `a[i++] ^= (a[0] = 3)` mit `a = [5, 8]` und `i = 0` ist anschließend
+  `a[0] = 6` und `i = 1`.
+
+Ungeeignete Zieltypen bleiben ausgeschlossen (`UNSUPPORTED_BITWISE_ASSIGNMENT_TARGET`
+oder `UNSUPPORTED_SHIFT_ASSIGNMENT_TARGET`). Für Argumenttypen fremder Methoden
+akzeptiert `methodSignatures` den genauen Aufrufpfad wie `Service.View.Enable`.
+Ein kurzer Methodenname betrifft weiterhin nur die eigene Klasse.
+
+`npm run verify:numeric-native` prüft unter anderem die Reihenfolge von
+Empfänger, Getter, rechter Seite und Setter im Vergleich mit JavaScript.
+
+## Historischer Stand 0.5.3: Bitzuweisungen und berechnete Indizes
 
 Stand 25.12.2026. `ConvertMethodSource` und der darauf aufbauende Klassenexport
 übersetzen `&=`, `|=` und `^=` für ausdrücklich als `double` oder `int` deklarierte
@@ -46,7 +109,7 @@ Weitere Typ-/Plattformanpassungen sind weiterhin nötig. Keine Apple-Clang-,
 Unity-/IL2CPP-, vollständige Spiel- oder Performanceabnahme. Clang ist lokal nicht
 installiert. Die veröffentlichten 0.5.2-Archive enthalten diese Korrekturen nicht.
 
-## Version 0.5.2: Shift-Zuweisungen (25.12.2026)
+## Historischer Stand 0.5.2: Shift-Zuweisungen (25.12.2026)
 
 `ConvertMethodSource` und `ConvertClass` übersetzen `<<=`, `>>=` und `>>>=` für explizit als `double` oder `int` typisierte Bezeichner. Die bisherige Ausgabe `n >>= 1.0` war in C# und C++ ungültig. Jetzt werden alter linker Wert und danach die rechte Seite genau einmal zwischengespeichert; ToInt32/ToUint32 und die Schiebebreite modulo 32 bleiben wie bei den binären Shift-Operatoren. Die Zuweisung liefert den gespeicherten Wert zurück. `int`-Speicherung bleibt geprüft: ein unsigned Ergebnis über 2147483647 führt zur Bereichsausnahme.
 

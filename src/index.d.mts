@@ -41,6 +41,7 @@ export interface ConvertOptions {
     static?: boolean; className?: string; usings?: string[];
     sourceMap?: GeneratedSourceMapping[]; legacyTypeComments?: string[];
     libraries?: Record<string, {methods?: Record<string, {body: {source: string}}>}>; targetMethods?: Record<string, string>;
+    /** Bare names describe own methods. Use an exact dotted callee path for foreign calls. */
     methodSignatures?: Record<string, MethodSignature>;
     staticMembers?: string[]; instanceMethods?: string[]; staticTypes?: string[];
     referenceCompatibility?: boolean; referenceTypes?: string[] | Record<string, string>;

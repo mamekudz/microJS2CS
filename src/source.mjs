@@ -188,6 +188,96 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
         do { name = "muShiftTemporary" + temporaryId++; } while (source.includes(name));
         return name;
     };
+    const KnownType = n => GetType(n) || metadata.types[source.slice(n.start, n.end)] ||
+        (n.type === "CallExpression" && n.callee.type === "MemberExpression" &&
+            (_context.methodSignatures?.[source.slice(n.callee.start, n.callee.end)] ??
+            (n.callee.object.type === "ThisExpression" && _context.methodSignatures?.[MemberName(n.callee)]))?.returnType) || "";
+    const Checked = value => (cpp ? "mu_js::checked_int32(" : "MuJs.Runtime.CheckedInt32(") + value + ")";
+    // Snapshot handles and keys, never native element references across the RHS.
+    const NumericTarget = (left, bitwise) => {
+        const reject = () => Fail(bitwise ? "UNSUPPORTED_BITWISE_ASSIGNMENT_TARGET" : "UNSUPPORTED_SHIFT_ASSIGNMENT_TARGET", source.slice(left.start, left.end));
+        const numeric = t => t === "double" || t === "int";
+        let setup = "";
+        const save = (expression, storage) => {
+            const id = Temporary();
+            setup += (storage ? TargetType(storage) : cpp ? "auto" : "var") + " " + id + " = " + expression + "; ";
+            return id;
+        };
+        const single = (type, target, read = target) => {
+            if (!numeric(type)) reject();
+            return { type, setup, target, read, write: value => target + " = " + value + ";" };
+        };
+        if (left.type === "Identifier") return single(GetType(left), Expr(left));
+        if (left.type !== "MemberExpression" || Before(left)?.startsWith("(")) reject();
+        const object = left.object;
+        const receiverType = KnownType(object);
+        if (left.computed) {
+            const rect = object.type === "MemberExpression" && object.computed && KnownType(object.object).endsWith("[,]");
+            const list = /^List<(.+)>$/.exec(receiverType);
+            const dict = /^Dictionary<([^,]+),\s*(.+)>$/.exec(receiverType);
+            if (rect || list || dict || receiverType.endsWith("[]")) {
+                if (cpp && (rect || !CppReferenceCollection(receiverType, _context))) reject();
+                const receiver = save(Expr(rect ? object.object : object));
+                const index = key => {
+                    if (["string", "bool"].includes(KnownType(key)) || (key.type === "Literal" && typeof key.value !== "number")) reject();
+                    return save(Index(key));
+                };
+                if (rect) {
+                    const row = index(object.property), column = index(left.property);
+                    return single(KnownType(object.object).slice(0, -3), receiver + "[" + row + ", " + column + "]");
+                }
+                if (!dict) return single(list ? list[1] : receiverType.slice(0, -2), receiver + "[" + index(left.property) + "]");
+                const keyType = dict[1].trim(), actual = KnownType(left.property);
+                if (!["int", "double", "string"].includes(keyType) || (actual && actual !== keyType &&
+                    !(numeric(keyType) && numeric(actual)))) reject();
+                const key = keyType === "int" ? index(left.property) : save(Expr(left.property, keyType), keyType);
+                const target = receiver + "[" + key + "]";
+                // A missing value coerces to zero. Do not insert before the RHS.
+                return single(dict[2], target, receiver + (cpp ? ".contains(" : ".ContainsKey(") + key + ") ? " + target + " : 0");
+            }
+        }
+        const own = object.type === "ThisExpression";
+        const classAccess = object.type === "Identifier" && (object.name === _context.className || _context.staticTypes?.includes(object.name));
+        let receiver;
+        if (!own && !classAccess) {
+            const reference = receiverType === _context.className || _context.cppTypes?.[receiverType]?.endsWith("*") ||
+                (Array.isArray(_context.referenceTypes) && _context.referenceTypes.includes(receiverType));
+            if (!receiverType || !reference) reject();
+            receiver = save(Expr(object));
+        }
+        const field = name => {
+            if (_context.instanceMethods?.includes(name)) reject();
+            if (receiver) return receiver + (cpp ? "->" : ".") + Name(name);
+            const isStatic = classAccess || _context.staticMembers?.includes(name);
+            const owner = classAccess ? Name(object.name) : isStatic ? _context.className : "this";
+            if (!owner || (!isStatic && _context.static)) reject();
+            return owner + (cpp ? isStatic ? "::" : "->" : ".") + Name(name);
+        };
+        if (typeof MemberName(left) === "string") return single(GetType(left), field(MemberName(left)));
+        if (!left.computed || KnownType(left.property) !== "string") reject();
+        // Dispatch only over declared numeric names. Qualified entries override short names.
+        const prefix = source.slice(object.start, object.end) + ".";
+        const fields = new Map();
+        for (const [path, type] of Object.entries(metadata.types)) {
+            const qualified = path.startsWith(prefix);
+            const name = qualified ? path.slice(prefix.length) : path;
+            if (!/^[A-Za-z_]\w*$/.test(name) || _context.instanceMethods?.includes(name)) continue;
+            if (!qualified && !own && receiverType !== _context.className && object.name !== _context.className) continue;
+            if (!qualified && _context.nativeFieldNames && !_context.nativeFieldNames.has(name)) continue;
+            if (!qualified && Boolean(_context.staticMembers?.includes(name)) !== Boolean(classAccess || (own && _context.static))) continue;
+            if (qualified || !fields.has(name)) fields.set(name, type);
+        }
+        const key = save(Expr(left.property), "string");
+        const choices = [...fields].filter(([, type]) => numeric(type)).map(([name, type]) =>
+            ({ test: key + " == " + StringLiteral(name), target: field(name), type }));
+        if (!choices.length) reject();
+        const type = choices.every(c => c.type === "int") ? "int" : "double";
+        const error = cpp ? 'throw std::out_of_range("Unknown numeric property")' : 'throw new System.Collections.Generic.KeyNotFoundException()';
+        const read = choices.map(c => c.test + " ? (double)" + c.target + " : ").join("") + error;
+        const write = value => choices.map(c => "if (" + c.test + ") " + c.target + " = " +
+            (c.type === "int" && type === "double" ? Checked(value) : value) + ";").join(" else ");
+        return { type, setup, read, write };
+    };
     const Shift = (op, left, right) => {
         if (op === ">>>") return (cpp ? "mu_js::unsigned_shift({" : "MuJs.Runtime.UnsignedShift(") + "(double)(" + left + "), (double)(" + right + ")" + (cpp ? "})" : ")");
         const convert = cpp ? "mu_js::to_int32" : "MuJs.Runtime.ToInt32";
@@ -272,10 +362,12 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
                     } else callee = object + "." + mapped;
                 }
             }
-            // Only use signatures of this class, never a similarly named foreign method.
+            // Foreign calls require an exact path. A bare method name only describes this class.
             const ownMethod = n.callee.type === "MemberExpression" && !n.callee.computed &&
                 (n.callee.object.type === "ThisExpression" || n.callee.object.name === _context.className);
-            const signature = ownMethod ? _context.methodSignatures?.[MemberName(n.callee)] : null;
+            const qualified = n.callee.type === "MemberExpression" && !n.callee.computed
+                ? _context.methodSignatures?.[source.slice(n.callee.start, n.callee.end)] : null;
+            const signature = qualified ?? (ownMethod ? _context.methodSignatures?.[MemberName(n.callee)] : null);
             return Cast((callee ?? Expr(n.callee, "", "call")) + "(" + n.arguments.map((a, i) => Expr(a, callee?.startsWith("std::") || callee?.startsWith("System.Math.") || callee?.startsWith("MuJs.Runtime.") || callee?.startsWith("mu_js::") ? "double" : signature?.parameters[i]?.type ?? "")).join(", ") + ")");
         }
         case "NewExpression": {
@@ -301,18 +393,22 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
         }
         case "AssignmentExpression": {
             if (["<<=", ">>=", ">>>=", "&=", "|=", "^="].includes(n.operator)) {
-                const type = GetType(n.left);
                 const bitwise = ["&=", "|=", "^="].includes(n.operator);
-                // Properties/indexers can invoke user code or invalidate a saved
-                // native reference. Reject until their reference contract exists.
-                if (n.left.type !== "Identifier" || !["double", "int"].includes(type)) Fail(bitwise ? "UNSUPPORTED_BITWISE_ASSIGNMENT_TARGET" : "UNSUPPORTED_SHIFT_ASSIGNMENT_TARGET", source.slice(n.left.start, n.left.end));
+                const { type, setup, target, read, write } = NumericTarget(n.left, bitwise);
                 const old = Temporary(), right = Temporary();
                 let value = (bitwise ? Bitwise : Shift)(n.operator.slice(0, -1), old, right);
-                if (type === "int") value = (cpp ? "mu_js::checked_int32(" : "MuJs.Runtime.CheckedInt32(") + value + ")";
+                if (type === "int") value = Checked(value);
                 // JS reads the old value before evaluating the RHS, including
                 // when the RHS reassigns this same variable. Evaluate it once.
-                const body = "double " + old + " = " + Expr(n.left) + "; double " + right + " = " + Expr(n.right) + "; return " + Expr(n.left) + " = " + value + ";";
-                return cpp ? "([&]() -> " + TargetType(type) + " { " + body + " }())" : "((System.Func<" + type + ">)(() => { " + body + " }))()";
+                const rhs = Expr(n.right);
+                let body = setup + "double " + old + " = " + read + "; double " + right + " = " + (cpp ? "static_cast<double>(" + rhs + ")" : rhs) + "; ";
+                if (n.left.type === "MemberExpression") {
+                    // A C++ proxy assignment may return void or expose a transformed value.
+                    const assigned = Temporary();
+                    body += TargetType(type) + " " + assigned + " = " + value + "; " + write(assigned) + " return " + assigned + ";";
+                } else body += "return " + target + " = " + value + ";";
+                const expression = cpp ? "([&]() -> " + TargetType(type) + " { " + body + " }())" : "((System.Func<" + type + ">)(() => { " + body + " }))()";
+                return type === "double" && expected === "int" ? Checked(expression) : expression;
             }
             if (cpp && n.operator !== "=" && CppReferenceCollection(GetType(n.left), _context)) Fail("UNSUPPORTED_COLLECTION_OPERATOR", n.operator);
             const marker = Before(n.right);
