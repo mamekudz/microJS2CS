@@ -3,7 +3,7 @@ export { PACKAGE_MIME_TYPE, IsEncryptedPackage, InspectPackage, DecryptBytes, Im
 
 /** Accept a URL, Response, Blob/File or bytes. Plaintext is opt-in. No persistence. */
 export async function LoadBytes(_source, { policy = "encrypted", key, resolveKey, expected,
-    maxBytes, signal, fetchOptions = {} } = {}) {
+    maxBytes, expectedSha256, signal, fetchOptions = {} } = {}) {
     if (!["encrypted", "allow-plaintext"].includes(policy)) throw new PackageError("INVALID_POLICY");
     const limit = ByteLimit(maxBytes);
     const packageLimit = limit + 60 + 4096 + 16;
@@ -55,6 +55,11 @@ export async function LoadBytes(_source, { policy = "encrypted", key, resolveKey
         bytes = input.slice();
     }
     signal?.throwIfAborted();
+    if (expectedSha256 !== undefined) {
+        const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+        const hex = Array.from(digest, b => b.toString(16).padStart(2, "0")).join("");
+        if (hex !== expectedSha256) throw new PackageError("DIGEST_MISMATCH");
+    }
     if (!IsEncryptedPackage(bytes)) {
         if (policy !== "allow-plaintext" || declaredEncrypted) throw new PackageError("ENCRYPTED_PACKAGE_REQUIRED");
         if (bytes.length > limit) throw new PackageError("SIZE_LIMIT");

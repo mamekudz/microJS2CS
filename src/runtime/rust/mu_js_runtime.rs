@@ -245,7 +245,7 @@ Value::Sequence(v)=>out.push(Rc::as_ptr(v) as usize),Value::Dictionary(v)=>out.p
                 match source {Value::Sequence(s)=>{let item=s.borrow().values.get(i.index).cloned();let position=i.index;i.index+=1;if item.is_none(){i.done=true;}item.map(|v|{let v=if matches!(v,Value::Hole){Value::Undefined}else{v};match i.mode{1=>number(position as f64),3=>sequence("value[]",vec![number(position as f64),v]),_=>v}})},Value::Ordered(c)=>{let c=c.borrow();while i.index<c.entries.len(){let slot=i.index;i.index+=1;if let Some((k,v))=&c.entries[slot]{return Some(match i.mode{1=>k.clone(),2=>v.clone(),3=>sequence("value[]",vec![k.clone(),v.clone()]),_=>if c.set{v.clone()}else{sequence("value[]",vec![k.clone(),v.clone()])}});}}i.done=true;None},_=>panic!("Expected iterable")}
             }else{panic!("Expected iterator")}
         }
-        pub fn at(&self,index:Value)->Value{self.require_sequence();let index=index.number();let n=if index.is_nan(){0.0}else{index.trunc()};let len=self.length().number();let n=if n<0.0{len+n}else{n};if n<0.0||n>=len{return Value::Undefined;}self.pattern_index(n as usize)}
+        pub fn at(&self,index:Value)->Value{self.require_sequence();let n=integer_position(&index);let len=self.length().number();let n=if n<0.0{len+n}else{n};if n<0.0||n>=len{return Value::Undefined;}self.pattern_index(n as usize)}
         pub fn every(&self,mut callback:impl FnMut(Value,Value,Value)->Value)->Value {Value::Bool(!self.select(true,|v,i,a|Value::Bool(!callback(v,i,a).boolean())).boolean())}
         pub fn reduce(&self,initial:Option<Value>,mut callback:impl FnMut(Value,Value,Value,Value)->Value)->Value {
             self.require_sequence();let count=index(&self.length());let mut start=0;
@@ -272,9 +272,15 @@ Value::Sequence(v)=>out.push(Rc::as_ptr(v) as usize),Value::Dictionary(v)=>out.p
         }
         pub fn includes(&self,item:&Value,from:Value)->Value {
             if matches!(self,Value::Text(_)){return self.string_method("includes",vec![item.clone(),from]);}
-            let values=self.spread();let len=values.len();let n=from.number();
-            let start=if n.is_nan(){0}else if n>=0.0{n.trunc().min(len as f64) as usize}else{(len as f64+n.trunc()).max(0.0) as usize};
-            Value::Bool(values.iter().skip(start).any(|v|v.same(item)||matches!((v,item),(Value::Number(a),Value::Number(b)) if a.is_nan()&&b.is_nan())))
+            let Value::Sequence(s)=self else{panic!("Expected sequence")};
+            let s=s.borrow();
+            if s.values.is_empty(){return Value::Bool(false);}
+            let start=relative_index(&from,s.values.len(),0);
+            // includes reads holes as undefined, whereas indexOf skips holes.
+            Value::Bool(s.values[start..].iter().any(|v|match v {
+                Value::Hole=>matches!(item,Value::Undefined),
+                _=>same_value_zero(v,item)
+            }))
         }
         pub fn map(&self,kind:&str,mut callback:impl FnMut(Value,Value,Value)->Value)->Value {
             self.require_sequence();let len=index(&self.length());let mut output=Vec::with_capacity(len);let element=element_type(kind);
@@ -335,7 +341,7 @@ Value::Sequence(v)=>out.push(Rc::as_ptr(v) as usize),Value::Dictionary(v)=>out.p
             Value::Ordered(_)=>self.collection_method(key),
             Value::Iterator(_)=>{if key.string()!="next"{return Value::Undefined;}let owner=self.clone();managed_function(vec![],Value::Undefined,false,vec![owner],|env,_,_|{let next=env.values[0].next_value();dictionary("Dictionary<string,value>",vec![(text(&[100,111,110,101]),Value::Bool(next.is_none())),(text(&[118,97,108,117,101]),next.unwrap_or(Value::Undefined))])})},
             Value::ManagedFunction(_)|Value::Function(_)|Value::DynamicFunction(_)|Value::BoundMethod(_,_)|Value::OwnMethod(_,_)=>{let name=key.string();let f=self.clone();if name=="call"{managed_function(vec![],Value::Undefined,false,vec![f],|env,_,mut args|{let f=&env.values[0];let receiver=if args.is_empty(){Value::Undefined}else{args.remove(0)};f.call_with(receiver,args)})}else{Value::Undefined}},
-            Value::Sequence(s)=>{if let Value::Text(name)=key{let name=String::from_utf16_lossy(name);if name=="length"{return self.length();}if ["keys","entries","values","includes","indexOf","slice","join","at","splice","fill","unshift","reverse","find","findIndex","some","every","filter","map","forEach"].contains(&name.as_str()){return managed_function(vec![],Value::Undefined,false,vec![self.clone(),key.clone()],|env,_,args|{let owner=&env.values[0];match env.values[1].string().as_str(){"keys"=>owner.iterator(1),"entries"=>owner.iterator(3),"values"=>owner.iterator(2),"includes"=>owner.includes(&arg(&args,0),arg(&args,1)),"indexOf"=>owner.index_of(&arg(&args,0)),"slice"=>owner.slice_values(arg(&args,0),arg(&args,1)),"join"=>owner.join(arg(&args,0)),"at"=>owner.at(arg(&args,0)),"splice"=>owner.splice_values(args),"unshift"=>owner.unshift_all(args),"reverse"=>owner.reverse(),
+            Value::Sequence(s)=>{if let Value::Text(name)=key{let name=String::from_utf16_lossy(name);if name=="length"{return self.length();}if ["keys","entries","values","includes","indexOf","slice","join","at","splice","fill","unshift","reverse","find","findIndex","some","every","filter","map","forEach"].contains(&name.as_str()){return managed_function(vec![],Value::Undefined,false,vec![self.clone(),key.clone()],|env,_,args|{let owner=&env.values[0];match env.values[1].string().as_str(){"keys"=>owner.iterator(1),"entries"=>owner.iterator(3),"values"=>owner.iterator(2),"includes"=>owner.includes(&arg(&args,0),arg(&args,1)),"indexOf"=>owner.index_of_from(&arg(&args,0),arg(&args,1)),"slice"=>owner.slice_values(arg(&args,0),arg(&args,1)),"join"=>owner.join(arg(&args,0)),"at"=>owner.at(arg(&args,0)),"splice"=>owner.splice_values(args),"unshift"=>owner.unshift_all(args),"reverse"=>owner.reverse(),
                     "find"|"findIndex"|"some"|"every"|"filter"|"map"|"forEach"=>{
                         let callback=arg(&args,0);let this_arg=arg(&args,1);
                         assert!(matches!(callback,Value::ManagedFunction(_)|Value::Function(_)|Value::DynamicFunction(_)|Value::BoundMethod(_,_)|Value::OwnMethod(_,_)),"Not callable");
@@ -378,7 +384,16 @@ Value::Sequence(v)=>out.push(Rc::as_ptr(v) as usize),Value::Dictionary(v)=>out.p
         pub fn clear(&self){match self{Self::WeakMap(node)=>node.borrow_mut().entries.clear(),Value::Sequence(s)=>{let mut s=s.borrow_mut();assert!(!s.typed,"Fixed typed array length");s.values.clear()},Value::Dictionary(d)=>d.borrow_mut().entries.clear(),_=>panic!("Null clear")}}
         pub fn push(&self,value:Value)->Value {match self{Value::Sequence(s)=>{let mut s=s.borrow_mut();assert!(!s.typed,"Fixed typed array length");let value=convert(value,&s.element);s.values.push(value);number(s.values.len() as f64)},_=>panic!("Null push")}}
         pub fn pop(&self,front:bool)->Value {match self{Value::Sequence(s)=>{let mut s=s.borrow_mut();assert!(!s.typed,"Fixed typed array length");if s.values.is_empty(){assert!(s.element=="value","Empty collection");return Value::Undefined;}let v=if front{s.values.remove(0)}else{s.values.pop().unwrap()};if matches!(v,Value::Hole){Value::Undefined}else{v}},_=>panic!("Null pop")}}
-        pub fn index_of(&self,value:&Value)->Value{if matches!(self,Value::Text(_)){return self.string_method("indexOf",vec![value.clone()]);}match self{Value::Sequence(s)=>number(s.borrow().values.iter().position(|v|v.same(value)).map(|i|i as f64).unwrap_or(-1.0)),_=>panic!("Expected list")}}
+        pub fn index_of(&self,value:&Value)->Value{self.index_of_from(value,Value::Undefined)}
+        pub fn index_of_from(&self,value:&Value,from:Value)->Value{
+            if matches!(self,Value::Text(_)){return self.string_method("indexOf",vec![value.clone(),from]);}
+            let Value::Sequence(s)=self else{panic!("Expected list")};
+            let s=s.borrow();
+            if s.values.is_empty(){return number(-1.0);}
+            let start=relative_index(&from,s.values.len(),0);
+            let found=s.values[start..].iter().position(|v|!matches!(v,Value::Hole)&&v.same(value));
+            number(found.map(|i|(start+i) as f64).unwrap_or(-1.0))
+        }
         pub fn remove_at(&self,key:&Value){match self{Value::Sequence(s)=>{let mut s=s.borrow_mut();assert!(!s.typed,"Fixed typed array length");s.values.remove(index(key));},_=>panic!("Expected list")}}
     }
     // Own data properties of typed dictionaries only; no getters or proxies.
@@ -462,7 +477,16 @@ Value::Sequence(v)=>out.push(Rc::as_ptr(v) as usize),Value::Dictionary(v)=>out.p
     pub fn js_string(value:&Value)->Value{match value{Value::Text(_)=>value.clone(),Value::BigInt(n)=>text(&n.to_string().encode_utf16().collect::<Vec<_>>()),Value::Number(n)=>text(&number_string(*n).encode_utf16().collect::<Vec<_>>()),Value::Bool(b)=>text(&if *b{"true"}else{"false"}.encode_utf16().collect::<Vec<_>>()),Value::Null=>text(&[110,117,108,108]),Value::Undefined=>text(&[117,110,100,101,102,105,110,101,100]),Value::Sequence(_)=>value.join(Value::Undefined),_=>panic!("Object string coercion requires an explicit host contract")}}
     pub fn number_test(name:&str,value:&Value)->Value{let n=if let Value::Number(n)=value{*n}else{return Value::Bool(false)};Value::Bool(match name{"isFinite"=>n.is_finite(),"isNaN"=>n.is_nan(),"isInteger"=>n.is_finite()&&n.trunc()==n,"isSafeInteger"=>n.is_finite()&&n.trunc()==n&&n.abs()<=9007199254740991.0,_=>false})}
     pub fn js_typeof(value:&Value)->Value{text(&match value{Value::Undefined=>"undefined",Value::BigInt(_)=>"bigint",Value::Number(_)=>"number",Value::Bool(_)=>"boolean",Value::Text(_)=>"string",Value::ManagedFunction(_)|Value::Function(_)|Value::DynamicFunction(_)|Value::BoundMethod(_,_)|Value::OwnMethod(_,_)=>"function",_=>"object"}.encode_utf16().collect::<Vec<_>>())}
-    fn relative_index(value:&Value,len:usize,default:usize)->usize{if matches!(value,Value::Undefined){return default;}let n=js_number(value);if n.is_nan(){0}else if n<0.0{(len as f64+n.trunc()).max(0.0) as usize}else{n.trunc().min(len as f64) as usize}}
+    fn integer_position(value:&Value)->f64{
+        assert!(!matches!(value,Value::BigInt(_)),"Cannot convert BigInt to a numeric position");
+        let n=js_number(value);
+        if n.is_nan(){0.0}else{n.trunc()}
+    }
+    fn relative_index(value:&Value,len:usize,default:usize)->usize{
+        if matches!(value,Value::Undefined){return default;}
+        let n=integer_position(value);
+        if n<0.0{(len as f64+n).max(0.0) as usize}else{n.min(len as f64) as usize}
+    }
     fn arg(args:&[Value],i:usize)->Value{args.get(i).cloned().unwrap_or(Value::Undefined)}
     impl Value{
         pub fn string_method(&self,name:&str,args:Vec<Value>)->Value{

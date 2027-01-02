@@ -250,6 +250,54 @@ The application grants network access. configure stays local. connect sends sync
 
 Load CSS, images and WOFF fonts individually with loadResource. For uploads, the host passes a stream to MuUpload::fromStream and selects the file with selectFiles. A filename alone cannot open a local file.
 
+### From JavaScript to a WASM website
+
+Save both examples in order in demo.mjs. Use Node.js 20 or later, Rust with edition 2024 and the wasm32-unknown-unknown target. Only build trusted sources. The first part doubles 3.5 and prints 7.
+
+```js
+import { BuildWasm } from "gulp-mu-js2xxl/wasm";
+
+const source = "function(/*#double*/x)/*#double*/{return 2*x;}";
+const { bytes } = await BuildWasm({
+  runtime: false, options: { rustCompatibility: false },
+  methods: [{ name: "Twice", source }],
+  requiredExports: ["mu_Twice"]
+});
+const { instance } = await WebAssembly.instantiate(bytes);
+console.log(instance.exports.mu_Twice(3.5)); // 7
+```
+
+#### Using existing Rust code
+
+BuildWasm converts methods and classes. If your build already produces complete Rust source, pass it to CompileWasm. InspectWasm checks existing bytes. Imports are disabled by default. Restrict exports with allowedExports and test signatures by calling the functions.
+
+#### Packaging and loading files
+
+```js
+import { PackageSite } from "gulp-mu-js2xxl/site";
+
+const html = `<!doctype html><body><script type="module">
+const wasm = await fetch("./core.wasm");
+const mod = await WebAssembly.instantiateStreaming(wasm);
+document.body.append(String(mod.instance.exports.mu_Twice(3.5)));
+</script>`;
+await PackageSite({
+  project: "demo", version: "1.0.0", outputDir: "demo-release",
+  access: "public-anonymous", compression: "auto",
+  chunkBytes: 1024 * 1024,
+  files: [
+    { name: "index.html", bytes: new TextEncoder().encode(html) },
+    { name: "core.wasm", bytes }
+  ]
+});
+```
+
+Run node demo.mjs. The demo-release directory must not already exist. Serve it over localhost or HTTPS and open the start page. The service worker delivers the module and the browser displays 7.
+
+For large files use path instead of bytes. With auto, the packager applies gzip before encryption only when it reduces the size of a chunk. For a Range request the worker verifies only the chunks it needs.
+
+With public-anonymous the key is public. For access control use external and validate the session on the server before resolveKey receives the key. Allow plaintext only for separately validated user files.
+
 ### File packaging and browser loading
 
 File encryption is separate from conversion. The `/package`, `/node` and `/browser` entry points provide authenticated packaging and loading of arbitrary bytes, including WASM modules and assets. Plaintext user files can be accepted through an explicit loader policy. Encryption does not provide complete copy protection for code or assets used in a browser.

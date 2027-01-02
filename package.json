@@ -1,6 +1,6 @@
 {
   "name": "gulp-mu-js2xxl",
-  "version": "1.2.0",
+  "version": "1.5.0",
   "keywords": [
     "javascript",
     "csharp",
@@ -28,6 +28,18 @@
     ".": {
       "types": "./src/index.d.mts",
       "default": "./src/index.mjs"
+    },
+    "./site": {
+      "types": "./src/package/site.d.mts",
+      "default": "./src/package/site.mjs"
+    },
+    "./service-worker": {
+      "types": "./src/package/service-worker.d.mts",
+      "default": "./src/package/service-worker.mjs"
+    },
+    "./wasm": {
+      "types": "./src/wasm.d.mts",
+      "default": "./src/wasm.mjs"
     },
     "./package": {
       "types": "./src/package/index.d.mts",
@@ -83,6 +95,8 @@
     "test/fixtures/numeric-cases.mjs",
     "test/numeric-semantics.test.mjs",
     "dev/verify-rust-all.mjs",
+    "dev/verify-wasm-build.mjs",
+    "dev/verify-site-browser.mjs",
     "dev/verify-rust-wasm.mjs",
     "dev/verify-rust-collections.mjs",
     "dev/verify-rust-classes.mjs",
@@ -192,7 +206,9 @@
     "verify:rust-wasm": "node dev/verify-rust-wasm.mjs",
     "check:release": "node release-tools/check-package.mjs",
     "prepack": "npm run check:release",
+    "verify:wasm-build": "node dev/verify-wasm-build.mjs",
     "verify:rust-all": "node dev/verify-rust-all.mjs",
+    "verify:site-browser": "node dev/verify-site-browser.mjs",
     "verify:package-browser": "node dev/verify-package-browser.mjs",
     "verify:rust-language": "node dev/verify-rust-language.mjs",
     "verify:java": "node dev/verify-java.mjs",

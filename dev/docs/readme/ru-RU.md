@@ -250,6 +250,54 @@ Chromium поддерживает Flexbox, Grid, многоязычную вёр
 
 Загружайте CSS, изображения и шрифты WOFF по отдельности через loadResource. Для отправки файла приложение передаёт поток в MuUpload::fromStream и выбирает файл через selectFiles. Одного имени недостаточно для доступа к локальному файлу.
 
+### От JavaScript к сайту на WASM
+
+Сохраните оба примера по порядку в demo.mjs. Нужны Node.js 20 или новее, Rust редакции 2024 и целевая платформа wasm32-unknown-unknown. Используйте только проверенные исходники. Первая часть удваивает 3,5 и выводит 7.
+
+```js
+import { BuildWasm } from "gulp-mu-js2xxl/wasm";
+
+const source = "function(/*#double*/x)/*#double*/{return 2*x;}";
+const { bytes } = await BuildWasm({
+  runtime: false, options: { rustCompatibility: false },
+  methods: [{ name: "Twice", source }],
+  requiredExports: ["mu_Twice"]
+});
+const { instance } = await WebAssembly.instantiate(bytes);
+console.log(instance.exports.mu_Twice(3.5)); // 7
+```
+
+#### Готовый код Rust
+
+BuildWasm преобразует методы и классы. Если сборка уже создаёт полный исходный код Rust, передайте его в CompileWasm. InspectWasm проверяет готовые байты. По умолчанию импорт запрещён. Ограничьте экспорт через allowedExports и проверьте сигнатуры вызовами функций.
+
+#### Упаковка и загрузка файлов
+
+```js
+import { PackageSite } from "gulp-mu-js2xxl/site";
+
+const html = `<!doctype html><body><script type="module">
+const wasm = await fetch("./core.wasm");
+const mod = await WebAssembly.instantiateStreaming(wasm);
+document.body.append(String(mod.instance.exports.mu_Twice(3.5)));
+</script>`;
+await PackageSite({
+  project: "demo", version: "1.0.0", outputDir: "demo-release",
+  access: "public-anonymous", compression: "auto",
+  chunkBytes: 1024 * 1024,
+  files: [
+    { name: "index.html", bytes: new TextEncoder().encode(html) },
+    { name: "core.wasm", bytes }
+  ]
+});
+```
+
+Запустите node demo.mjs. Каталог demo-release должен быть новым. Откройте его стартовую страницу через localhost или HTTPS. Сервис-воркер передаст модуль, и браузер покажет 7.
+
+Для больших файлов используйте path вместо bytes. В режиме auto упаковщик применяет gzip перед шифрованием, только если размер блока уменьшается. При запросе Range воркер проверяет лишь нужные блоки.
+
+В режиме public-anonymous ключ общедоступен. Для контроля доступа выберите external и проверьте сеанс на сервере до передачи ключа в resolveKey. Разрешайте открытый формат только для отдельно проверенных файлов пользователя.
+
 ### Упаковка файлов и загрузчик браузера
 
 Шифрование и преобразование файлов — это отдельные API. Записи `/package`, `/node` и `/browser` позволяют аутентифицированную упаковку и загрузку произвольных байтов, таких как модули и ресурсы WASM. Незашифрованные пользовательские файлы можно разрешить с помощью явного правила загрузчика. Шифрование не обеспечивает полную защиту от копирования кода или ресурсов, используемых в браузере.

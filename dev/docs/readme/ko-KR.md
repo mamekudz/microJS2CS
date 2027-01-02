@@ -250,6 +250,54 @@ Chromium은 Flexbox, Grid, 다국어 조판과 슬롯을 포함한 개방형 및
 
 CSS, 이미지, WOFF 글꼴은 loadResource로 각각 불러오세요. 업로드할 때 호스트는 MuUpload::fromStream에 스트림을 전달하고 selectFiles로 파일을 선택합니다. 이름만으로는 로컬 파일을 열 수 없습니다.
 
+### JavaScript로 WASM 웹사이트 만들기
+
+두 예제를 순서대로 demo.mjs에 저장합니다. Node.js 20 이상, Rust 2024 에디션과 wasm32-unknown-unknown 대상이 필요합니다. 신뢰할 수 있는 소스만 빌드하세요. 첫 부분은 3.5를 두 배로 계산해 7을 출력합니다.
+
+```js
+import { BuildWasm } from "gulp-mu-js2xxl/wasm";
+
+const source = "function(/*#double*/x)/*#double*/{return 2*x;}";
+const { bytes } = await BuildWasm({
+  runtime: false, options: { rustCompatibility: false },
+  methods: [{ name: "Twice", source }],
+  requiredExports: ["mu_Twice"]
+});
+const { instance } = await WebAssembly.instantiate(bytes);
+console.log(instance.exports.mu_Twice(3.5)); // 7
+```
+
+#### 기존 Rust 코드 사용
+
+BuildWasm은 메서드와 클래스를 변환합니다. 완전한 Rust 소스를 이미 생성했다면 CompileWasm에 전달합니다. InspectWasm은 기존 바이트를 검사합니다. 기본적으로 가져오기는 허용되지 않습니다. allowedExports로 내보내기를 제한하고 함수를 직접 호출하여 시그니처를 확인합니다.
+
+#### 파일 패키징 및 로드
+
+```js
+import { PackageSite } from "gulp-mu-js2xxl/site";
+
+const html = `<!doctype html><body><script type="module">
+const wasm = await fetch("./core.wasm");
+const mod = await WebAssembly.instantiateStreaming(wasm);
+document.body.append(String(mod.instance.exports.mu_Twice(3.5)));
+</script>`;
+await PackageSite({
+  project: "demo", version: "1.0.0", outputDir: "demo-release",
+  access: "public-anonymous", compression: "auto",
+  chunkBytes: 1024 * 1024,
+  files: [
+    { name: "index.html", bytes: new TextEncoder().encode(html) },
+    { name: "core.wasm", bytes }
+  ]
+});
+```
+
+demo-release 폴더가 없는 상태에서 node demo.mjs를 실행합니다. 생성된 폴더를 localhost 또는 HTTPS로 제공하고 시작 페이지를 엽니다. 서비스 워커가 모듈을 전달하면 브라우저에 7이 표시됩니다.
+
+큰 파일에는 bytes 대신 path를 사용합니다. auto 설정에서는 각 청크의 크기가 줄어들 때만 암호화 전에 gzip을 적용합니다. Range 요청 시 필요한 청크만 검증합니다.
+
+public-anonymous에서는 키가 공개됩니다. 접근을 제어하려면 external을 사용하고 resolveKey에 키를 전달하기 전에 서버에서 세션을 검증합니다. 별도로 검증한 사용자 파일에만 평문을 허용합니다.
+
 ### 파일 패키징 및 브라우저 로더
 
 파일 암호화 및 변환은 별도의 API입니다. `/package`, `/node` 및 `/browser` 항목을 사용하면 인증된 패키징과 WASM 모듈 및 자산과 같은 임의 바이트의 로드가 가능합니다. 암호화되지 않은 사용자 파일은 명시적 로더 규칙을 통해 허용될 수 있습니다. 암호화는 브라우저에서 사용되는 코드나 자산에 대한 완전한 복사 방지 기능을 제공하지 않습니다.

@@ -250,6 +250,54 @@ Chromium は Flexbox、Grid、多言語の組版、スロット付きの開い�
 
 CSS、画像、WOFF フォントは loadResource で個別に読み込みます。アップロード時にはホストが MuUpload::fromStream にストリームを渡し、selectFiles でファイルを選択します。ファイル名だけでローカルファイルが開くことはありません。
 
+### JavaScript から WASM サイトを作る
+
+2 つの例を順番に demo.mjs に保存します。Node.js 20 以降、Rust の 2024 エディション、ターゲット wasm32-unknown-unknown が必要です。信頼できるソースだけをビルドしてください。前半は 3.5 を 2 倍して 7 を表示します。
+
+```js
+import { BuildWasm } from "gulp-mu-js2xxl/wasm";
+
+const source = "function(/*#double*/x)/*#double*/{return 2*x;}";
+const { bytes } = await BuildWasm({
+  runtime: false, options: { rustCompatibility: false },
+  methods: [{ name: "Twice", source }],
+  requiredExports: ["mu_Twice"]
+});
+const { instance } = await WebAssembly.instantiate(bytes);
+console.log(instance.exports.mu_Twice(3.5)); // 7
+```
+
+#### 既存の Rust コードを使う
+
+BuildWasm はメソッドとクラスを変換します。完全な Rust ソースを生成済みなら CompileWasm に渡します。InspectWasm は既存のバイト列を検査します。既定ではインポートは禁止です。allowedExports でエクスポートを制限し、実際に関数を呼び出してシグネチャを確認します。
+
+#### ファイルのパッケージ化と読み込み
+
+```js
+import { PackageSite } from "gulp-mu-js2xxl/site";
+
+const html = `<!doctype html><body><script type="module">
+const wasm = await fetch("./core.wasm");
+const mod = await WebAssembly.instantiateStreaming(wasm);
+document.body.append(String(mod.instance.exports.mu_Twice(3.5)));
+</script>`;
+await PackageSite({
+  project: "demo", version: "1.0.0", outputDir: "demo-release",
+  access: "public-anonymous", compression: "auto",
+  chunkBytes: 1024 * 1024,
+  files: [
+    { name: "index.html", bytes: new TextEncoder().encode(html) },
+    { name: "core.wasm", bytes }
+  ]
+});
+```
+
+demo-release がまだ存在しない状態で node demo.mjs を実行します。生成したディレクトリを localhost または HTTPS で配信し、開始ページを開きます。サービスワーカーがモジュールを配信し、ブラウザーに 7 が表示されます。
+
+大きなファイルには bytes の代わりに path を使います。auto では暗号化前にチャンクが小さくなる場合だけ gzip を適用します。Range リクエストでは必要なチャンクだけを検証します。
+
+public-anonymous では鍵が公開されます。アクセス制御には external を使い、resolveKey に鍵を渡す前にサーバーでセッションを検証します。平文は別途検証したユーザーファイルだけに許可します。
+
 ### ファイルのパッケージ化とブラウザー ローダー
 
 ファイルの暗号化と変換は別の API です。 `/package`、`/node`、および `/browser` エントリにより、認証されたパッケージ化と、WASM モジュールやアセットなどの任意のバイトのロードが可能になります。暗号化されていないユーザー ファイルは、明示的なローダー ルールを介して許可できます。暗号化は、ブラウザで使用されるコードやアセットに対する完全なコピー保護を提供しません。

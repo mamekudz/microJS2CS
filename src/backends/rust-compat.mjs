@@ -101,7 +101,9 @@ export function EmitRustCompatibility(node, options) {
             return '{ let '+receiver+' = '+v+'; '+(n.optional?'if '+receiver+'.is_nullish() { mu_js::Value::Undefined } else { ':'')+next(access)+(n.optional?' }':'')+' }';
         });
         if(n.type==='CallExpression'&&n.callee.type==='MemberExpression'&&context.rustClosures){
-            const m=n.callee;if(/\[\]$|^(List|Queue|Stack)</.test(type(m.object))&&!m.computed)fail('RUST_OPTIONAL_INTRINSIC');
+            const m=n.callee;
+            const sequenceSearch=/\[\]$|^List</.test(type(m.object))&&['includes','indexOf','at'].includes(memberName(m));
+            if(!sequenceSearch&&/\[\]$|^(List|Queue|Stack)</.test(type(m.object))&&!m.computed)fail('RUST_OPTIONAL_INTRINSIC');
             return chain(m.object,v=>{const receiver='mu_chain_receiver_'+serial++,fn='mu_chain_method_'+serial++;
                 const invocation=next(fn+'.call_with('+receiver+'.clone(),'+args(n.arguments)+')');
                 const body='let '+fn+'='+receiver+'.property(&'+key(m)+');'+(n.optional?'if '+fn+'.is_nullish(){mu_js::Value::Undefined}else{'+invocation+'}':invocation);
@@ -336,13 +338,14 @@ export function EmitRustCompatibility(node, options) {
                     }).join(' ');
                     return '{ let '+target+' = '+receiver+'; let mut '+items+': Vec<mu_js::Value> = vec![]; '+values+' '+target+'.'+(field==='unshift'?'unshift_all':'push_all')+'('+items+') }';
                 }
-                if(field==='includes'){
-                    sequenceElement(m.object);if(n.arguments.length<1||n.arguments.length>2)fail('UNSUPPORTED_CALL');
-                    return receiver+'.includes(&'+expr(n.arguments[0])+', '+(n.arguments[1]?expr(n.arguments[1]):'mu_js::number(0.0)')+')';
+                if(field==='includes'||field==='indexOf'||field==='at'){
+                    if(field==='includes')sequenceElement(m.object);
+                    if(n.arguments.length>(field==='at'?1:2))fail('UNSUPPORTED_CALL');
+                    const argument=i=>n.arguments[i]?expr(n.arguments[i]):'mu_js::Value::Undefined';
+                    if(field==='at')return receiver+'.at('+argument(0)+')';
+                    return receiver+(field==='includes'?'.includes(&':'.index_of_from(&')+argument(0)+', '+argument(1)+')';
                 }
-                if(field==='at'){if(n.arguments.length!==1)fail('UNSUPPORTED_CALL');return receiver+'.at('+expr(n.arguments[0])+')';}
                 if(field==='pop'||field==='shift')return receiver+'.pop('+(field==='shift')+')';
-                if(field==='indexOf')return receiver+'.index_of(&'+expr(n.arguments[0])+')';
                 if(field==='removeAt')return '{ '+receiver+'.remove_at(&'+expr(n.arguments[0])+'); mu_js::Value::Undefined }';
                 if(!m.computed&&/\[\]$|^(List|Queue|Stack)</.test(resolveType(type(m.object))))fail('RUST_UNSUPPORTED_SEQUENCE_METHOD',field);
                 return '{let mu_call_receiver='+receiver+';let mu_call_function=mu_call_receiver.get(&'+key(m)+');let mu_call_args='+args(n.arguments)+';mu_call_function.call_with(mu_call_receiver,mu_call_args)}';

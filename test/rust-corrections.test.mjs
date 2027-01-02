@@ -23,3 +23,13 @@ test('Rust/Wasm correction oracles retain the four reported JavaScript results',
     assert.equal(oracle.get('ReverseCopy'), '[[3,4],[1,2]]');
     assert.equal(oracle.get('OwnLength'), '30');
 });
+
+test('Rust/Wasm array search defaults distinguish holes, NaN and missing receivers', () => {
+    const results = CorrectionOracle();
+    const oracle = new Map(correctionCases.map(({name}, i) => [name, results[i]]));
+    assert.equal(oracle.get('OptionalIncludesDefault'), 'true');
+    assert.equal(oracle.get('SearchAnnotated'), '[true,2,3]');
+    assert.equal(oracle.get('SearchHoles'), '[true,2,true,2,null]');
+    assert.equal(oracle.get('SearchEquality'), '[true,-1,1,false,1]');
+    assert.equal(oracle.get('SearchOnce'), '[1,1,null,2]');
+});

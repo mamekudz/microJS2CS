@@ -19,6 +19,13 @@ assert.equal(installed.version, version);
 await writeFile(join(directory, "smoke.mjs"), `import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import * as api from "gulp-mu-js2xxl";
+import { InspectWasm } from "gulp-mu-js2xxl/wasm";
+import { PackageSite } from "gulp-mu-js2xxl/site";
+import { CreateSiteHandler } from "gulp-mu-js2xxl/service-worker";
+const site = await PackageSite({project:'test',version:'1',outputDir:'site',access:'public-anonymous',
+    files:[{name:'index.html',bytes:new TextEncoder().encode('ok')}]});
+assert.equal(typeof CreateSiteHandler({...site,baseURL:'https://example.test/'}),'function');
+assert.equal(InspectWasm(Uint8Array.of(0,97,115,109,1,0,0,0)).bytes, 8);
 assert.deepEqual(Object.keys(api), ["ConvertClass", "ConvertMethod", "ConvertMethodSource", "CppRuntimeHeader", "CsRuntimeSource", "JavaRuntimeSource", "RustRuntimeSource", "SelectSource", "SwiftRuntimeSource"]);
 function Scale(_value) {
     //@CS:{types:{_value:"double",factor:"double"},returnType:"double"}

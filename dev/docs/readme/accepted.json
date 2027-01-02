@@ -1,6 +1,6 @@
 {
-  "sourceSHA256": "f261bffab5c8f1823c05b3874e10554890e837a3fbd522a4ba81e327e7d5acba",
-  "review": "1.1.0 README and handbook only. Reviewed eight locales, covers, contents, PHP layouts, matching source examples, installed outputs and PDF bookmarks. No independent native-language certification.",
+  "sourceSHA256": "61dc9b33bc20b6551d5a10cd97f582855873559991a9e4e5e4c59ee9cd936c17",
+  "review": "1.5.0 README and handbook. Reviewed eight locales, contents, chapter 36 layout and matching code. Installed WASM demo returns 7 in Node and Chrome. No independent native-language certification.",
   "activeLocales": [
     "en-US",
     "de-DE",
@@ -12,13 +12,13 @@
     "zh-CN"
   ],
   "translations": {
-    "en-US": "cbcc01f6b521ac9bf09c5b8099ac85d206d5eddc21f2327dfc83593ba05df008",
-    "de-DE": "f261bffab5c8f1823c05b3874e10554890e837a3fbd522a4ba81e327e7d5acba",
-    "es-ES": "0cd95a227123c2e14c5bd393205a0a6e5a9e599100957e16caa681eefcd6cb5e",
-    "fr-FR": "f6735378998c986455a0f33ffd139ae1f4a43a91b955aca6f0ef61fb1a2e31d4",
-    "ru-RU": "98e2e429537fc67726f52419295f2490504d876a63394dcb276f68e16713a6c3",
-    "ja-JP": "d241e5fb1692e9eaa9fa7150a98c4d16280135ba10e1f09b1036f12ed7fe90cc",
-    "ko-KR": "c3d17c2a05b680ff14c6d1eea319557e58b849d146660e47a1b61a4f2cc1dfa0",
-    "zh-CN": "753baea04596ede182f06e39860b3f3c75d4c5c181c5e16735e7fe607da350c7"
+    "en-US": "260e1b73cf420c7ad570e5184242bde27f4a5cae0c7190677a0b0150e50ee85a",
+    "de-DE": "61dc9b33bc20b6551d5a10cd97f582855873559991a9e4e5e4c59ee9cd936c17",
+    "es-ES": "4f00bb3f6c2c37ce0d62e46b6a82218baba3c8d73d6d9a099b3fe98d12b76fae",
+    "fr-FR": "e089960eaf8a3c7bab94df549ed1a5d259cd3e09af6e23643c01c98c4f5962f3",
+    "ru-RU": "5823301fdc4dd031d3b9de4af6fbbeb55065dc3ac8592d4d6608956695ce3a7b",
+    "ja-JP": "e5961e971727cf2385b5f550dd6f41605bfc83557a6280b75e3650b1fbf38f90",
+    "ko-KR": "7d30adfb194d6740bb5d13d4567a7466a670927cc96213f0462f506063cff5c9",
+    "zh-CN": "1b958bc4b94cb3676bf78a50f496d5bec1e66e6b62b429109a62a909178d926b"
   }
 }

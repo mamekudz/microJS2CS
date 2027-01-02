@@ -72,3 +72,30 @@ CompileTypeScriptProject('source.ts', {'source.ts':'export function X(): number 
 LanguageVariants({language:ResolveLanguage('cs').id,profile:'unity'}).join(',');
 // @ts-expect-error Unknown input language.
 CompileSource('',{language:'python'});
+
+import { BuildWasm, CompileWasm, InspectWasm, type WasmBuildResult } from 'gulp-mu-js2xxl/wasm';
+const build: Promise<WasmBuildResult> = BuildWasm({ methods:[{ name:'Run',source:'function(){return 1;}' }], options, requiredExports:['mu_Run'] });
+CompileWasm('pub fn test(){}',{ optimization:'z', allowedImports:[{module:'env',name:'random',kind:'function'}] });
+InspectWasm(new Uint8Array(), {maxBytes:4096}).exports.map(e => e.name);
+// @ts-expect-error Only Rust optimization levels are supported.
+CompileWasm('', {optimization:'fast'});
+// @ts-expect-error Import descriptors require a kind.
+InspectWasm(new Uint8Array(), {allowedImports:[{module:'env',name:'random'}]});
+
+import { PackageSite, type SiteOptions } from 'gulp-mu-js2xxl/site';
+import { CreateSiteHandler, InstallSiteWorker, RegisterSite } from 'gulp-mu-js2xxl/service-worker';
+const site: SiteOptions = {outputDir:'dist', project:'demo', version:'1', access:'public-anonymous',
+    files:[{name:'core.wasm',bytes:new Uint8Array()}]};
+PackageSite(site).then(report=>{
+    CreateSiteHandler({...report,baseURL:'https://example.org/'});
+    InstallSiteWorker(report);
+    RegisterSite('./',report.release);
+});
+// @ts-expect-error Never supply a private key to a public build.
+PackageSite({...site,key:new Uint8Array(32)});
+// @ts-expect-error External builds cannot retain plaintext in the shared cache.
+PackageSite({...site,access:'external',keyId:'fixture',key:new Uint8Array(32),cacheBytes:1});
+
+PackageSite({...site,chunkBytes:65536,compression:'auto'}).then(r=>r.plainBytes-r.storedBytes);
+// @ts-expect-error Lossy encoding is not a site compression option.
+PackageSite({...site,compression:'lossy'});

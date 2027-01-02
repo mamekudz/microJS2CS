@@ -250,6 +250,54 @@ Chromium 负责 Flexbox、Grid、多语言排版以及带插槽的开放和封�
 
 使用 loadResource 分别加载 CSS、图像和 WOFF 字体。上传时，宿主程序将数据流传给 MuUpload::fromStream，再用 selectFiles 选择文件。仅提供文件名无法打开本地文件。
 
+### 从 JavaScript 到 WASM 网站
+
+将两段示例依次保存到 demo.mjs。需要 Node.js 20 或更高版本、支持 2024 版的 Rust 和 wasm32-unknown-unknown 目标。只构建可信的源代码。第一段将 3.5 乘以 2，输出 7。
+
+```js
+import { BuildWasm } from "gulp-mu-js2xxl/wasm";
+
+const source = "function(/*#double*/x)/*#double*/{return 2*x;}";
+const { bytes } = await BuildWasm({
+  runtime: false, options: { rustCompatibility: false },
+  methods: [{ name: "Twice", source }],
+  requiredExports: ["mu_Twice"]
+});
+const { instance } = await WebAssembly.instantiate(bytes);
+console.log(instance.exports.mu_Twice(3.5)); // 7
+```
+
+#### 使用现有 Rust 代码
+
+BuildWasm 转换方法和类。如果构建流程已生成完整的 Rust 源代码，请将其传给 CompileWasm。InspectWasm 检查已有的字节数据。默认禁止导入。用 allowedExports 限制导出，并实际调用函数来验证签名。
+
+#### 打包和加载文件
+
+```js
+import { PackageSite } from "gulp-mu-js2xxl/site";
+
+const html = `<!doctype html><body><script type="module">
+const wasm = await fetch("./core.wasm");
+const mod = await WebAssembly.instantiateStreaming(wasm);
+document.body.append(String(mod.instance.exports.mu_Twice(3.5)));
+</script>`;
+await PackageSite({
+  project: "demo", version: "1.0.0", outputDir: "demo-release",
+  access: "public-anonymous", compression: "auto",
+  chunkBytes: 1024 * 1024,
+  files: [
+    { name: "index.html", bytes: new TextEncoder().encode(html) },
+    { name: "core.wasm", bytes }
+  ]
+});
+```
+
+确保 demo-release 目录尚不存在，然后运行 node demo.mjs。通过 localhost 或 HTTPS 提供生成的目录并打开首页。服务工作线程会提供模块，浏览器将显示 7。
+
+对于大文件，请用 path 代替 bytes。使用 auto 时，只有在 gzip 能缩小分块体积的情况下，打包程序才会在加密前压缩该分块。收到 Range 请求时，服务工作线程只验证所需的分块。
+
+在 public-anonymous 模式下，密钥是公开的。如需控制访问，请使用 external，在 resolveKey 收到密钥之前由服务器验证会话。只允许加载经过单独验证的明文用户文件。
+
 ### 文件打包和浏览器加载器
 
 文件加密和转换是单独的 API。 `/package`、`/node` 和 `/browser` 条目支持经过身份验证的打包和任意字节的加载，例如 WASM 模块和资产。可以通过显式加载器规则允许未加密的用户文件。加密不能为浏览器中使用的代码或资产提供完整的复制保护。

@@ -6,7 +6,7 @@
 
 [English](#english) · [Deutsch](#deutsch) · [Español](#espa%C3%B1ol) · [Français](#fran%C3%A7ais) · [Русский](#%D1%80%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9) · [日本語](#%E6%97%A5%E6%9C%AC%E8%AA%9E) · [한국어](#%ED%95%9C%EA%B5%AD%EC%96%B4) · [简体中文](#%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87)
 
-`gulp-mu-js2xxl` · 1.2.0 · MIT
+`gulp-mu-js2xxl` · 1.5.0 · MIT
 
 ---
 
@@ -19,7 +19,7 @@
 Requires Node.js 20 or later.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.2.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.5.0
 ```
 
 The former package `gulp-mu-js2cs` was renamed to `gulp-mu-js2xxl`. Update package dependencies and import paths when migrating.
@@ -262,6 +262,54 @@ The application grants network access. configure stays local. connect sends sync
 
 Load CSS, images and WOFF fonts individually with loadResource. For uploads, the host passes a stream to MuUpload::fromStream and selects the file with selectFiles. A filename alone cannot open a local file.
 
+### From JavaScript to a WASM website
+
+Save both examples in order in demo.mjs. Use Node.js 20 or later, Rust with edition 2024 and the wasm32-unknown-unknown target. Only build trusted sources. The first part doubles 3.5 and prints 7.
+
+```js
+import { BuildWasm } from "gulp-mu-js2xxl/wasm";
+
+const source = "function(/*#double*/x)/*#double*/{return 2*x;}";
+const { bytes } = await BuildWasm({
+  runtime: false, options: { rustCompatibility: false },
+  methods: [{ name: "Twice", source }],
+  requiredExports: ["mu_Twice"]
+});
+const { instance } = await WebAssembly.instantiate(bytes);
+console.log(instance.exports.mu_Twice(3.5)); // 7
+```
+
+#### Using existing Rust code
+
+BuildWasm converts methods and classes. If your build already produces complete Rust source, pass it to CompileWasm. InspectWasm checks existing bytes. Imports are disabled by default. Restrict exports with allowedExports and test signatures by calling the functions.
+
+#### Packaging and loading files
+
+```js
+import { PackageSite } from "gulp-mu-js2xxl/site";
+
+const html = `<!doctype html><body><script type="module">
+const wasm = await fetch("./core.wasm");
+const mod = await WebAssembly.instantiateStreaming(wasm);
+document.body.append(String(mod.instance.exports.mu_Twice(3.5)));
+</script>`;
+await PackageSite({
+  project: "demo", version: "1.0.0", outputDir: "demo-release",
+  access: "public-anonymous", compression: "auto",
+  chunkBytes: 1024 * 1024,
+  files: [
+    { name: "index.html", bytes: new TextEncoder().encode(html) },
+    { name: "core.wasm", bytes }
+  ]
+});
+```
+
+Run node demo.mjs. The demo-release directory must not already exist. Serve it over localhost or HTTPS and open the start page. The service worker delivers the module and the browser displays 7.
+
+For large files use path instead of bytes. With auto, the packager applies gzip before encryption only when it reduces the size of a chunk. For a Range request the worker verifies only the chunks it needs.
+
+With public-anonymous the key is public. For access control use external and validate the session on the server before resolveKey receives the key. Allow plaintext only for separately validated user files.
+
 ### File packaging and browser loading
 
 File encryption is separate from conversion. The `/package`, `/node` and `/browser` entry points provide authenticated packaging and loading of arbitrary bytes, including WASM modules and assets. Plaintext user files can be accepted through an explicit loader policy. Encryption does not provide complete copy protection for code or assets used in a browser.
@@ -294,7 +342,7 @@ MIT. Copyright © 2026 Meinolf Amekudzi. See [LICENSE](https://github.com/mameku
 Voraussetzung ist Node.js ab Version 20.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.2.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.5.0
 ```
 
 Das frühere Paket `gulp-mu-js2cs` wurde in `gulp-mu-js2xxl` umbenannt. Bei der Migration müssen Paketabhängigkeiten und Importpfade angepasst werden.
@@ -537,6 +585,54 @@ Der Host gibt den Netzwerkzugriff frei. configure arbeitet lokal. connect sendet
 
 Lade CSS, Bilder und WOFF-Schriften einzeln mit loadResource. Für Uploads übergibt der Host einen Stream an MuUpload::fromStream und wählt die Datei mit selectFiles aus. Ein Dateiname allein öffnet keine lokale Datei.
 
+### Von JavaScript zur WASM-Webseite
+
+Speichere beide Beispiele nacheinander in demo.mjs. Du brauchst Node.js ab 20, Rust mit Edition 2024 und das Ziel wasm32-unknown-unknown. Verwende nur vertrauenswürdige Quellen. Der erste Teil verdoppelt 3,5 und gibt 7 aus.
+
+```js
+import { BuildWasm } from "gulp-mu-js2xxl/wasm";
+
+const source = "function(/*#double*/x)/*#double*/{return 2*x;}";
+const { bytes } = await BuildWasm({
+  runtime: false, options: { rustCompatibility: false },
+  methods: [{ name: "Twice", source }],
+  requiredExports: ["mu_Twice"]
+});
+const { instance } = await WebAssembly.instantiate(bytes);
+console.log(instance.exports.mu_Twice(3.5)); // 7
+```
+
+#### Vorhandenen Rust-Code verwenden
+
+BuildWasm übersetzt Methoden und Klassen. Wenn dein Build bereits vollständigen Rust-Code erzeugt, übergib ihn an CompileWasm. InspectWasm prüft vorhandene Bytes. Standardmäßig sind keine Importe erlaubt. Begrenze Exporte mit allowedExports und teste die Funktionssignaturen durch echte Aufrufe.
+
+#### Dateien verpacken und laden
+
+```js
+import { PackageSite } from "gulp-mu-js2xxl/site";
+
+const html = `<!doctype html><body><script type="module">
+const wasm = await fetch("./core.wasm");
+const mod = await WebAssembly.instantiateStreaming(wasm);
+document.body.append(String(mod.instance.exports.mu_Twice(3.5)));
+</script>`;
+await PackageSite({
+  project: "demo", version: "1.0.0", outputDir: "demo-release",
+  access: "public-anonymous", compression: "auto",
+  chunkBytes: 1024 * 1024,
+  files: [
+    { name: "index.html", bytes: new TextEncoder().encode(html) },
+    { name: "core.wasm", bytes }
+  ]
+});
+```
+
+Führe node demo.mjs aus. Der Ordner demo-release muss neu sein. Stelle ihn über localhost oder HTTPS bereit und öffne die Startseite. Der Service Worker liefert das Modul aus. Im Browser erscheint 7.
+
+Für große Dateien nutze path anstelle von bytes. Bei auto komprimiert der Paketierer jeden Abschnitt vor der Verschlüsselung nur dann mit gzip, wenn er kleiner wird. Der Worker prüft für eine Range-Anfrage nur die benötigten Abschnitte.
+
+Bei public-anonymous ist der Schlüssel öffentlich. Für Zugriffskontrolle nutze external und prüfe die Sitzung auf dem Server, bevor resolveKey den Schlüssel erhält. Erlaube Klartext nur für separat geprüfte Anwenderdateien.
+
 ### Dateipaketierung und Browserloader
 
 Dateiverschlüsselung und Konvertierung sind getrennte APIs. Die Einstiege `/package`, `/node` und `/browser` ermöglichen authentifizierte Paketierung und das Laden beliebiger Bytes, etwa von WASM-Modulen und Assets. Unverschlüsselte Anwenderdateien können über eine ausdrückliche Loader-Regel zugelassen werden. Verschlüsselung bietet keinen vollständigen Kopierschutz für Code oder Assets, die im Browser verwendet werden.
@@ -569,7 +665,7 @@ MIT. Copyright © 2026 Meinolf Amekudzi. Siehe [LICENSE](https://github.com/mame
 El requisito previo es Node.js a partir de la versión 20.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.2.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.5.0
 ```
 
 El paquete anterior `gulp-mu-js2cs` pasó a llamarse `gulp-mu-js2xxl`. Durante la migración, se deben ajustar las dependencias de los paquetes y las rutas de importación.
@@ -812,6 +908,54 @@ La aplicación autoriza el acceso a la red. configure funciona en local. connect
 
 Carga por separado los archivos CSS, las imágenes y las fuentes WOFF con loadResource. Para subir archivos, la aplicación entrega un flujo a MuUpload::fromStream y selecciona el archivo con selectFiles. Un nombre por sí solo no abre un archivo local.
 
+### De JavaScript a una web con WASM
+
+Guarda los dos ejemplos en orden en demo.mjs. Usa Node.js 20 o posterior, Rust con la edición 2024 y el destino wasm32-unknown-unknown. Compila solo fuentes fiables. La primera parte duplica 3,5 e imprime 7.
+
+```js
+import { BuildWasm } from "gulp-mu-js2xxl/wasm";
+
+const source = "function(/*#double*/x)/*#double*/{return 2*x;}";
+const { bytes } = await BuildWasm({
+  runtime: false, options: { rustCompatibility: false },
+  methods: [{ name: "Twice", source }],
+  requiredExports: ["mu_Twice"]
+});
+const { instance } = await WebAssembly.instantiate(bytes);
+console.log(instance.exports.mu_Twice(3.5)); // 7
+```
+
+#### Uso de código Rust existente
+
+BuildWasm convierte métodos y clases. Si ya generas código Rust completo, pásalo a CompileWasm. InspectWasm comprueba los bytes existentes. Por defecto no se permiten importaciones. Limita las exportaciones con allowedExports y prueba las firmas llamando a las funciones.
+
+#### Empaquetado y carga de archivos
+
+```js
+import { PackageSite } from "gulp-mu-js2xxl/site";
+
+const html = `<!doctype html><body><script type="module">
+const wasm = await fetch("./core.wasm");
+const mod = await WebAssembly.instantiateStreaming(wasm);
+document.body.append(String(mod.instance.exports.mu_Twice(3.5)));
+</script>`;
+await PackageSite({
+  project: "demo", version: "1.0.0", outputDir: "demo-release",
+  access: "public-anonymous", compression: "auto",
+  chunkBytes: 1024 * 1024,
+  files: [
+    { name: "index.html", bytes: new TextEncoder().encode(html) },
+    { name: "core.wasm", bytes }
+  ]
+});
+```
+
+Ejecuta node demo.mjs. El directorio demo-release no debe existir aún. Sírvelo mediante localhost o HTTPS y abre la página inicial. El service worker entrega el módulo y el navegador muestra 7.
+
+Para archivos grandes usa path en lugar de bytes. Con auto, el empaquetador aplica gzip antes de cifrar solo si reduce el tamaño del bloque. En una solicitud Range, el worker verifica solo los bloques necesarios.
+
+Con public-anonymous la clave es pública. Para controlar el acceso, usa external y valida la sesión en el servidor antes de que resolveKey reciba la clave. Admite datos sin cifrar solo en archivos de usuario validados por separado.
+
 ### Empaquetado de archivos y cargador de navegador
 
 El cifrado y la conversión de archivos son API independientes. Las entradas `/package`, `/node` y `/browser` permiten el empaquetado autenticado y la carga de bytes arbitrarios, como módulos y activos WASM. Se pueden permitir archivos de usuario no cifrados mediante una regla de carga explícita. El cifrado no proporciona una protección de copia completa para el código o los activos utilizados en el navegador.
@@ -844,7 +988,7 @@ MIT. Copyright © 2026 Meinolf Amekudzi. Consulte [LICENCIA](https://github.com/
 Le prérequis est Node.js à partir de la version 20.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.2.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.5.0
 ```
 
 L'ancien package `gulp-mu-js2cs` a été renommé `gulp-mu-js2xxl`. Pendant la migration, les dépendances des packages et les chemins d’importation doivent être ajustés.
@@ -1087,6 +1231,54 @@ L’application autorise l’accès au réseau. configure fonctionne en local. c
 
 Chargez séparément les feuilles CSS, les images et les polices WOFF avec loadResource. Pour envoyer un fichier, l’hôte passe un flux à MuUpload::fromStream puis choisit le fichier avec selectFiles. Le nom seul ne donne pas accès au fichier local.
 
+### De JavaScript à un site WASM
+
+Enregistre les deux exemples à la suite dans demo.mjs. Utilise Node.js 20 ou plus récent, Rust édition 2024 et la cible wasm32-unknown-unknown. Compile uniquement des sources fiables. La première partie double 3,5 et affiche 7.
+
+```js
+import { BuildWasm } from "gulp-mu-js2xxl/wasm";
+
+const source = "function(/*#double*/x)/*#double*/{return 2*x;}";
+const { bytes } = await BuildWasm({
+  runtime: false, options: { rustCompatibility: false },
+  methods: [{ name: "Twice", source }],
+  requiredExports: ["mu_Twice"]
+});
+const { instance } = await WebAssembly.instantiate(bytes);
+console.log(instance.exports.mu_Twice(3.5)); // 7
+```
+
+#### Utiliser du code Rust existant
+
+BuildWasm convertit les méthodes et les classes. Si tu génères déjà une source Rust complète, transmets-la à CompileWasm. InspectWasm vérifie les octets existants. Les imports sont interdits par défaut. Limite les exports avec allowedExports et teste les signatures en appelant les fonctions.
+
+#### Empaqueter et charger les fichiers
+
+```js
+import { PackageSite } from "gulp-mu-js2xxl/site";
+
+const html = `<!doctype html><body><script type="module">
+const wasm = await fetch("./core.wasm");
+const mod = await WebAssembly.instantiateStreaming(wasm);
+document.body.append(String(mod.instance.exports.mu_Twice(3.5)));
+</script>`;
+await PackageSite({
+  project: "demo", version: "1.0.0", outputDir: "demo-release",
+  access: "public-anonymous", compression: "auto",
+  chunkBytes: 1024 * 1024,
+  files: [
+    { name: "index.html", bytes: new TextEncoder().encode(html) },
+    { name: "core.wasm", bytes }
+  ]
+});
+```
+
+Exécute node demo.mjs. Le dossier demo-release ne doit pas encore exister. Sers son contenu via localhost ou HTTPS et ouvre la page d’accueil. Le service worker fournit le module et le navigateur affiche 7.
+
+Pour les gros fichiers, utilise path au lieu de bytes. Avec auto, le programme applique gzip avant le chiffrement uniquement si la taille du bloc diminue. Pour une requête Range, le worker vérifie uniquement les blocs nécessaires.
+
+Avec public-anonymous, la clé est publique. Pour contrôler l’accès, utilise external et valide la session sur le serveur avant que resolveKey reçoive la clé. Réserve le chargement en clair aux fichiers utilisateur validés séparément.
+
 ### Packaging de fichiers et chargeur de navigateur
 
 Le cryptage et la conversion des fichiers sont des API distincts. Les entrées `/package`, `/node` et `/browser` permettent le packaging authentifié et le chargement d'octets arbitraires, tels que les modules et actifs WASM. Les fichiers utilisateur non chiffrés peuvent être autorisés via une règle de chargement explicite. Le cryptage ne fournit pas une protection complète contre la copie du code ou des actifs utilisés dans le navigateur.
@@ -1119,7 +1311,7 @@ MIT. Copyright © 2026 Meinolf Amekudzi. Voir [LICENCE](https://github.com/mamek
 Необходимым условием является Node.js версии 20.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.2.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.5.0
 ```
 
 Бывший пакет `gulp-mu-js2cs` был переименован в `gulp-mu-js2xxl`. Во время миграции необходимо настроить зависимости пакетов и пути импорта.
@@ -1362,6 +1554,54 @@ Chromium поддерживает Flexbox, Grid, многоязычную вёр
 
 Загружайте CSS, изображения и шрифты WOFF по отдельности через loadResource. Для отправки файла приложение передаёт поток в MuUpload::fromStream и выбирает файл через selectFiles. Одного имени недостаточно для доступа к локальному файлу.
 
+### От JavaScript к сайту на WASM
+
+Сохраните оба примера по порядку в demo.mjs. Нужны Node.js 20 или новее, Rust редакции 2024 и целевая платформа wasm32-unknown-unknown. Используйте только проверенные исходники. Первая часть удваивает 3,5 и выводит 7.
+
+```js
+import { BuildWasm } from "gulp-mu-js2xxl/wasm";
+
+const source = "function(/*#double*/x)/*#double*/{return 2*x;}";
+const { bytes } = await BuildWasm({
+  runtime: false, options: { rustCompatibility: false },
+  methods: [{ name: "Twice", source }],
+  requiredExports: ["mu_Twice"]
+});
+const { instance } = await WebAssembly.instantiate(bytes);
+console.log(instance.exports.mu_Twice(3.5)); // 7
+```
+
+#### Готовый код Rust
+
+BuildWasm преобразует методы и классы. Если сборка уже создаёт полный исходный код Rust, передайте его в CompileWasm. InspectWasm проверяет готовые байты. По умолчанию импорт запрещён. Ограничьте экспорт через allowedExports и проверьте сигнатуры вызовами функций.
+
+#### Упаковка и загрузка файлов
+
+```js
+import { PackageSite } from "gulp-mu-js2xxl/site";
+
+const html = `<!doctype html><body><script type="module">
+const wasm = await fetch("./core.wasm");
+const mod = await WebAssembly.instantiateStreaming(wasm);
+document.body.append(String(mod.instance.exports.mu_Twice(3.5)));
+</script>`;
+await PackageSite({
+  project: "demo", version: "1.0.0", outputDir: "demo-release",
+  access: "public-anonymous", compression: "auto",
+  chunkBytes: 1024 * 1024,
+  files: [
+    { name: "index.html", bytes: new TextEncoder().encode(html) },
+    { name: "core.wasm", bytes }
+  ]
+});
+```
+
+Запустите node demo.mjs. Каталог demo-release должен быть новым. Откройте его стартовую страницу через localhost или HTTPS. Сервис-воркер передаст модуль, и браузер покажет 7.
+
+Для больших файлов используйте path вместо bytes. В режиме auto упаковщик применяет gzip перед шифрованием, только если размер блока уменьшается. При запросе Range воркер проверяет лишь нужные блоки.
+
+В режиме public-anonymous ключ общедоступен. Для контроля доступа выберите external и проверьте сеанс на сервере до передачи ключа в resolveKey. Разрешайте открытый формат только для отдельно проверенных файлов пользователя.
+
 ### Упаковка файлов и загрузчик браузера
 
 Шифрование и преобразование файлов — это отдельные API. Записи `/package`, `/node` и `/browser` позволяют аутентифицированную упаковку и загрузку произвольных байтов, таких как модули и ресурсы WASM. Незашифрованные пользовательские файлы можно разрешить с помощью явного правила загрузчика. Шифрование не обеспечивает полную защиту от копирования кода или ресурсов, используемых в браузере.
@@ -1394,7 +1634,7 @@ MIT. Copyright © 2026 Мейнольф Амекудзи. См. [ЛИЦЕНЗИ�
 前提条件はバージョン 20 の Node.js です。
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.2.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.5.0
 ```
 
 以前のパッケージ `gulp-mu-js2cs` は、`gulp-mu-js2xxl` に名前が変更されました。移行中に、パッケージの依存関係とインポート パスを調整する必要があります。
@@ -1637,6 +1877,54 @@ Chromium は Flexbox、Grid、多言語の組版、スロット付きの開い�
 
 CSS、画像、WOFF フォントは loadResource で個別に読み込みます。アップロード時にはホストが MuUpload::fromStream にストリームを渡し、selectFiles でファイルを選択します。ファイル名だけでローカルファイルが開くことはありません。
 
+### JavaScript から WASM サイトを作る
+
+2 つの例を順番に demo.mjs に保存します。Node.js 20 以降、Rust の 2024 エディション、ターゲット wasm32-unknown-unknown が必要です。信頼できるソースだけをビルドしてください。前半は 3.5 を 2 倍して 7 を表示します。
+
+```js
+import { BuildWasm } from "gulp-mu-js2xxl/wasm";
+
+const source = "function(/*#double*/x)/*#double*/{return 2*x;}";
+const { bytes } = await BuildWasm({
+  runtime: false, options: { rustCompatibility: false },
+  methods: [{ name: "Twice", source }],
+  requiredExports: ["mu_Twice"]
+});
+const { instance } = await WebAssembly.instantiate(bytes);
+console.log(instance.exports.mu_Twice(3.5)); // 7
+```
+
+#### 既存の Rust コードを使う
+
+BuildWasm はメソッドとクラスを変換します。完全な Rust ソースを生成済みなら CompileWasm に渡します。InspectWasm は既存のバイト列を検査します。既定ではインポートは禁止です。allowedExports でエクスポートを制限し、実際に関数を呼び出してシグネチャを確認します。
+
+#### ファイルのパッケージ化と読み込み
+
+```js
+import { PackageSite } from "gulp-mu-js2xxl/site";
+
+const html = `<!doctype html><body><script type="module">
+const wasm = await fetch("./core.wasm");
+const mod = await WebAssembly.instantiateStreaming(wasm);
+document.body.append(String(mod.instance.exports.mu_Twice(3.5)));
+</script>`;
+await PackageSite({
+  project: "demo", version: "1.0.0", outputDir: "demo-release",
+  access: "public-anonymous", compression: "auto",
+  chunkBytes: 1024 * 1024,
+  files: [
+    { name: "index.html", bytes: new TextEncoder().encode(html) },
+    { name: "core.wasm", bytes }
+  ]
+});
+```
+
+demo-release がまだ存在しない状態で node demo.mjs を実行します。生成したディレクトリを localhost または HTTPS で配信し、開始ページを開きます。サービスワーカーがモジュールを配信し、ブラウザーに 7 が表示されます。
+
+大きなファイルには bytes の代わりに path を使います。auto では暗号化前にチャンクが小さくなる場合だけ gzip を適用します。Range リクエストでは必要なチャンクだけを検証します。
+
+public-anonymous では鍵が公開されます。アクセス制御には external を使い、resolveKey に鍵を渡す前にサーバーでセッションを検証します。平文は別途検証したユーザーファイルだけに許可します。
+
 ### ファイルのパッケージ化とブラウザー ローダー
 
 ファイルの暗号化と変換は別の API です。 `/package`、`/node`、および `/browser` エントリにより、認証されたパッケージ化と、WASM モジュールやアセットなどの任意のバイトのロードが可能になります。暗号化されていないユーザー ファイルは、明示的なローダー ルールを介して許可できます。暗号化は、ブラウザで使用されるコードやアセットに対する完全なコピー保護を提供しません。
@@ -1669,7 +1957,7 @@ MIT。著作権 © 2026 Meinolf Amekudzi. [ライセンス](https://github.com/m
 전제 조건은 버전 20부터 Node.js입니다.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.2.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.5.0
 ```
 
 이전 패키지 `gulp-mu-js2cs`는 `gulp-mu-js2xxl`로 이름이 변경되었습니다. 마이그레이션 중에 패키지 종속성과 가져오기 경로를 조정해야 합니다.
@@ -1912,6 +2200,54 @@ Chromium은 Flexbox, Grid, 다국어 조판과 슬롯을 포함한 개방형 및
 
 CSS, 이미지, WOFF 글꼴은 loadResource로 각각 불러오세요. 업로드할 때 호스트는 MuUpload::fromStream에 스트림을 전달하고 selectFiles로 파일을 선택합니다. 이름만으로는 로컬 파일을 열 수 없습니다.
 
+### JavaScript로 WASM 웹사이트 만들기
+
+두 예제를 순서대로 demo.mjs에 저장합니다. Node.js 20 이상, Rust 2024 에디션과 wasm32-unknown-unknown 대상이 필요합니다. 신뢰할 수 있는 소스만 빌드하세요. 첫 부분은 3.5를 두 배로 계산해 7을 출력합니다.
+
+```js
+import { BuildWasm } from "gulp-mu-js2xxl/wasm";
+
+const source = "function(/*#double*/x)/*#double*/{return 2*x;}";
+const { bytes } = await BuildWasm({
+  runtime: false, options: { rustCompatibility: false },
+  methods: [{ name: "Twice", source }],
+  requiredExports: ["mu_Twice"]
+});
+const { instance } = await WebAssembly.instantiate(bytes);
+console.log(instance.exports.mu_Twice(3.5)); // 7
+```
+
+#### 기존 Rust 코드 사용
+
+BuildWasm은 메서드와 클래스를 변환합니다. 완전한 Rust 소스를 이미 생성했다면 CompileWasm에 전달합니다. InspectWasm은 기존 바이트를 검사합니다. 기본적으로 가져오기는 허용되지 않습니다. allowedExports로 내보내기를 제한하고 함수를 직접 호출하여 시그니처를 확인합니다.
+
+#### 파일 패키징 및 로드
+
+```js
+import { PackageSite } from "gulp-mu-js2xxl/site";
+
+const html = `<!doctype html><body><script type="module">
+const wasm = await fetch("./core.wasm");
+const mod = await WebAssembly.instantiateStreaming(wasm);
+document.body.append(String(mod.instance.exports.mu_Twice(3.5)));
+</script>`;
+await PackageSite({
+  project: "demo", version: "1.0.0", outputDir: "demo-release",
+  access: "public-anonymous", compression: "auto",
+  chunkBytes: 1024 * 1024,
+  files: [
+    { name: "index.html", bytes: new TextEncoder().encode(html) },
+    { name: "core.wasm", bytes }
+  ]
+});
+```
+
+demo-release 폴더가 없는 상태에서 node demo.mjs를 실행합니다. 생성된 폴더를 localhost 또는 HTTPS로 제공하고 시작 페이지를 엽니다. 서비스 워커가 모듈을 전달하면 브라우저에 7이 표시됩니다.
+
+큰 파일에는 bytes 대신 path를 사용합니다. auto 설정에서는 각 청크의 크기가 줄어들 때만 암호화 전에 gzip을 적용합니다. Range 요청 시 필요한 청크만 검증합니다.
+
+public-anonymous에서는 키가 공개됩니다. 접근을 제어하려면 external을 사용하고 resolveKey에 키를 전달하기 전에 서버에서 세션을 검증합니다. 별도로 검증한 사용자 파일에만 평문을 허용합니다.
+
 ### 파일 패키징 및 브라우저 로더
 
 파일 암호화 및 변환은 별도의 API입니다. `/package`, `/node` 및 `/browser` 항목을 사용하면 인증된 패키징과 WASM 모듈 및 자산과 같은 임의 바이트의 로드가 가능합니다. 암호화되지 않은 사용자 파일은 명시적 로더 규칙을 통해 허용될 수 있습니다. 암호화는 브라우저에서 사용되는 코드나 자산에 대한 완전한 복사 방지 기능을 제공하지 않습니다.
@@ -1944,7 +2280,7 @@ MIT. 저작권 © 2026 Meinolf Amekudzi. [라이센스](https://github.com/mamek
 先决条件是版本 20 中的 Node.js。
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.2.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.5.0
 ```
 
 之前的封装 `gulp-mu-js2cs` 已更名为 `gulp-mu-js2xxl`。在迁移过程中，必须调整包依赖关系和导入路径。
@@ -2186,6 +2522,54 @@ Chromium 负责 Flexbox、Grid、多语言排版以及带插槽的开放和封�
 应用程序负责授权网络访问。configure 仅在本地工作。connect 同步发送请求。connectAsync 需要支持异步 DNS 的 cURL。两种模式都将 GET 和 POST 限制在同一个源内，且不跟随重定向。
 
 使用 loadResource 分别加载 CSS、图像和 WOFF 字体。上传时，宿主程序将数据流传给 MuUpload::fromStream，再用 selectFiles 选择文件。仅提供文件名无法打开本地文件。
+
+### 从 JavaScript 到 WASM 网站
+
+将两段示例依次保存到 demo.mjs。需要 Node.js 20 或更高版本、支持 2024 版的 Rust 和 wasm32-unknown-unknown 目标。只构建可信的源代码。第一段将 3.5 乘以 2，输出 7。
+
+```js
+import { BuildWasm } from "gulp-mu-js2xxl/wasm";
+
+const source = "function(/*#double*/x)/*#double*/{return 2*x;}";
+const { bytes } = await BuildWasm({
+  runtime: false, options: { rustCompatibility: false },
+  methods: [{ name: "Twice", source }],
+  requiredExports: ["mu_Twice"]
+});
+const { instance } = await WebAssembly.instantiate(bytes);
+console.log(instance.exports.mu_Twice(3.5)); // 7
+```
+
+#### 使用现有 Rust 代码
+
+BuildWasm 转换方法和类。如果构建流程已生成完整的 Rust 源代码，请将其传给 CompileWasm。InspectWasm 检查已有的字节数据。默认禁止导入。用 allowedExports 限制导出，并实际调用函数来验证签名。
+
+#### 打包和加载文件
+
+```js
+import { PackageSite } from "gulp-mu-js2xxl/site";
+
+const html = `<!doctype html><body><script type="module">
+const wasm = await fetch("./core.wasm");
+const mod = await WebAssembly.instantiateStreaming(wasm);
+document.body.append(String(mod.instance.exports.mu_Twice(3.5)));
+</script>`;
+await PackageSite({
+  project: "demo", version: "1.0.0", outputDir: "demo-release",
+  access: "public-anonymous", compression: "auto",
+  chunkBytes: 1024 * 1024,
+  files: [
+    { name: "index.html", bytes: new TextEncoder().encode(html) },
+    { name: "core.wasm", bytes }
+  ]
+});
+```
+
+确保 demo-release 目录尚不存在，然后运行 node demo.mjs。通过 localhost 或 HTTPS 提供生成的目录并打开首页。服务工作线程会提供模块，浏览器将显示 7。
+
+对于大文件，请用 path 代替 bytes。使用 auto 时，只有在 gzip 能缩小分块体积的情况下，打包程序才会在加密前压缩该分块。收到 Range 请求时，服务工作线程只验证所需的分块。
+
+在 public-anonymous 模式下，密钥是公开的。如需控制访问，请使用 external，在 resolveKey 收到密钥之前由服务器验证会话。只允许加载经过单独验证的明文用户文件。
 
 ### 文件打包和浏览器加载器
 

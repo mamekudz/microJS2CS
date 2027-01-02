@@ -250,6 +250,54 @@ L’application autorise l’accès au réseau. configure fonctionne en local. c
 
 Chargez séparément les feuilles CSS, les images et les polices WOFF avec loadResource. Pour envoyer un fichier, l’hôte passe un flux à MuUpload::fromStream puis choisit le fichier avec selectFiles. Le nom seul ne donne pas accès au fichier local.
 
+### De JavaScript à un site WASM
+
+Enregistre les deux exemples à la suite dans demo.mjs. Utilise Node.js 20 ou plus récent, Rust édition 2024 et la cible wasm32-unknown-unknown. Compile uniquement des sources fiables. La première partie double 3,5 et affiche 7.
+
+```js
+import { BuildWasm } from "gulp-mu-js2xxl/wasm";
+
+const source = "function(/*#double*/x)/*#double*/{return 2*x;}";
+const { bytes } = await BuildWasm({
+  runtime: false, options: { rustCompatibility: false },
+  methods: [{ name: "Twice", source }],
+  requiredExports: ["mu_Twice"]
+});
+const { instance } = await WebAssembly.instantiate(bytes);
+console.log(instance.exports.mu_Twice(3.5)); // 7
+```
+
+#### Utiliser du code Rust existant
+
+BuildWasm convertit les méthodes et les classes. Si tu génères déjà une source Rust complète, transmets-la à CompileWasm. InspectWasm vérifie les octets existants. Les imports sont interdits par défaut. Limite les exports avec allowedExports et teste les signatures en appelant les fonctions.
+
+#### Empaqueter et charger les fichiers
+
+```js
+import { PackageSite } from "gulp-mu-js2xxl/site";
+
+const html = `<!doctype html><body><script type="module">
+const wasm = await fetch("./core.wasm");
+const mod = await WebAssembly.instantiateStreaming(wasm);
+document.body.append(String(mod.instance.exports.mu_Twice(3.5)));
+</script>`;
+await PackageSite({
+  project: "demo", version: "1.0.0", outputDir: "demo-release",
+  access: "public-anonymous", compression: "auto",
+  chunkBytes: 1024 * 1024,
+  files: [
+    { name: "index.html", bytes: new TextEncoder().encode(html) },
+    { name: "core.wasm", bytes }
+  ]
+});
+```
+
+Exécute node demo.mjs. Le dossier demo-release ne doit pas encore exister. Sers son contenu via localhost ou HTTPS et ouvre la page d’accueil. Le service worker fournit le module et le navigateur affiche 7.
+
+Pour les gros fichiers, utilise path au lieu de bytes. Avec auto, le programme applique gzip avant le chiffrement uniquement si la taille du bloc diminue. Pour une requête Range, le worker vérifie uniquement les blocs nécessaires.
+
+Avec public-anonymous, la clé est publique. Pour contrôler l’accès, utilise external et valide la session sur le serveur avant que resolveKey reçoive la clé. Réserve le chargement en clair aux fichiers utilisateur validés séparément.
+
 ### Packaging de fichiers et chargeur de navigateur
 
 Le cryptage et la conversion des fichiers sont des API distincts. Les entrées `/package`, `/node` et `/browser` permettent le packaging authentifié et le chargement d'octets arbitraires, tels que les modules et actifs WASM. Les fichiers utilisateur non chiffrés peuvent être autorisés via une règle de chargement explicite. Le cryptage ne fournit pas une protection complète contre la copie du code ou des actifs utilisés dans le navigateur.
