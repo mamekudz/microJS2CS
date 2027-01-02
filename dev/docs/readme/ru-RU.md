@@ -311,7 +311,7 @@ await PackageSite({
 Установите оба пакета в одном проекте. Для C# нужна среда выполнения .NET 8. Сохраните класс в Demo.cs, а скрипт в bridge.mjs.
 
 ```sh
-npm install --save-dev gulp-mu-xxl2js@0.1.1
+npm install --save-dev gulp-mu-xxl2js@0.1.2
 ```
 
 ```csharp
@@ -381,6 +381,38 @@ console.log(outputs.map(o => o.classes[0].name).join(", "));
 Объект contract содержит каноническое имя исходного языка, нативные типы и символы. При передаче комментарии типов сверяются с объявлениями. Сохраняйте их при редактировании. По одному лишь number нельзя восстановить утраченный целочисленный тип.
 
 ProjectDiagnostic сообщает code, stage и sourceId. Значение frontend в locationBasis означает позицию от входного анализатора, а declaration указывает на имя исходного объявления. Передайте source для поиска. Если совпадения нет, позиция может отсутствовать.
+
+#### Проверка нескольких файлов перед преобразованием
+
+Сохраните код в check.mjs. В объекте files каждому относительному пути соответствует исходный текст. Импорт ./math.js указывает на math.ts в том же каталоге. Используйте именованный импорт без псевдонимов и уникальные имена классов и функций.
+
+```js
+import { AnalyzeProject, ConvertProject } from "gulp-mu-js2xxl";
+
+const files = {
+  "main.ts": `import { twice } from "./math.js";
+    export function score(n: number): number {
+      return twice(n) + 1;
+    }`,
+  "math.ts": `export function twice(n: number): number {
+      return n * 2;
+    }`
+};
+const options = { files, language: "ts", targets: ["php", "swift"] };
+const report = await AnalyzeProject(options);
+if (report.compatible) {
+  const { outputs } = await ConvertProject(options);
+  for (const o of outputs) console.log(o.target, o.methods.length);
+} else {
+  console.log(JSON.stringify(report.targets, null, 2));
+}
+```
+
+Команда node check.mjs выводит php 2 и swift 2. Для каждого языка генерируются функции score и twice. AnalyzeProject проверяет генераторы в памяти без компиляции и запуска целевых программ. При сбое report.targets показывает первую ошибку для каждого проблемного языка. Для ConvertProject все проверки должны пройти успешно.
+
+Для C# µXXL2JS 0.1.2 обрабатывает файлы по отдельности. Для ссылок между файлами C# нужен адаптер projectFrontend с разрешением символов во всём проекте. Список идентификаторов языков доступен в FrontendLanguages из gulp-mu-js2xxl/languages. Значение expression в locationBasis указывает на точно сопоставленное выражение в исходном коде.
+
+DescribeNativeType описывает типы вроде Dictionary<string, int?[]> и перечисления. Поддержка зависит от генератора. PHP (64 бита), Python, Kotlin и Go поддерживают простые выражения возврата int и uint со сложением, вычитанием, Math.imul, побитовыми операциями и сдвигами. Деление в этот профиль не входит.
 
 ### Управление загрузками и обновлениями
 

@@ -311,7 +311,7 @@ Le projet complémentaire [µXXL2JS](https://github.com/mamekudz/microXXL2JS) (g
 Installe les deux paquets dans le même projet. Pour C#, µXXL2JS nécessite le runtime .NET 8. Enregistre la classe dans Demo.cs et le script dans bridge.mjs.
 
 ```sh
-npm install --save-dev gulp-mu-xxl2js@0.1.1
+npm install --save-dev gulp-mu-xxl2js@0.1.2
 ```
 
 ```csharp
@@ -381,6 +381,38 @@ node counter.mjs affiche Counter, Counter. Chaque cible fournit le code PHP ou S
 contract contient le nom canonique du langage source, les types natifs et les symboles. Le transfert vérifie les commentaires de type par rapport aux déclarations. Conserve-les lors des modifications. Le type number seul ne permet pas de retrouver un type entier perdu.
 
 ProjectDiagnostic indique code, stage et sourceId. Si locationBasis vaut frontend, la position vient de l’analyseur. Si sa valeur est declaration, elle désigne le nom de la déclaration d’origine. Fournis source pour cette recherche. Sans correspondance, la position peut manquer.
+
+#### Vérifier plusieurs fichiers avant la conversion
+
+Enregistrez le code dans check.mjs. Dans files, chaque chemin relatif correspond au texte source. L’import de ./math.js désigne math.ts dans le même répertoire. Utilisez des imports nommés sans alias et des noms uniques pour les classes et les fonctions.
+
+```js
+import { AnalyzeProject, ConvertProject } from "gulp-mu-js2xxl";
+
+const files = {
+  "main.ts": `import { twice } from "./math.js";
+    export function score(n: number): number {
+      return twice(n) + 1;
+    }`,
+  "math.ts": `export function twice(n: number): number {
+      return n * 2;
+    }`
+};
+const options = { files, language: "ts", targets: ["php", "swift"] };
+const report = await AnalyzeProject(options);
+if (report.compatible) {
+  const { outputs } = await ConvertProject(options);
+  for (const o of outputs) console.log(o.target, o.methods.length);
+} else {
+  console.log(JSON.stringify(report.targets, null, 2));
+}
+```
+
+Exécutez node check.mjs. La commande affiche php 2 et swift 2. Chaque cible reçoit score et twice. AnalyzeProject vérifie les générateurs en mémoire sans compiler ni exécuter les programmes cibles. En cas d’échec, report.targets indique le premier diagnostic de chaque cible concernée. ConvertProject exige la réussite de toutes les vérifications.
+
+Pour C#, µXXL2JS 0.1.2 traite les fichiers séparément. Les références entre fichiers C# nécessitent un adaptateur projectFrontend qui résout les symboles du projet entier. FrontendLanguages dans gulp-mu-js2xxl/languages répertorie les identifiants de langage. La valeur expression de locationBasis désigne une expression précisément localisée dans le code source.
+
+DescribeNativeType décrit des types tels que Dictionary<string, int?[]> et les énumérations. La prise en charge dépend du générateur. PHP (64 bits), Python, Kotlin et Go acceptent les expressions de retour simples de type int ou uint avec addition, soustraction, Math.imul, opérations bit à bit et décalages. La division reste hors de ce profil.
 
 ### Gérer les téléchargements et les mises à jour
 

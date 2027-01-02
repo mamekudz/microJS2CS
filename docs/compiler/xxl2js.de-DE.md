@@ -72,6 +72,55 @@ ConvertProject akzeptiert bei language csharp, cs und c# sowie javascript, js, t
   verwendet die erweiterten Klassenprofile von PHP und Swift. Ein ungeeignetes
   Ziel bricht den Aufruf mit Diagnose ab. Es gibt keinen JavaScript-Fallback.
 
+## Lokale Projektanalyse ab 1.9.0
+
+Für die Entwicklung die lokale Paketdatei installieren. Das obige npm-Beispiel
+bezieht sich auf den bisherigen Einzeldateiweg.
+
+```js
+import { AnalyzeProject, ConvertProject } from "gulp-mu-js2xxl";
+
+const options = {
+    language: "cs", via: "ts", targets: ["php", "go", "kt", "py"],
+    files: {
+        "A.cs": "public static class A {public static int First(int value)=>value;}",
+        "B.cs": "public static class B {public static uint Second(uint value)=>value;}"
+    }
+};
+const report = await AnalyzeProject(options);
+if (report.compatible) console.log((await ConvertProject(options)).outputs);
+else console.log(JSON.stringify(report.targets, null, 2));
+```
+
+AnalyzeProject prüft die Generatoren im Speicher und meldet pro Ziel den ersten
+Fehler. Ungültige Ziellisten werden vorab abgelehnt. Die Prüfung umfasst keine
+native Kompilierung oder Ausführung. ConvertProject verlangt Erfolg für alle Ziele.
+
+- files enthält bis zu 128 relative Dateinamen mit / und zusammen höchstens
+  vier Millionen UTF-16-Codeeinheiten. Alle Quellen verwenden dieselbe Sprache.
+  Für JS und TS sind benannte relative Importe ohne Alias möglich. Namen müssen
+  projektweit eindeutig sein. Zyklische Klassenbezüge werden abgelehnt.
+- µXXL2JS 0.1.2 verarbeitet C#-Dateien separat. Für gemeinsame Symbolauflösung
+  einen Adapter als projectFrontend übergeben. Er erhält files, language,
+  targets mit genau einem Zwischenziel und registry (FrontendLanguages aus
+  gulp-mu-js2xxl/languages). Der Adapter liefert ein XXL2JSResult gemäß
+  src/xxl2js.d.mts. Die bisherigen compileSource-Aufrufe bleiben verfügbar.
+- project.schemaVersion 1 ordnet jedes ausgegebene Symbol über name einer
+  stabilen id und location zu. sourceId ist der Schlüssel in files. start und
+  end markieren halboffene UTF-16-Bereiche im Original ab null. Für mappings
+  zählt offset ab function oder class im normalisierten annotierten JavaScript
+  ohne export. Nur bei exakter Zuordnung meldet die Diagnose expression.
+- declarations behält die geprüften Transporttypen type. native kann den
+  ursprünglichen Typ enthalten. DescribeNativeType beschreibt verschachtelte
+  Generics, Collections, Arrays, Nullable-Typen und über project.enums gemeldete
+  Enums. Die Deskriptoren erweitern die Informationen im Vertrag. Die tatsächlich
+  ausführbaren Formen hängen weiterhin vom Zielgenerator ab.
+- Für PHP (64 Bit), Python, Kotlin und Go umfasst das Integer-Profil reine
+  Rückgabeausdrücke mit int und uint, Bitoperationen, Verschiebungen, Addition,
+  Subtraktion, Math.imul und Vergleichen. Division gehört nicht zum Profil.
+  npm run verify:integers vergleicht Grenzwerte mit .NET 8.
+  npm run verify:project-links prüft verknüpfte Klassen und Funktionen in PHP und Swift.
+
 ## Prüfung im Quellprojekt
 
 npm run verify:xxl2js-project vergleicht PHP und WASM mit einem .NET-8-Build.

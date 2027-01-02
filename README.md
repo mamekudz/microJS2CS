@@ -6,7 +6,7 @@
 
 [English](#english) · [Deutsch](#deutsch) · [Español](#espa%C3%B1ol) · [Français](#fran%C3%A7ais) · [Русский](#%D1%80%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9) · [日本語](#%E6%97%A5%E6%9C%AC%E8%AA%9E) · [한국어](#%ED%95%9C%EA%B5%AD%EC%96%B4) · [简体中文](#%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87)
 
-[npm · gulp-mu-js2xxl](https://www.npmjs.com/package/gulp-mu-js2xxl) · 1.8.0 · MIT · [µXXL2JS on npm](https://www.npmjs.com/package/gulp-mu-xxl2js)
+[npm · gulp-mu-js2xxl](https://www.npmjs.com/package/gulp-mu-js2xxl) · 1.9.0 · MIT · [µXXL2JS on npm](https://www.npmjs.com/package/gulp-mu-xxl2js)
 
 ---
 
@@ -19,7 +19,7 @@
 Requires Node.js 20 or later.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.8.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.9.0
 ```
 
 The former package `gulp-mu-js2cs` was renamed to `gulp-mu-js2xxl`. Update package dependencies and import paths when migrating.
@@ -323,7 +323,7 @@ The companion project [µXXL2JS](https://github.com/mamekudz/microXXL2JS) (gulp-
 Install both packages in the same project. For C#, µXXL2JS needs the .NET 8 runtime. Save the class as Demo.cs and the script as bridge.mjs.
 
 ```sh
-npm install --save-dev gulp-mu-xxl2js@0.1.1
+npm install --save-dev gulp-mu-xxl2js@0.1.2
 ```
 
 ```csharp
@@ -393,6 +393,38 @@ node counter.mjs prints Counter, Counter. Each target exposes PHP or Swift code 
 contract contains the canonical input language, native types and symbols. The handoff checks type comments against declarations. Keep them when editing. A lost integer type cannot be recovered from number alone.
 
 ProjectDiagnostic reports code, stage and sourceId. A locationBasis of frontend identifies a position reported by the frontend. With declaration it points to the original declaration name. Pass source for this lookup. A position may be absent if no match is available.
+
+#### Check multiple files before converting
+
+Save the code as check.mjs. In files, each relative path maps to its source text. The import of ./math.js resolves to math.ts in the same directory. Use named imports without aliases and unique class and function names.
+
+```js
+import { AnalyzeProject, ConvertProject } from "gulp-mu-js2xxl";
+
+const files = {
+  "main.ts": `import { twice } from "./math.js";
+    export function score(n: number): number {
+      return twice(n) + 1;
+    }`,
+  "math.ts": `export function twice(n: number): number {
+      return n * 2;
+    }`
+};
+const options = { files, language: "ts", targets: ["php", "swift"] };
+const report = await AnalyzeProject(options);
+if (report.compatible) {
+  const { outputs } = await ConvertProject(options);
+  for (const o of outputs) console.log(o.target, o.methods.length);
+} else {
+  console.log(JSON.stringify(report.targets, null, 2));
+}
+```
+
+Run node check.mjs. It prints php 2 and swift 2. Each target receives score and twice. AnalyzeProject checks the generators in memory without compiling or running target programs. If a check fails, report.targets shows the first diagnostic for each affected target. ConvertProject requires all targets to pass.
+
+For C#, µXXL2JS 0.1.2 processes files individually. Cross-file C# references require a projectFrontend adapter that resolves symbols across the project. FrontendLanguages from gulp-mu-js2xxl/languages lists the language identifiers. A locationBasis of expression points to an exact match in the original source.
+
+DescribeNativeType describes types such as Dictionary<string, int?[]> and enums. Target support depends on the generator. PHP (64-bit), Python, Kotlin and Go support simple int and uint return expressions with addition, subtraction, Math.imul, bitwise operations and shifts. Division is outside this profile.
 
 ### Controlling downloads and updates
 
@@ -474,7 +506,7 @@ MIT. Copyright © 2026 Meinolf Amekudzi. See [LICENSE](https://github.com/mameku
 Voraussetzung ist Node.js ab Version 20.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.8.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.9.0
 ```
 
 Das frühere Paket `gulp-mu-js2cs` wurde in `gulp-mu-js2xxl` umbenannt. Bei der Migration müssen Paketabhängigkeiten und Importpfade angepasst werden.
@@ -778,7 +810,7 @@ Das Schwesterprojekt [µXXL2JS](https://github.com/mamekudz/microXXL2JS) (gulp-m
 Installiere beide Pakete im selben Projekt. Für C# benötigt µXXL2JS die .NET-8-Runtime. Speichere die Klasse als Demo.cs und das Skript als bridge.mjs.
 
 ```sh
-npm install --save-dev gulp-mu-xxl2js@0.1.1
+npm install --save-dev gulp-mu-xxl2js@0.1.2
 ```
 
 ```csharp
@@ -848,6 +880,38 @@ node counter.mjs gibt Counter, Counter aus. Die Quelltexte für PHP und Swift st
 contract enthält die kanonische Eingabesprache, native Typen und Symbole. Die Übergabe prüft die Typkommentare gegen die Deklarationen. Erhalte sie beim Bearbeiten. Ein verlorener Integer-Typ lässt sich aus number allein nicht rekonstruieren.
 
 ProjectDiagnostic nennt code, stage und sourceId. Bei locationBasis frontend stammt die Position vom Frontend. Bei declaration verweist sie auf den Deklarationsnamen im Original. Übergib dazu auch source. Ohne Zuordnung kann die Position fehlen.
+
+#### Mehrere Dateien vor der Konvertierung prüfen
+
+Speichere den Code als check.mjs. files ordnet relativen Pfaden den Quelltext zu. Der Import von ./math.js findet math.ts im selben Verzeichnis. Verwende benannte Importe ohne Alias und eindeutige Namen für Klassen und Funktionen.
+
+```js
+import { AnalyzeProject, ConvertProject } from "gulp-mu-js2xxl";
+
+const files = {
+  "main.ts": `import { twice } from "./math.js";
+    export function score(n: number): number {
+      return twice(n) + 1;
+    }`,
+  "math.ts": `export function twice(n: number): number {
+      return n * 2;
+    }`
+};
+const options = { files, language: "ts", targets: ["php", "swift"] };
+const report = await AnalyzeProject(options);
+if (report.compatible) {
+  const { outputs } = await ConvertProject(options);
+  for (const o of outputs) console.log(o.target, o.methods.length);
+} else {
+  console.log(JSON.stringify(report.targets, null, 2));
+}
+```
+
+node check.mjs gibt php 2 und swift 2 aus. Beide Ziele erhalten die Funktionen score und twice. AnalyzeProject prüft die Generatoren im Speicher, ohne Zielprogramme zu kompilieren oder auszuführen. Bei einem Fehler zeigt report.targets die erste Diagnose je betroffenem Ziel. ConvertProject verlangt, dass alle Ziele geeignet sind.
+
+Für C# verarbeitet µXXL2JS 0.1.2 jede Datei einzeln. Für Verweise zwischen C#-Dateien benötigt projectFrontend einen Adapter mit gemeinsamer Symbolauflösung. FrontendLanguages aus gulp-mu-js2xxl/languages liefert die Sprachkennungen. Bei locationBasis expression verweist die Diagnose auf einen exakt zugeordneten Ausdruck im Original.
+
+DescribeNativeType beschreibt etwa Dictionary<string, int?[]> sowie Enums. Die Typangabe allein garantiert keine Zielunterstützung. PHP (64 Bit), Python, Kotlin und Go unterstützen einfache int- und uint-Rückgaben mit Addition, Subtraktion, Math.imul, Bitoperationen und Verschiebungen. Division liegt außerhalb dieses Profils.
 
 ### Downloads und Updates steuern
 
@@ -929,7 +993,7 @@ MIT. Copyright © 2026 Meinolf Amekudzi. Siehe [LICENSE](https://github.com/mame
 El requisito previo es Node.js a partir de la versión 20.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.8.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.9.0
 ```
 
 El paquete anterior `gulp-mu-js2cs` pasó a llamarse `gulp-mu-js2xxl`. Durante la migración, se deben ajustar las dependencias de los paquetes y las rutas de importación.
@@ -1233,7 +1297,7 @@ El proyecto hermano [µXXL2JS](https://github.com/mamekudz/microXXL2JS) (gulp-mu
 Instala ambos paquetes en el mismo proyecto. Para C#, µXXL2JS requiere el entorno de ejecución de .NET 8. Guarda la clase como Demo.cs y el script como bridge.mjs.
 
 ```sh
-npm install --save-dev gulp-mu-xxl2js@0.1.1
+npm install --save-dev gulp-mu-xxl2js@0.1.2
 ```
 
 ```csharp
@@ -1303,6 +1367,38 @@ node counter.mjs imprime Counter, Counter. Cada destino expone el código PHP o 
 contract contiene el nombre canónico del lenguaje de entrada, los tipos nativos y los símbolos. La transferencia coteja los comentarios de tipo con las declaraciones. Consérvalos al editar. El tipo number por sí solo no permite recuperar un tipo entero perdido.
 
 ProjectDiagnostic indica code, stage y sourceId. Si locationBasis vale frontend, la posición procede del analizador de entrada. Si vale declaration, apunta al nombre de la declaración original. Pasa source para esta búsqueda. Si no hay coincidencia, puede faltar la posición.
+
+#### Comprobar varios archivos antes de la conversión
+
+Guarda el código como check.mjs. En files, cada ruta relativa se asocia a su código fuente. La importación de ./math.js se resuelve en math.ts del mismo directorio. Usa importaciones con nombre sin alias y nombres únicos para clases y funciones.
+
+```js
+import { AnalyzeProject, ConvertProject } from "gulp-mu-js2xxl";
+
+const files = {
+  "main.ts": `import { twice } from "./math.js";
+    export function score(n: number): number {
+      return twice(n) + 1;
+    }`,
+  "math.ts": `export function twice(n: number): number {
+      return n * 2;
+    }`
+};
+const options = { files, language: "ts", targets: ["php", "swift"] };
+const report = await AnalyzeProject(options);
+if (report.compatible) {
+  const { outputs } = await ConvertProject(options);
+  for (const o of outputs) console.log(o.target, o.methods.length);
+} else {
+  console.log(JSON.stringify(report.targets, null, 2));
+}
+```
+
+Ejecuta node check.mjs. Aparecen php 2 y swift 2. Cada destino recibe score y twice. AnalyzeProject comprueba los generadores en memoria sin compilar ni ejecutar los programas de destino. Si hay errores, report.targets muestra el primer diagnóstico de cada destino afectado. ConvertProject exige que todos superen la comprobación.
+
+Para C#, µXXL2JS 0.1.2 procesa cada archivo por separado. Las referencias entre archivos C# requieren un adaptador projectFrontend que resuelva los símbolos de todo el proyecto. FrontendLanguages de gulp-mu-js2xxl/languages enumera los identificadores de lenguaje. El valor expression de locationBasis señala una expresión localizada con precisión en el original.
+
+DescribeNativeType describe tipos como Dictionary<string, int?[]> y enumeraciones. La compatibilidad depende del generador. PHP (64 bits), Python, Kotlin y Go admiten expresiones simples de retorno int y uint con suma, resta, Math.imul, operaciones de bits y desplazamientos. Este perfil excluye la división.
 
 ### Control de descargas y actualizaciones
 
@@ -1384,7 +1480,7 @@ MIT. Copyright © 2026 Meinolf Amekudzi. Consulte [LICENCIA](https://github.com/
 Le prérequis est Node.js à partir de la version 20.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.8.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.9.0
 ```
 
 L'ancien package `gulp-mu-js2cs` a été renommé `gulp-mu-js2xxl`. Pendant la migration, les dépendances des packages et les chemins d’importation doivent être ajustés.
@@ -1688,7 +1784,7 @@ Le projet complémentaire [µXXL2JS](https://github.com/mamekudz/microXXL2JS) (g
 Installe les deux paquets dans le même projet. Pour C#, µXXL2JS nécessite le runtime .NET 8. Enregistre la classe dans Demo.cs et le script dans bridge.mjs.
 
 ```sh
-npm install --save-dev gulp-mu-xxl2js@0.1.1
+npm install --save-dev gulp-mu-xxl2js@0.1.2
 ```
 
 ```csharp
@@ -1758,6 +1854,38 @@ node counter.mjs affiche Counter, Counter. Chaque cible fournit le code PHP ou S
 contract contient le nom canonique du langage source, les types natifs et les symboles. Le transfert vérifie les commentaires de type par rapport aux déclarations. Conserve-les lors des modifications. Le type number seul ne permet pas de retrouver un type entier perdu.
 
 ProjectDiagnostic indique code, stage et sourceId. Si locationBasis vaut frontend, la position vient de l’analyseur. Si sa valeur est declaration, elle désigne le nom de la déclaration d’origine. Fournis source pour cette recherche. Sans correspondance, la position peut manquer.
+
+#### Vérifier plusieurs fichiers avant la conversion
+
+Enregistrez le code dans check.mjs. Dans files, chaque chemin relatif correspond au texte source. L’import de ./math.js désigne math.ts dans le même répertoire. Utilisez des imports nommés sans alias et des noms uniques pour les classes et les fonctions.
+
+```js
+import { AnalyzeProject, ConvertProject } from "gulp-mu-js2xxl";
+
+const files = {
+  "main.ts": `import { twice } from "./math.js";
+    export function score(n: number): number {
+      return twice(n) + 1;
+    }`,
+  "math.ts": `export function twice(n: number): number {
+      return n * 2;
+    }`
+};
+const options = { files, language: "ts", targets: ["php", "swift"] };
+const report = await AnalyzeProject(options);
+if (report.compatible) {
+  const { outputs } = await ConvertProject(options);
+  for (const o of outputs) console.log(o.target, o.methods.length);
+} else {
+  console.log(JSON.stringify(report.targets, null, 2));
+}
+```
+
+Exécutez node check.mjs. La commande affiche php 2 et swift 2. Chaque cible reçoit score et twice. AnalyzeProject vérifie les générateurs en mémoire sans compiler ni exécuter les programmes cibles. En cas d’échec, report.targets indique le premier diagnostic de chaque cible concernée. ConvertProject exige la réussite de toutes les vérifications.
+
+Pour C#, µXXL2JS 0.1.2 traite les fichiers séparément. Les références entre fichiers C# nécessitent un adaptateur projectFrontend qui résout les symboles du projet entier. FrontendLanguages dans gulp-mu-js2xxl/languages répertorie les identifiants de langage. La valeur expression de locationBasis désigne une expression précisément localisée dans le code source.
+
+DescribeNativeType décrit des types tels que Dictionary<string, int?[]> et les énumérations. La prise en charge dépend du générateur. PHP (64 bits), Python, Kotlin et Go acceptent les expressions de retour simples de type int ou uint avec addition, soustraction, Math.imul, opérations bit à bit et décalages. La division reste hors de ce profil.
 
 ### Gérer les téléchargements et les mises à jour
 
@@ -1839,7 +1967,7 @@ MIT. Copyright © 2026 Meinolf Amekudzi. Voir [LICENCE](https://github.com/mamek
 Необходимым условием является Node.js версии 20.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.8.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.9.0
 ```
 
 Бывший пакет `gulp-mu-js2cs` был переименован в `gulp-mu-js2xxl`. Во время миграции необходимо настроить зависимости пакетов и пути импорта.
@@ -2143,7 +2271,7 @@ await PackageSite({
 Установите оба пакета в одном проекте. Для C# нужна среда выполнения .NET 8. Сохраните класс в Demo.cs, а скрипт в bridge.mjs.
 
 ```sh
-npm install --save-dev gulp-mu-xxl2js@0.1.1
+npm install --save-dev gulp-mu-xxl2js@0.1.2
 ```
 
 ```csharp
@@ -2213,6 +2341,38 @@ console.log(outputs.map(o => o.classes[0].name).join(", "));
 Объект contract содержит каноническое имя исходного языка, нативные типы и символы. При передаче комментарии типов сверяются с объявлениями. Сохраняйте их при редактировании. По одному лишь number нельзя восстановить утраченный целочисленный тип.
 
 ProjectDiagnostic сообщает code, stage и sourceId. Значение frontend в locationBasis означает позицию от входного анализатора, а declaration указывает на имя исходного объявления. Передайте source для поиска. Если совпадения нет, позиция может отсутствовать.
+
+#### Проверка нескольких файлов перед преобразованием
+
+Сохраните код в check.mjs. В объекте files каждому относительному пути соответствует исходный текст. Импорт ./math.js указывает на math.ts в том же каталоге. Используйте именованный импорт без псевдонимов и уникальные имена классов и функций.
+
+```js
+import { AnalyzeProject, ConvertProject } from "gulp-mu-js2xxl";
+
+const files = {
+  "main.ts": `import { twice } from "./math.js";
+    export function score(n: number): number {
+      return twice(n) + 1;
+    }`,
+  "math.ts": `export function twice(n: number): number {
+      return n * 2;
+    }`
+};
+const options = { files, language: "ts", targets: ["php", "swift"] };
+const report = await AnalyzeProject(options);
+if (report.compatible) {
+  const { outputs } = await ConvertProject(options);
+  for (const o of outputs) console.log(o.target, o.methods.length);
+} else {
+  console.log(JSON.stringify(report.targets, null, 2));
+}
+```
+
+Команда node check.mjs выводит php 2 и swift 2. Для каждого языка генерируются функции score и twice. AnalyzeProject проверяет генераторы в памяти без компиляции и запуска целевых программ. При сбое report.targets показывает первую ошибку для каждого проблемного языка. Для ConvertProject все проверки должны пройти успешно.
+
+Для C# µXXL2JS 0.1.2 обрабатывает файлы по отдельности. Для ссылок между файлами C# нужен адаптер projectFrontend с разрешением символов во всём проекте. Список идентификаторов языков доступен в FrontendLanguages из gulp-mu-js2xxl/languages. Значение expression в locationBasis указывает на точно сопоставленное выражение в исходном коде.
+
+DescribeNativeType описывает типы вроде Dictionary<string, int?[]> и перечисления. Поддержка зависит от генератора. PHP (64 бита), Python, Kotlin и Go поддерживают простые выражения возврата int и uint со сложением, вычитанием, Math.imul, побитовыми операциями и сдвигами. Деление в этот профиль не входит.
 
 ### Управление загрузками и обновлениями
 
@@ -2294,7 +2454,7 @@ MIT. Copyright © 2026 Мейнольф Амекудзи. См. [ЛИЦЕНЗИ�
 前提条件はバージョン 20 の Node.js です。
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.8.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.9.0
 ```
 
 以前のパッケージ `gulp-mu-js2cs` は、`gulp-mu-js2xxl` に名前が変更されました。移行中に、パッケージの依存関係とインポート パスを調整する必要があります。
@@ -2598,7 +2758,7 @@ public-anonymous では鍵が公開されます。アクセス制御には exter
 両方のパッケージを同じプロジェクトにインストールします。C# には .NET 8 ランタイムが必要です。クラスを Demo.cs、スクリプトを bridge.mjs として保存します。
 
 ```sh
-npm install --save-dev gulp-mu-xxl2js@0.1.1
+npm install --save-dev gulp-mu-xxl2js@0.1.2
 ```
 
 ```csharp
@@ -2668,6 +2828,38 @@ node counter.mjs は Counter, Counter を出力します。各出力の classes[
 contract には正規化した入力言語名、ネイティブ型、シンボルが含まれます。受け渡し時に型コメントと宣言を照合するため、編集時にもコメントを残してください。失われた整数型は number だけでは復元できません。
 
 ProjectDiagnostic は code、stage、sourceId を返します。locationBasis が frontend なら入力解析時の位置、declaration なら元の宣言名の位置を示します。検索には source を渡します。一致しない場合は位置が省略されます。
+
+#### 変換前に複数のファイルを確認する
+
+コードを check.mjs に保存します。files では各相対パスにソーステキストを対応付けます。./math.js のインポート先は同じディレクトリの math.ts です。別名を使わずに名前付きインポートを行い、クラス名と関数名が重複しないようにします。
+
+```js
+import { AnalyzeProject, ConvertProject } from "gulp-mu-js2xxl";
+
+const files = {
+  "main.ts": `import { twice } from "./math.js";
+    export function score(n: number): number {
+      return twice(n) + 1;
+    }`,
+  "math.ts": `export function twice(n: number): number {
+      return n * 2;
+    }`
+};
+const options = { files, language: "ts", targets: ["php", "swift"] };
+const report = await AnalyzeProject(options);
+if (report.compatible) {
+  const { outputs } = await ConvertProject(options);
+  for (const o of outputs) console.log(o.target, o.methods.length);
+} else {
+  console.log(JSON.stringify(report.targets, null, 2));
+}
+```
+
+node check.mjs を実行すると php 2 と swift 2 が表示されます。両方の出力に score と twice が含まれます。AnalyzeProject は出力プログラムをコンパイルも実行もせず、メモリ上でジェネレーターを検査します。失敗した場合、report.targets に対象ごとの最初の診断が表示されます。ConvertProject ではすべての対象が検査に合格する必要があります。
+
+µXXL2JS 0.1.2 は C# ファイルを個別に処理します。ファイル間の参照には、プロジェクト全体でシンボルを解決する projectFrontend アダプターが必要です。言語 ID は gulp-mu-js2xxl/languages の FrontendLanguages で確認できます。locationBasis が expression の場合、診断は元のソースで正確に対応する式を指します。
+
+DescribeNativeType は Dictionary<string, int?[]> や列挙型などの型を記述します。対応状況はジェネレーターによって異なります。PHP（64 ビット）、Python、Kotlin、Go では、加算、減算、Math.imul、ビット演算、シフトを使う単純な int と uint の戻り式に対応しています。除算は対象外です。
 
 ### ダウンロードと更新の制御
 
@@ -2749,7 +2941,7 @@ MIT。著作権 © 2026 Meinolf Amekudzi. [ライセンス](https://github.com/m
 전제 조건은 버전 20부터 Node.js입니다.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.8.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.9.0
 ```
 
 이전 패키지 `gulp-mu-js2cs`는 `gulp-mu-js2xxl`로 이름이 변경되었습니다. 마이그레이션 중에 패키지 종속성과 가져오기 경로를 조정해야 합니다.
@@ -3053,7 +3245,7 @@ public-anonymous에서는 키가 공개됩니다. 접근을 제어하려면 exte
 두 패키지를 같은 프로젝트에 설치합니다. C#에는 .NET 8 런타임이 필요합니다. 클래스는 Demo.cs로, 스크립트는 bridge.mjs로 저장합니다.
 
 ```sh
-npm install --save-dev gulp-mu-xxl2js@0.1.1
+npm install --save-dev gulp-mu-xxl2js@0.1.2
 ```
 
 ```csharp
@@ -3123,6 +3315,38 @@ node counter.mjs는 Counter, Counter를 출력합니다. 각 결과의 classes[0
 contract에는 표준 입력 언어 이름, 네이티브 타입과 기호가 포함됩니다. 전달할 때 타입 주석과 선언을 대조하므로 편집 시 주석을 보존하세요. number만으로는 사라진 정수 타입을 복원할 수 없습니다.
 
 ProjectDiagnostic은 code, stage, sourceId를 제공합니다. locationBasis가 frontend이면 입력 분석기가 보고한 위치이며 declaration이면 원래 선언 이름의 위치입니다. 검색하려면 source를 전달하세요. 일치하는 선언이 없으면 위치가 생략될 수 있습니다.
+
+#### 변환 전에 여러 파일 검사하기
+
+코드를 check.mjs로 저장합니다. files에서 각 상대 경로에 소스 텍스트를 연결합니다. ./math.js를 가져오면 같은 디렉터리의 math.ts를 찾습니다. 별칭 없이 이름으로 가져오고 클래스와 함수 이름이 중복되지 않도록 합니다.
+
+```js
+import { AnalyzeProject, ConvertProject } from "gulp-mu-js2xxl";
+
+const files = {
+  "main.ts": `import { twice } from "./math.js";
+    export function score(n: number): number {
+      return twice(n) + 1;
+    }`,
+  "math.ts": `export function twice(n: number): number {
+      return n * 2;
+    }`
+};
+const options = { files, language: "ts", targets: ["php", "swift"] };
+const report = await AnalyzeProject(options);
+if (report.compatible) {
+  const { outputs } = await ConvertProject(options);
+  for (const o of outputs) console.log(o.target, o.methods.length);
+} else {
+  console.log(JSON.stringify(report.targets, null, 2));
+}
+```
+
+node check.mjs를 실행하면 php 2와 swift 2가 출력됩니다. 두 대상 모두 score와 twice를 받습니다. AnalyzeProject는 대상 프로그램을 컴파일하거나 실행하지 않고 메모리에서 생성기를 검사합니다. 실패하면 report.targets에 해당 대상별로 첫 번째 진단이 표시됩니다. ConvertProject를 사용하려면 모든 대상이 검사를 통과해야 합니다.
+
+µXXL2JS 0.1.2는 C# 파일을 개별적으로 처리합니다. C# 파일 간 참조에는 프로젝트 전체에서 기호를 확인하는 projectFrontend 어댑터가 필요합니다. 언어 식별자는 gulp-mu-js2xxl/languages의 FrontendLanguages에서 확인할 수 있습니다. locationBasis가 expression이면 진단이 원본에서 정확히 대응하는 식을 가리킵니다.
+
+DescribeNativeType은 Dictionary<string, int?[]> 등의 형식과 열거형을 설명합니다. 지원 범위는 생성기에 따라 다릅니다. PHP(64비트), Python, Kotlin, Go에서는 덧셈, 뺄셈, Math.imul, 비트 연산 및 시프트를 사용하는 간단한 int 및 uint 반환식을 지원합니다. 나눗셈은 이 범위에 포함되지 않습니다.
 
 ### 다운로드와 업데이트 제어
 
@@ -3204,7 +3428,7 @@ MIT. 저작권 © 2026 Meinolf Amekudzi. [라이센스](https://github.com/mamek
 先决条件是版本 20 中的 Node.js。
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.8.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.9.0
 ```
 
 之前的封装 `gulp-mu-js2cs` 已更名为 `gulp-mu-js2xxl`。在迁移过程中，必须调整包依赖关系和导入路径。
@@ -3508,7 +3732,7 @@ await PackageSite({
 在同一个项目中安装这两个包。处理 C# 需要 .NET 8 运行时。将类保存为 Demo.cs，将脚本保存为 bridge.mjs。
 
 ```sh
-npm install --save-dev gulp-mu-xxl2js@0.1.1
+npm install --save-dev gulp-mu-xxl2js@0.1.2
 ```
 
 ```csharp
@@ -3578,6 +3802,38 @@ node counter.mjs 输出 Counter, Counter。每个结果的 classes[0].source 包
 contract 包含输入语言的规范名称、原生类型和符号。传递时会核对类型注释和声明，请在编辑时保留这些注释。仅凭 number 无法恢复丢失的整数类型。
 
 ProjectDiagnostic 提供 code、stage 和 sourceId。locationBasis 为 frontend 时，位置由前端报告。为 declaration 时，位置指向原始声明的名称。请传入 source 以便查找。没有匹配项时可能不提供位置。
+
+#### 转换前检查多个文件
+
+将代码保存为 check.mjs。files 将每个相对路径映射到源代码。导入 ./math.js 时会找到同一目录下的 math.ts。请使用不带别名的具名导入，并确保类名和函数名唯一。
+
+```js
+import { AnalyzeProject, ConvertProject } from "gulp-mu-js2xxl";
+
+const files = {
+  "main.ts": `import { twice } from "./math.js";
+    export function score(n: number): number {
+      return twice(n) + 1;
+    }`,
+  "math.ts": `export function twice(n: number): number {
+      return n * 2;
+    }`
+};
+const options = { files, language: "ts", targets: ["php", "swift"] };
+const report = await AnalyzeProject(options);
+if (report.compatible) {
+  const { outputs } = await ConvertProject(options);
+  for (const o of outputs) console.log(o.target, o.methods.length);
+} else {
+  console.log(JSON.stringify(report.targets, null, 2));
+}
+```
+
+运行 node check.mjs 会输出 php 2 和 swift 2。两个目标都包含 score 和 twice。AnalyzeProject 在内存中检查生成器，无需编译或运行目标程序。如果检查失败，report.targets 会显示每个受影响目标的首条诊断信息。ConvertProject 要求所有目标均通过检查。
+
+µXXL2JS 0.1.2 单独处理每个 C# 文件。跨文件引用需要使用能在整个项目中解析符号的 projectFrontend 适配器。可通过 gulp-mu-js2xxl/languages 中的 FrontendLanguages 查看语言标识符。locationBasis 为 expression 时，诊断信息指向原始代码中精确匹配的表达式。
+
+DescribeNativeType 可描述 Dictionary<string, int?[]> 等类型及枚举。实际支持范围取决于生成器。PHP（64 位）、Python、Kotlin 和 Go 支持使用加法、减法、Math.imul、按位运算和移位的简单 int 和 uint 返回表达式。此范围不包括除法。
 
 ### 管理下载和更新
 

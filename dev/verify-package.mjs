@@ -26,7 +26,7 @@ const site = await PackageSite({project:'test',version:'1',outputDir:'site',acce
     files:[{name:'index.html',bytes:new TextEncoder().encode('ok')}]});
 assert.equal(typeof CreateSiteHandler({...site,baseURL:'https://example.test/'}),'function');
 assert.equal(InspectWasm(Uint8Array.of(0,97,115,109,1,0,0,0)).bytes, 8);
-assert.deepEqual(Object.keys(api), ["CompileXXL2JS", "ConvertClass", "ConvertMethod", "ConvertMethodSource", "ConvertProject", "CppRuntimeHeader", "CsRuntimeSource", "JavaRuntimeSource", "ProjectDiagnostic", "RustRuntimeSource", "SelectSource", "SwiftRuntimeSource"]);
+assert.deepEqual(Object.keys(api), ["AnalyzeProject", "CompileXXL2JS", "ConvertClass", "ConvertMethod", "ConvertMethodSource", "ConvertProject", "CppRuntimeHeader", "CsRuntimeSource", "DescribeNativeType", "JavaRuntimeSource", "ProjectDiagnostic", "RustRuntimeSource", "SelectSource", "SwiftRuntimeSource"]);
 function Scale(_value) {
     //@CS:{types:{_value:"double",factor:"double"},returnType:"double"}
     const factor = 2;
@@ -104,7 +104,8 @@ const bridges = samples.filter(source => source.includes('writeFileSync("Demo.ph
 const demos = [...readme.matchAll(/\x60{3}csharp\n(public static class Demo \{[\s\S]*?)\x60{3}/g)]
     .map(match => match[1]).filter(source => source.includes("double Twice("));
 const counters = samples.filter(source => source.includes("await CompileXXL2JS(input,"));
-for (const examples of [bridges, demos, counters]) {
+const checks = samples.filter(source => source.includes("await AnalyzeProject(options)"));
+for (const examples of [bridges, demos, counters, checks]) {
     assert.equal(examples.length, locales.active.length);
     assert.equal(new Set(examples).size, 1);
 }
@@ -117,6 +118,9 @@ if (process.env.MU_VERIFY_XXL2JS === "1" || process.env.MU_XXL2JS_ENTRY) {
     await writeFile(join(directory, "Demo.cs"), demos[0]);
     await writeFile(join(directory, "bridge.mjs"), bridges[0]);
     await writeFile(join(directory, "counter.mjs"), counters[0]);
+    await writeFile(join(directory, "check.mjs"), checks[0]);
+    assert.deepEqual(execFileSync(process.execPath, ["check.mjs"], options).trim().split(/\r?\n/), ["php 2", "swift 2"]);
+    console.log("Installed archive: README multi-file analysis and PHP/Swift conversion passed.");
     assert.equal(execFileSync(process.execPath, ["counter.mjs"], options).trim(), "Counter, Counter");
     assert.equal(execFileSync(process.execPath, ["bridge.mjs"], options).trim(), "7");
     if (process.env.MU_PHP) {

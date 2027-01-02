@@ -297,6 +297,12 @@ export function EmitSwift(node, { name, before, metadata, parameters, result, fa
             return 'MuScalar.collection(' + quote(n.callee.name) + (n.arguments.length ? ', ' + expr(n.arguments[0]) : '') + ')';
         case 'CallExpression': {
             const c = n.callee;
+            if (c.type === 'Identifier' && !lookup(c.name) && context.swiftFunctions?.[c.name]) {
+                const signature = context.swiftFunctions[c.name];
+                if (signature.result === 'void' || signature.parameters.length !== n.arguments.length ||
+                    n.arguments.some(a => a.type === 'SpreadElement')) fail('SWIFT_UNSUPPORTED_CALL', c.name);
+                return '(try __mu_swift_' + c.name + '(' + n.arguments.map(expr).join(', ') + '))';
+            }
             if (c.type === 'Identifier' && c.name === 'String' && !lookup('String') && n.arguments.length === 1 && n.arguments[0].type !== 'SpreadElement')
                 return 'try ' + expr(n.arguments[0]) + '.asJSString()';
             if(c.type==='Identifier' && c.name==='RegExp' && !lookup('RegExp')) {

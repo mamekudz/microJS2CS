@@ -311,7 +311,7 @@ The companion project [µXXL2JS](https://github.com/mamekudz/microXXL2JS) (gulp-
 Install both packages in the same project. For C#, µXXL2JS needs the .NET 8 runtime. Save the class as Demo.cs and the script as bridge.mjs.
 
 ```sh
-npm install --save-dev gulp-mu-xxl2js@0.1.1
+npm install --save-dev gulp-mu-xxl2js@0.1.2
 ```
 
 ```csharp
@@ -381,6 +381,38 @@ node counter.mjs prints Counter, Counter. Each target exposes PHP or Swift code 
 contract contains the canonical input language, native types and symbols. The handoff checks type comments against declarations. Keep them when editing. A lost integer type cannot be recovered from number alone.
 
 ProjectDiagnostic reports code, stage and sourceId. A locationBasis of frontend identifies a position reported by the frontend. With declaration it points to the original declaration name. Pass source for this lookup. A position may be absent if no match is available.
+
+#### Check multiple files before converting
+
+Save the code as check.mjs. In files, each relative path maps to its source text. The import of ./math.js resolves to math.ts in the same directory. Use named imports without aliases and unique class and function names.
+
+```js
+import { AnalyzeProject, ConvertProject } from "gulp-mu-js2xxl";
+
+const files = {
+  "main.ts": `import { twice } from "./math.js";
+    export function score(n: number): number {
+      return twice(n) + 1;
+    }`,
+  "math.ts": `export function twice(n: number): number {
+      return n * 2;
+    }`
+};
+const options = { files, language: "ts", targets: ["php", "swift"] };
+const report = await AnalyzeProject(options);
+if (report.compatible) {
+  const { outputs } = await ConvertProject(options);
+  for (const o of outputs) console.log(o.target, o.methods.length);
+} else {
+  console.log(JSON.stringify(report.targets, null, 2));
+}
+```
+
+Run node check.mjs. It prints php 2 and swift 2. Each target receives score and twice. AnalyzeProject checks the generators in memory without compiling or running target programs. If a check fails, report.targets shows the first diagnostic for each affected target. ConvertProject requires all targets to pass.
+
+For C#, µXXL2JS 0.1.2 processes files individually. Cross-file C# references require a projectFrontend adapter that resolves symbols across the project. FrontendLanguages from gulp-mu-js2xxl/languages lists the language identifiers. A locationBasis of expression points to an exact match in the original source.
+
+DescribeNativeType describes types such as Dictionary<string, int?[]> and enums. Target support depends on the generator. PHP (64-bit), Python, Kotlin and Go support simple int and uint return expressions with addition, subtraction, Math.imul, bitwise operations and shifts. Division is outside this profile.
 
 ### Controlling downloads and updates
 

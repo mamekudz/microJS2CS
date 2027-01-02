@@ -53,3 +53,16 @@ export function LanguageVariants({language,profile,artifact,tags=[]}) {
     if(!Array.isArray(tags) || tags.some(tag=>typeof tag!=='string' || !tag.trim() || /[,\r\n]/.test(tag)))throw new TypeError('Expected individual nonempty variant tags');
     return [...new Set([...result,...tags.map(tag=>tag.trim())])];
 }
+
+// Published through /languages. Frontends can opt into this contract without
+// depending on a compiler implementation or adding a circular package dependency.
+export const FrontendLanguages = Object.freeze({
+    schemaVersion: 1,
+    languages: Object.freeze(LanguageRegistry.filter(l => ['javascript','typescript','csharp'].includes(l.id)))
+});
+export function ResolveFrontendLanguage(value) {
+    const entry = ResolveLanguage(value);
+    if (!FrontendLanguages.languages.includes(entry))
+        throw Object.assign(new RangeError('Unsupported input language: '+value),{code:'UNSUPPORTED_INPUT_LANGUAGE'});
+    return entry.id;
+}

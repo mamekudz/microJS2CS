@@ -118,3 +118,9 @@ const bridge: ProjectContract = (await ConvertProject({source:'',language:'cs',v
 await CompileXXL2JS(intermediate, {targets:['php']});
 // @ts-expect-error PHP is a backend, not an intermediate language.
 await ConvertProject({source:'', via:'php'});
+
+import { AnalyzeProject, DescribeNativeType } from 'gulp-mu-js2xxl/compiler';
+import { ResolveFrontendLanguage, FrontendLanguages } from 'gulp-mu-js2xxl/languages';
+const preflight = await AnalyzeProject({files:{'Example.cs':''},language:ResolveFrontendLanguage('C#'),targets:['php']});
+DescribeNativeType('List<int?>');
+FrontendLanguages.languages.map(l => l.aliases);

@@ -1,3 +1,4 @@
+import { EmitInteger } from './backends/integer.mjs';
 import { EmitSwift } from './backends/swift.mjs';
 import { EmitReference } from './backends/reference.mjs';
 import { ValidateSourceArtifact } from "./source-artifact.mjs";
@@ -146,6 +147,8 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
     });
     if (portable) {
         if (_context.referenceCompatibility || selected.raw.size || Object.keys(metadata.casts).length) Fail('PORTABLE_SCALAR_PROFILE', _context.target);
+        if (['int','uint'].includes(result) || parameters.some(p => ['int','uint'].includes(p.type)))
+            return EmitInteger(node, _name, parameters, result, _context, Fail);
         const ir = BuildPureIR(node, { name: _name, parameters, result, localType: id => metadata.types[id.name] ?? Before(id), fail: Fail, functions: _context.portableFunctions, shadowedGlobals:_context.portableGlobalNames, collections:true, updates:true, denseArrayMethods:_context.target==='php', partialApplication:_context.target==='php', mutable:_context.target==='php' });
         if (!ir) Fail('PORTABLE_SCALAR_PROFILE', _context.target + ': direct scalar profile; other forms are pending');
         if (_context.target === 'php') return EmitPhp(ir, Fail, _context.portableClassReceiver);

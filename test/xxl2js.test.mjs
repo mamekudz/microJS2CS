@@ -53,10 +53,10 @@ test('original C# error positions and backend declaration anchors are distinct',
     const sourceId = 'Logic.cs';
     await assert.rejects(ConvertProject({sourceId, source:'public class C {\n public decimal Bad(decimal x)=>x;\n}'}),
         {name:'ProjectDiagnostic',code:'UNSUPPORTED_TYPE',stage:'frontend',sourceId,line:2,column:9,locationBasis:'frontend'});
-    const source = 'public static class C {\r\n // Bad()\r\n public static double Good(double x)=>x;\r\n public static uint Bad(uint n)=>n;\r\n}';
+    const source = 'public static class C {\r\n // Bad()\r\n public static double Good(double x)=>x;\r\n public static uint Bad(uint n)=>n / 2u;\r\n}';
     await assert.rejects(ConvertProject({sourceId, source, targets:['cs','php']}), error => {
         assert.ok(error instanceof ProjectDiagnostic && error.cause instanceof SyntaxError);
-        assert.equal(error.code,'PORTABLE_SCALAR_PROFILE');
+        assert.equal(error.code,'PORTABLE_INTEGER_PROFILE');
         assert.deepEqual([error.stage,error.sourceId,error.target,error.symbol,error.line,error.column,error.locationBasis],
             ['backend',sourceId,'php','Bad',4,21,'declaration']);
         return true;

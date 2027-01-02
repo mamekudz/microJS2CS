@@ -15,3 +15,6 @@ export interface LanguageDefinition {readonly id:string; readonly name:string; r
 export const LanguageRegistry: readonly LanguageDefinition[];
 export function ResolveLanguage(value:string):LanguageDefinition;
 export function LanguageVariants(options:{language:string;profile?:'browser'|'unity';artifact?:WasmInput;tags?:string[]}):string[];
+
+export const FrontendLanguages: Readonly<{ schemaVersion: 1; languages: readonly LanguageDefinition[] }>;
+export function ResolveFrontendLanguage(value: string): 'csharp'|'javascript'|'typescript';
