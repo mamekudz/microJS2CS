@@ -16,6 +16,7 @@ const done = new Promise((resolve,reject)=>{finish=resolve;fail=reject;});
 const server = createServer(async (req,res)=>{
     const path = new URL(req.url,'http://localhost').pathname;
     res.setHeader('Cache-Control','no-store');
+    if(path==='/count') { res.end(String(releases[current].audioHits));return; }
     if (path==='/parts') {
         res.end(JSON.stringify(releases[current].seen));
         return;
@@ -45,6 +46,7 @@ const server = createServer(async (req,res)=>{
             file.endsWith('.json')?'application/json':'application/vnd.mu-js2xxl.encrypted');
         if(file.endsWith('.mux')){
             const {parts,seen,badPart}=releases[current];
+            if(file===releases[current].audio) releases[current].audioHits++;
             if (parts.includes(file)) seen.push(parts.indexOf(file));
             if (file===badPart || file===releases[current].damaged) bytes[bytes.length-1]^=1;
             bytes=gzipSync(bytes);
@@ -64,6 +66,16 @@ try {
             check(location.search==='?slot=3'&&location.hash==='#load','launch parameters');
             const module = await WebAssembly.instantiateStreaming(fetch('./core.wasm'));
             check(module.instance instanceof WebAssembly.Instance,'wasm');
+            const {PreloadSite,WatchSiteUpdates,RegisterSite}=await import('/demo/vendor/service-worker.mjs');
+            if(${n}>0){
+                const progress=[];
+                const loaded=await PreloadSite(location.href,['audio.wav','audio.wav'],{
+                    respectSaveData:false,onProgress:e=>progress.push(e)});
+                check(loaded.bytes===4 && loaded.completed===1,'preload');
+                check(progress.at(-1).loaded===4 && progress.at(-1).completed===1,'progress');
+                const count=Number(await (await fetch('/count')).text());
+                check(count===1,'encrypted cache hit '+count);
+            }
             const range=await fetch('./audio.wav',{headers:{Range:'bytes=1-2'}});
             check(range.status===206&&range.headers.get('Content-Range')==='bytes 1-2/4'&&
                 (await range.text())==='bc','range');
@@ -80,14 +92,23 @@ try {
             check((await fetch('./damaged.bin')).status===502,'damaged');
             check((await fetch('./missing')).status===404,'missing');
             check((await fetch('../old/file')).status===409,'release');
-            check((await caches.keys()).length===0,'persistent cache');
+            check((await caches.keys()).length===(${n}===0?0:1),'persistent cache');
             if(${n}===2) check((await fetch('./denied.bin')).status===403,'denied');
             await fetch('/result',{method:'POST',body:'ok-${n}'});
             if(${n}===0) location.reload();
-            if(${n}===1) location.replace('/demo/?slot=3#load');
+            if(${n}===1){
+                let notice;
+                const stop=WatchSiteUpdates(location.href,event=>{notice=event;});
+                const next=await (await fetch('/demo/manifest.json')).json();
+                await RegisterSite('/demo/',next.release);
+                stop();
+                check(notice?.release===next.release,'update notice');
+                check((await fetch('./audio.wav')).status===409,'mixed tabs');
+                location.replace(notice.restart);
+            }
         } catch(e){await fetch('/result',{method:'POST',body:String(e)})}
         </script>`;
-        await PackageSite({project:'test',version:'1.0.'+n,outputDir,chunkBytes:65536,...(n===2?{access:'external',key,keyId:'session'}:{access:'public-anonymous'}),files:[
+        await PackageSite({project:'test',version:'1.0.'+n,outputDir,chunkBytes:65536,persistentBytes:n?262144:0,preload:n?['audio.wav']:[],...(n===2?{access:'external',key,keyId:'session'}:{access:'public-anonymous'}),files:[
             {name:'index.html',bytes:Buffer.from(source)},
             {name:'core.wasm',bytes:Buffer.concat([
                 Buffer.from([0,97,115,109,1,0,0,0,0,128,128,8,3,112,97,100]),Buffer.alloc(131072-4)])},
@@ -100,7 +121,7 @@ try {
         const manifest=JSON.parse(await readFile(join(outputDir,'manifest.json'),'utf8'));
         assert.equal(manifest.schema,2);
         assert.equal(manifest.files['core.wasm'].chunks[0].encoding,'gzip');
-        releases.push({parts:manifest.files['long.wav'].chunks.map(p=>p.file),seen:[],
+        releases.push({audioHits:0,audio:manifest.files['audio.wav'].file,parts:manifest.files['long.wav'].chunks.map(p=>p.file),seen:[],
             badPart:manifest.files['broken.wav'].chunks[1].file,damaged:manifest.files['damaged.bin'].file});
     }
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -111,7 +132,7 @@ try {
     timer=setTimeout(()=>fail(Error('Browser timeout on release '+current)),45000);
     await done;
     assert.equal(current,2);
-    console.log(JSON.stringify({passed:true,releases:3,checks:37}));
+    console.log(JSON.stringify({passed:true,releases:3,checks:45}));
 } finally {
     key.fill(0);
     clearTimeout(timer);

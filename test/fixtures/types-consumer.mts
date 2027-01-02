@@ -83,7 +83,7 @@ CompileWasm('', {optimization:'fast'});
 InspectWasm(new Uint8Array(), {allowedImports:[{module:'env',name:'random'}]});
 
 import { PackageSite, type SiteOptions } from 'gulp-mu-js2xxl/site';
-import { CreateSiteHandler, InstallSiteWorker, RegisterSite } from 'gulp-mu-js2xxl/service-worker';
+import { CreateSiteHandler, InstallSiteWorker, RegisterSite, PreloadSite, WatchSiteUpdates } from 'gulp-mu-js2xxl/service-worker';
 const site: SiteOptions = {outputDir:'dist', project:'demo', version:'1', access:'public-anonymous',
     files:[{name:'core.wasm',bytes:new Uint8Array()}]};
 PackageSite(site).then(report=>{
@@ -99,3 +99,10 @@ PackageSite({...site,access:'external',keyId:'fixture',key:new Uint8Array(32),ca
 PackageSite({...site,chunkBytes:65536,compression:'auto'}).then(r=>r.plainBytes-r.storedBytes);
 // @ts-expect-error Lossy encoding is not a site compression option.
 PackageSite({...site,compression:'lossy'});
+
+PackageSite({...site,retries:1,concurrency:2,persistentBytes:65536,preload:['index.html']})
+    .then(r=>r.reusedBytes+r.elapsedMs);
+PreloadSite(new URL('https://example.org/'),['core.wasm'],{onProgress:p=>p.loaded+p.total});
+WatchSiteUpdates('https://example.org/game/r/index.html',e=>e.restart.href)();
+// @ts-expect-error Persistent storage budgets use byte counts.
+PackageSite({...site,persistentBytes:'yes'});

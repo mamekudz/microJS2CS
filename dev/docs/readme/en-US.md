@@ -304,6 +304,35 @@ File encryption is separate from conversion. The `/package`, `/node` and `/brows
 
 See the [packaging API and format](https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/encrypted-packages.de-DE.md).
 
+### From C# to WASM with µXXL2JS
+
+The companion project [µXXL2JS](https://github.com/mamekudz/microJS2XXL/blob/main/dev/verify-xxl2js.mjs) (gulp-mu-xxl2js) turns supported C# functions into editable TypeScript and annotated JavaScript for µJS2XXL. Reuse the same calculation in the browser and in other target languages. The annotations distinguish int and uint even though both appear as number in TypeScript.
+
+```csharp
+public static class Demo {
+    public static double Twice(double value) => value * 2.0;
+}
+```
+
+Place the unpublished microXXL2JS project alongside microJS2XXL and build it with .NET 8. Run this test from microJS2XXL.
+
+```sh
+npm run verify:xxl2js
+```
+
+The test checks five scalar types and runs Twice in JavaScript and WASM. Both return 7 for 3.5. The C# profile is limited. Verify each additional function on its target.
+
+### Controlling downloads and updates
+
+These PackageSite options limit parallel requests to two and cache up to 8 MB of encrypted data. Startup preloads core.wasm unless the browser reports data saver mode.
+
+```js
+concurrency: 2, retries: 2, persistentBytes: 8 * 1024 * 1024,
+preload: ["core.wasm"],
+```
+
+PreloadSite reports progress through onProgress. WatchSiteUpdates signals a release change so the application can save before restarting. Pass previous with the verified manifest digest to reuse unchanged chunks.
+
 ### Documentation and development
 
 - [English manual (PDF)](https://github.com/mamekudz/microJS2XXL/blob/main/docs/microJS2XXL-en.pdf)

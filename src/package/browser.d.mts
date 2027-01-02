@@ -7,3 +7,4 @@ export interface LoadOptions {
 }
 export interface PlaintextPackage {bytes: Uint8Array; encrypted: false; authenticated: false; metadata: null}
 export function LoadBytes(source: string | URL | Response | Blob | Bytes, options?: LoadOptions): Promise<DecryptedPackage | PlaintextPackage>;
+export function ReadResponseBytes(source: Response, maxBytes: number, signal?: AbortSignal): Promise<Uint8Array>;

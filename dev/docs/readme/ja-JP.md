@@ -304,6 +304,35 @@ public-anonymous では鍵が公開されます。アクセス制御には exter
 
 詳細については、[API のパッケージングおよびファイル形式の契約](https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/encrypted-packages.de-DE.md) を参照してください。
 
+### µXXL2JS で C# から WASM へ
+
+姉妹プロジェクト [µXXL2JS](https://github.com/mamekudz/microJS2XXL/blob/main/dev/verify-xxl2js.mjs) (gulp-mu-xxl2js) は対応する C# 関数から編集用の TypeScript と µJS2XXL 用の注釈付き JavaScript を生成します。同じ計算をブラウザーや他の言語で再利用できます。TypeScript では共に number になる int と uint も注釈で区別できます。
+
+```csharp
+public static class Demo {
+    public static double Twice(double value) => value * 2.0;
+}
+```
+
+未公開の microXXL2JS を microJS2XXL と同じ親ディレクトリに置き、.NET 8 でビルドします。microJS2XXL で次のテストを実行します。
+
+```sh
+npm run verify:xxl2js
+```
+
+テストは 5 種類のスカラー型を検証し、JavaScript と WASM で Twice を実行します。入力 3.5 に対してどちらも 7 を返します。C# の対応範囲は限定的です。追加の関数は出力先ごとに確認してください。
+
+### ダウンロードと更新の制御
+
+この PackageSite の設定では同時リクエスト数を 2 に制限し、暗号化したデータを最大 8 MB キャッシュします。ブラウザーがデータ節約モードを通知しない限り、起動時に core.wasm を先読みします。
+
+```js
+concurrency: 2, retries: 2, persistentBytes: 8 * 1024 * 1024,
+preload: ["core.wasm"],
+```
+
+PreloadSite は onProgress で進捗を通知します。WatchSiteUpdates がバージョン変更を知らせるため、再起動前に状態を保存できます。previous に検証済みのマニフェストのハッシュを渡すと未変更のチャンクを再利用できます。
+
 ### ドキュメントと開発
 
 - [日本語マニュアル (PDF)](https://github.com/mamekudz/microJS2XXL/blob/main/docs/microJS2XXL-ja.pdf)

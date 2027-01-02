@@ -1,6 +1,6 @@
 {
-  "sourceSHA256": "113bab91d27c3e67a3bfec13a3a3778138498ea65fd37213104b789a161dcc8c",
-  "review": "1.5.0 README and handbook. Reviewed eight locales, contents, chapter 36 layout and matching code. Installed WASM demo returns 7 in Node and Chrome. No independent native-language certification.",
+  "sourceSHA256": "9a7033f7607aaf7c22fc784faaba21266ed236a6e704798d85c068384d079bcd",
+  "review": "1.6.0 README and handbook. Reviewed eight locales, contents and chapter 36 layout. Verified companion scalar example and site delivery with the installed archive. No independent native-language certification.",
   "activeLocales": [
     "en-US",
     "de-DE",
@@ -12,13 +12,13 @@
     "zh-CN"
   ],
   "translations": {
-    "en-US": "0ce141b5145e559c180f0f2dfbe77846b4229ec9e9264b28182ebd33c2617c8b",
-    "de-DE": "113bab91d27c3e67a3bfec13a3a3778138498ea65fd37213104b789a161dcc8c",
-    "es-ES": "6d3774d6558956a75cce70ea2eae3940d59f2e026e8ec2b502fd85c3c0db0246",
-    "fr-FR": "af5be4a8f6f38dab866559d4ba45a541c812498a863958fb9dc5c7178a1718a4",
-    "ru-RU": "10c922c6ede15fa21edb2b65c0d7f0efbb7abbecd7e724403317b9bcc27815fd",
-    "ja-JP": "1030337ea594c4227f18d2a72fc102f76786093192fc6cb216c52219669c7015",
-    "ko-KR": "34d2af28d78806b55c47b8125efda981a4ca225f7571e2c8d72f450f135929aa",
-    "zh-CN": "cbdf655be27e3cc9f779c13a931bfa41b88fe90458bed84d99875e6abcd6d62e"
+    "en-US": "473e6ca7504abcd21a9aa91921aef0b118fd2f4e28bc033130c0994ab289060b",
+    "de-DE": "9a7033f7607aaf7c22fc784faaba21266ed236a6e704798d85c068384d079bcd",
+    "es-ES": "9b95140097106e6415f524c3a73d30d5d4caa197e254668b39cc7de736f13d60",
+    "fr-FR": "74dd9781fb1bca64c2b275dfc406e974202bc8c86d648b887d627c5423796eb1",
+    "ru-RU": "5ac4168e3b16b51195abc8dd2d5d883a2cc2f00777bbb38297d1a9cc4c1a6a3a",
+    "ja-JP": "0845ea15c9d7741b0e26a2d89b0a9b77f540370cf6aa0c98f1fd4a2e92223777",
+    "ko-KR": "4a19934ab709af757acbc7c031801b951c898ee154157f5d4c15280fc75054bf",
+    "zh-CN": "27f2649bff732bc656d7058ccff38de955df638a800c3f38fc9c03a5915c9187"
   }
 }
