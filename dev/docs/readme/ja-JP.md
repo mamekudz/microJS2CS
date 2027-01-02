@@ -308,45 +308,79 @@ public-anonymous では鍵が公開されます。アクセス制御には exter
 
 姉妹プロジェクト [µXXL2JS](https://github.com/mamekudz/microXXL2JS) (gulp-mu-xxl2js) は対応する C# 関数から編集用の TypeScript と µJS2XXL 用の注釈付き JavaScript を生成します。同じ計算をブラウザーや他の言語で再利用できます。TypeScript では共に number になる int と uint も注釈で区別できます。
 
+両方のパッケージを同じプロジェクトにインストールします。C# には .NET 8 ランタイムが必要です。クラスを Demo.cs、スクリプトを bridge.mjs として保存します。
+
+```sh
+npm install --save-dev gulp-mu-xxl2js@0.1.1
+```
+
 ```csharp
 public static class Demo {
     public static double Twice(double value) => value * 2.0;
 }
 ```
 
-microXXL2JS と microJS2XXL を同じ親フォルダーに置きます。microXXL2JS で .NET 8 SDK を使って npm ci と npm run build を実行し、microJS2XXL で WASM への変換を確認します。
-
-```sh
-npm run verify:xxl2js
-```
-
-テストは 5 種類のスカラー型を検証し、JavaScript と WASM で Twice を実行します。入力 3.5 に対してどちらも 7 を返します。C# の対応範囲は限定的です。追加の関数は出力先ごとに確認してください。
-
-microJS2XXL のルートに上記の C# クラスを Demo.cs、次のスクリプトを bridge.mjs として保存します。Node が生成された JavaScript を実行するため、信頼できるコードのみを使用してください。
+ConvertProject の language には csharp、cs、c# のほか、javascript、js、typescript、ts を指定できます。大文字と小文字は区別されません。メモリ上で受け渡す言語を via で javascript または typescript に指定します。
 
 ```js
 import { readFileSync, writeFileSync } from "node:fs";
-import { compileSource } from "../microXXL2JS/src/index.mjs";
-import { ConvertMethodSource } from "gulp-mu-js2xxl";
+import { ConvertProject } from "gulp-mu-js2xxl";
 import { PortableRuntimeSources } from "gulp-mu-js2xxl/compiler";
 
-const cs = readFileSync("Demo.cs", "utf8");
-const { outputs } = compileSource(cs, { language: "cs" });
-const js = outputs.find(o => o.target === "javascript");
-writeFileSync("Demo.mjs", js.code);
-const { Twice } = await import("./Demo.mjs");
-console.log(Twice(3.5));
-
-const php = ConvertMethodSource(
-  "Twice", Twice.toString(), { target: "php" }
-);
+const { contract, outputs } = await ConvertProject({
+  source: readFileSync("Demo.cs", "utf8"),
+  sourceId: "Demo.cs", language: "C#",
+  via: "typescript", targets: ["php", "wasm"]
+});
+writeFileSync("Demo.mjs", contract.javascript);
 const runtime = readFileSync(PortableRuntimeSources.php, "utf8");
 writeFileSync("Demo.php", [
-  runtime, php, "echo mu_Twice(3.5);"
+  runtime, outputs[0].methods[0].source, "echo mu_Twice(3.5);"
 ].join("\n"));
+const { Twice } = await import("./Demo.mjs");
+console.log(Twice(3.5));
 ```
 
-node bridge.mjs を実行し、次に PHP 8.4 で php Demo.php を実行します。どちらも 7 を出力します。JavaScript だけなら Demo.mjs で十分です。PHP への変換では µJS2XXL が関数の型コメントを読み取るため、編集時にも残してください。
+node bridge.mjs を実行し、次に PHP 8.4 で php Demo.php を実行します。どちらも 7 を出力します。生成した JavaScript を読み込むのはこの実行例だけです。信頼できるコードを使ってください。wasm を選ぶと、後でビルドする Rust ソースが生成されます。
+
+次の別名は via（JS/TS）と対応する出力先でも使えます。cs と C# のように別名があっても、同じ出力先は一度だけ指定します。
+
+```text
+JavaScript  js, mjs, cjs, ecmascript     TypeScript  ts, mts, cts
+C#          cs, csharp, c-sharp          C++         cpp, cc, cxx, cplusplus
+Rust        rs, rustlang                 WebAssembly wasm
+Java        java, .java                  Kotlin      kt, kts
+Swift       swiftlang, .swift            PHP         php8, .php
+Python      py, py3, python3             Go          golang, .go
+```
+
+#### クラスを直接渡す
+
+µXXL2JS の結果がすでにある場合、CompileXXL2JS にコンストラクター、プロパティ、メソッドを含む対応クラス全体を渡せます。この例を counter.mjs として保存します。
+
+```js
+import { compileSource } from "gulp-mu-xxl2js";
+import { CompileXXL2JS } from "gulp-mu-js2xxl/compiler";
+
+const source = `public class Counter {
+  public double Value { get; set; }
+  public Counter(double value) { Value = value; }
+  public double Add(double n) { Value += n; return Value; }
+}`;
+const input = compileSource(source, {
+  language: "cs", targets: ["typescript"]
+});
+const { outputs } = await CompileXXL2JS(input, {
+  source, sourceId: "Counter.cs", targets: ["php", "swift"]
+});
+console.log(outputs.map(o => o.classes[0].name).join(", "));
+```
+
+node counter.mjs は Counter, Counter を出力します。各出力の classes[0].source に PHP または Swift のコードが入ります。対応するクラス機能は出力先によって異なります。
+
+contract には正規化した入力言語名、ネイティブ型、シンボルが含まれます。受け渡し時に型コメントと宣言を照合するため、編集時にもコメントを残してください。失われた整数型は number だけでは復元できません。
+
+ProjectDiagnostic は code、stage、sourceId を返します。locationBasis が frontend なら入力解析時の位置、declaration なら元の宣言名の位置を示します。検索には source を渡します。一致しない場合は位置が省略されます。
 
 ### ダウンロードと更新の制御
 

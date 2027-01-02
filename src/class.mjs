@@ -1,3 +1,4 @@
+import { ResolveTarget } from './languages.mjs';
 import { EmitPhpClass } from './backends/php-class.mjs';
 import { EmitSwiftClass, EmitPreparedSwiftClass } from './backends/swift-class.mjs';
 import { EmitReferenceClass } from './backends/reference-class.mjs';
@@ -11,6 +12,7 @@ import { EmitPortableClass } from './backends/portable-class.mjs';
 
 /** Lower a µVary class artifact. Composition and qualified method ownership stay with µVary. */
 export function ConvertClass(_artifact, _options = {}) {
+    if (_options.target !== undefined) _options = { ..._options, target: ResolveTarget(_options.target) };
     if (_artifact?.preparedTarget && _artifact.preparedTarget !== _options.target) Fail("PREPARED_TARGET_MISMATCH");
     if (_options.target === 'php') {
         if (!_artifact?.swiftClass?.source) Fail('PORTABLE_SCALAR_PROFILE','Expected a prepared class');

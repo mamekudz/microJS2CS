@@ -2,6 +2,19 @@
   "releases": [
     {
       "main": 1,
+      "minor": 8,
+      "revision": 0,
+      "date": "2027-01-02 15:20",
+      "beta": false,
+      "info": [
+        "Separate translation changes from presentation and code differences in German README and handbook comparisons, with document-specific review.<context=\"release info\"/>",
+        "Accept case-insensitive language aliases for source languages, handoff paths and output targets and document both integration paths in eight languages.<context=\"release info\"/>",
+        "Convert supported µXXL2JS functions and classes in memory through annotated JavaScript or TypeScript with checked native metadata, source diagnostics and .NET comparisons.<context=\"release info\"/>",
+        "Link the µJS2XXL and µXXL2JS npm packages directly from the shared multilingual README header.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 1,
       "minor": 7,
       "revision": 0,
       "date": "2027-01-02 11:16",

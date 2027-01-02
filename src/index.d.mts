@@ -37,7 +37,7 @@ export interface ClassArtifact {
 }
 /** Host expressions are trusted target-language source, not sandboxed input. */
 export interface ConvertOptions {
-    target?: Target; types?: Record<string, string>; variants?: string[];
+    target?: import('./languages.mjs').TargetInput; types?: Record<string, string>; variants?: string[];
     static?: boolean; className?: string; usings?: string[];
     sourceMap?: GeneratedSourceMapping[]; legacyTypeComments?: string[];
     libraries?: Record<string, {methods?: Record<string, {body: {source: string}}>}>; targetMethods?: Record<string, string>;
@@ -72,3 +72,5 @@ export const JavaRuntimeSource: URL;
 
 /** Companion runtime for direct Swift values, raw UTF16, acyclic collections, classes and closures. */
 export const SwiftRuntimeSource: URL;
+
+export * from "./xxl2js.mjs";

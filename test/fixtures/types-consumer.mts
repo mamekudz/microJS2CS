@@ -106,3 +106,15 @@ PreloadSite(new URL('https://example.org/'),['core.wasm'],{onProgress:p=>p.loade
 WatchSiteUpdates('https://example.org/game/r/index.html',e=>e.restart.href)();
 // @ts-expect-error Persistent storage budgets use byte counts.
 PackageSite({...site,persistentBytes:'yes'});
+
+import { ConvertProject, type ProjectContract } from 'gulp-mu-js2xxl';
+import { CompileXXL2JS, type XXL2JSResult } from 'gulp-mu-js2xxl/compiler';
+declare const intermediate: XXL2JSResult;
+await ConvertProject({source:'',language:'C#'});
+await ConvertProject({source:'',language:'CSharp', via:'TS', targets:['C++','WebAssembly','Py','golang','KT','Swift','PHP','Java','C#','rs']});
+// @ts-expect-error Output-only target
+await ConvertProject({source:'',language:'php'});
+const bridge: ProjectContract = (await ConvertProject({source:'',language:'cs',via:'typescript',targets:['swift']})).contract;
+await CompileXXL2JS(intermediate, {targets:['php']});
+// @ts-expect-error PHP is a backend, not an intermediate language.
+await ConvertProject({source:'', via:'php'});

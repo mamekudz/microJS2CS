@@ -11,7 +11,7 @@ import { EmitRustCompatibility } from "./backends/rust-compat.mjs";
 import { EmitJava } from "./backends/java.mjs";
 import { EmitPhp } from './backends/php.mjs';
 import { EmitPortableScalar } from './backends/portable-scalar.mjs';
-import { LanguageRegistry } from './languages.mjs';
+import { LanguageRegistry, ResolveTarget } from './languages.mjs';
 
 const NATIVE_VARIANT_TAGS = new Set([...LanguageRegistry.filter(l => l.id !== 'javascript').map(l => l.tag), 'UCS', 'WASM']);
 
@@ -87,12 +87,12 @@ function _ConvertMethodSource(_name, _source, _context = {}) {
     Name(_name);
     if (typeof _source !== "string" || _source.length > 4_000_000) Fail("INVALID_SOURCE");
     if (_source.includes("####C####")) Fail("FILTERED_SOURCE", "Use the annotated source before the build filter.");
+    if (_context.target !== undefined) _context = { ..._context, target: ResolveTarget(_context.target) };
     const cpp = _context.target === "cpp";
     const rust = ["rust", "wasm"].includes(_context.target);
     const java = _context.target === "java";
     const swift = _context.target === "swift";
     const portable = ['python', 'kotlin', 'go', 'php'].includes(_context.target);
-    if (_context.target && !["cs", "cpp", "rust", "wasm", "java", "swift", "python", "kotlin", "go", "php"].includes(_context.target)) Fail("UNSUPPORTED_TARGET", _context.target);
     if (java && /^\s*\/\*@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*(?:UCS|CS|CPP|RUST|WASM)/m.test(_source) && !/@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*JAVA/.test(_source)) Fail("MISSING_JAVA_VARIANT");
     if (rust && /^\s*\/\*@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*(?:UCS|CS|CPP)/m.test(_source) && !/@(?:ONLY|NEVER)_(?:ANY|ALL)_OF:[^\n]*(?:RUST|WASM)/.test(_source)) Fail("MISSING_RUST_VARIANT");
     const TargetType = type => cpp ? CppType(type, _context) : Type(type);

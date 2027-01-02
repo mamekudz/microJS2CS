@@ -13,7 +13,7 @@ const sections = [
     '<p align="center"><img src="https://raw.githubusercontent.com/mamekudz/microJS2XXL/main/docs/logo-readme.png" alt="µJS2XXL" width="360"></p>\n\n' +
     '<p align="center"><a href="https://microgulp.dev/en/ready/"><img src="https://raw.githubusercontent.com/mamekudz/microJS2XXL/main/docs/microgulp-ready.png" alt="µGulp Ready" width="110"></a></p>\n\n' +
     '# µJS2XXL\n\n' + navigation + '\n\n' +
-    '`gulp-mu-js2xxl` · ' + version + ' · MIT'
+    '[npm · gulp-mu-js2xxl](https://www.npmjs.com/package/gulp-mu-js2xxl) · ' + version + ' · MIT · [µXXL2JS on npm](https://www.npmjs.com/package/gulp-mu-xxl2js)'
 ];
 for (const locale of active) {
     const filename = locale === languages.source ? locale + ".src.md" : locale + ".md";

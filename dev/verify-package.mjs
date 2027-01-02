@@ -1,4 +1,3 @@
-import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
@@ -27,7 +26,7 @@ const site = await PackageSite({project:'test',version:'1',outputDir:'site',acce
     files:[{name:'index.html',bytes:new TextEncoder().encode('ok')}]});
 assert.equal(typeof CreateSiteHandler({...site,baseURL:'https://example.test/'}),'function');
 assert.equal(InspectWasm(Uint8Array.of(0,97,115,109,1,0,0,0)).bytes, 8);
-assert.deepEqual(Object.keys(api), ["ConvertClass", "ConvertMethod", "ConvertMethodSource", "CppRuntimeHeader", "CsRuntimeSource", "JavaRuntimeSource", "RustRuntimeSource", "SelectSource", "SwiftRuntimeSource"]);
+assert.deepEqual(Object.keys(api), ["CompileXXL2JS", "ConvertClass", "ConvertMethod", "ConvertMethodSource", "ConvertProject", "CppRuntimeHeader", "CsRuntimeSource", "JavaRuntimeSource", "ProjectDiagnostic", "RustRuntimeSource", "SelectSource", "SwiftRuntimeSource"]);
 function Scale(_value) {
     //@CS:{types:{_value:"double",factor:"double"},returnType:"double"}
     const factor = 2;
@@ -104,16 +103,21 @@ const phpSamples = samples.filter(source => source.includes('writeFileSync("exam
 const bridges = samples.filter(source => source.includes('writeFileSync("Demo.php"'));
 const demos = [...readme.matchAll(/\x60{3}csharp\n(public static class Demo \{[\s\S]*?)\x60{3}/g)]
     .map(match => match[1]).filter(source => source.includes("double Twice("));
-for (const examples of [bridges, demos]) {
+const counters = samples.filter(source => source.includes("await CompileXXL2JS(input,"));
+for (const examples of [bridges, demos, counters]) {
     assert.equal(examples.length, locales.active.length);
     assert.equal(new Set(examples).size, 1);
 }
-if (process.env.MU_XXL2JS_ENTRY) {
-    const entry = pathToFileURL(resolve(process.env.MU_XXL2JS_ENTRY)).href;
-    const script = bridges[0].replace("../microXXL2JS/src/index.mjs", entry);
+if (process.env.MU_VERIFY_XXL2JS === "1" || process.env.MU_XXL2JS_ENTRY) {
+    // Execute the unmodified README with its documented peer installed in the consumer.
+    const peer = JSON.parse(await readFile("package.json", "utf8")).devDependencies["gulp-mu-xxl2js"];
+    execFileSync(process.execPath, [npm,"install","--ignore-scripts","--no-audit","--no-fund","gulp-mu-xxl2js@"+peer],
+        {cwd:directory, stdio:"inherit", windowsHide:true});
     const options = { cwd: directory, encoding: "utf8", windowsHide: true };
     await writeFile(join(directory, "Demo.cs"), demos[0]);
-    await writeFile(join(directory, "bridge.mjs"), script);
+    await writeFile(join(directory, "bridge.mjs"), bridges[0]);
+    await writeFile(join(directory, "counter.mjs"), counters[0]);
+    assert.equal(execFileSync(process.execPath, ["counter.mjs"], options).trim(), "Counter, Counter");
     assert.equal(execFileSync(process.execPath, ["bridge.mjs"], options).trim(), "7");
     if (process.env.MU_PHP) {
         assert.equal(execFileSync(process.env.MU_PHP, ["-n", "Demo.php"], options).trim(), "7");

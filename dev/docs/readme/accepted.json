@@ -1,6 +1,6 @@
 {
-  "sourceSHA256": "ccc58ce086663f52b68f2f229d0f7be859e848f9b6fe9a6a34b6f8c0cd6698b9",
-  "review": "1.7.0 reviewed eight editions, Swift and C# to JS and PHP examples, exported PDFs and contents",
+  "sourceSHA256": "cf9f57959ab1e51439cba87e04dba6c34dbdd5a7885c9ee5369ec2737bc242f8",
+  "review": "1.8.0 reviewed eight README and handbook editions, language aliases, class and PHP examples, exported PDFs and installed package",
   "activeLocales": [
     "en-US",
     "de-DE",
@@ -12,13 +12,13 @@
     "zh-CN"
   ],
   "translations": {
-    "en-US": "217eb1073f00ec28333cd293a2862d820fff026ef26430a89d143ba784ae18b4",
-    "de-DE": "ccc58ce086663f52b68f2f229d0f7be859e848f9b6fe9a6a34b6f8c0cd6698b9",
-    "es-ES": "6f793fb57fba4aab09af2f82ca456f67c0890edab4ccc8e880ed7f2390b42757",
-    "fr-FR": "ca08cb9af277c5eb0c7ba5f41005fe01a9fbf5329e85cc7741c258321156a50d",
-    "ru-RU": "b85929d1818619c68b3170a3f5a1c7589cf290c69d763484d54d9ed4887142c1",
-    "ja-JP": "9729cff3cfb6548892a1278a3e3817c27dffb644815cf06b005473d5f49ff159",
-    "ko-KR": "ac3105b641fbdc0845d3b6802cf18c2f6aa25ba1dd6be22e6b3139a042a9fa61",
-    "zh-CN": "e4b07507c30c13cbcfd1da24d4dae6c97d933d9f26e303fde8a1276b08a57b70"
+    "en-US": "4e899061b946ce204413a18539f53087d3dfd91d89c7af1d3ec86f50fbea80c8",
+    "de-DE": "cf9f57959ab1e51439cba87e04dba6c34dbdd5a7885c9ee5369ec2737bc242f8",
+    "es-ES": "e48e8429673efcab588d61eeba8823bc31db697038d852fc7f13a46b4c483f99",
+    "fr-FR": "84de3860edaf1783eb4a8c9c47cf39812d13acc7192a729d51fe80940055d940",
+    "ru-RU": "a034b38f45fb86cf47fa9644718c311f57c35288082c2b028c40e1fc4aceedba",
+    "ja-JP": "d37fbb2373c97e51c139680f09ee5a9ae09e948b7417fff3fcfcca5e27c0eb70",
+    "ko-KR": "ae5e843196424d4fd403fe74972eb450f4c44d90183c6347cd015452e17008c7",
+    "zh-CN": "80d88a86b98a0af4a9f60649256993c1cc434f52f42337280e80c5fd758cbf7d"
   }
 }
