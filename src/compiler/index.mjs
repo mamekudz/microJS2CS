@@ -13,7 +13,7 @@ export const PortableRuntimeSources = Object.freeze({
     kotlin: new URL('../runtime/kotlin/MuScalar.kt', import.meta.url),
     go: new URL('../runtime/go/mu_scalar.go', import.meta.url)
 });
-const targets = ['cs','cpp','rust','wasm','java','swift','php','python','kotlin','go'];
+import { ResolveLanguage, ResolveTargets } from '../languages.mjs';
 
 // Initialization runs after every function reference has been installed.
 // A slot stays unreadable until its initializer returns, including across cycles.
@@ -51,12 +51,20 @@ function ModuleStartup(target, factories, phpGraph, convert, starts, plan) {
 export function CompileSource(source, options = {}) {
     return CompileUnit(source, options, []);
 }
+function withSymbol(name, emit) {
+    try { return emit(); }
+    catch (error) {
+        if (error instanceof Error && Object.isExtensible(error)) error.compilerSymbol ??= name;
+        throw error;
+    }
+}
 function CompileUnit(source, options, dependencies, plan) {
     if (typeof source !== 'string' || source.length > 4_000_000) Fail('INVALID_SOURCE');
-    const language = options.language ?? 'javascript';
+    let language;
+    try { language = ResolveLanguage(options.language ?? 'javascript').id; }
+    catch { Fail('UNSUPPORTED_INPUT_LANGUAGE', String(options.language)); }
     if (!['javascript','typescript'].includes(language)) Fail('UNSUPPORTED_INPUT_LANGUAGE', language);
-    const selected = options.targets ?? ['cs'];
-    if (!Array.isArray(selected) || !selected.length || new Set(selected).size !== selected.length || selected.some(t => !targets.includes(t))) Fail('UNSUPPORTED_TARGET', String(selected));
+    const selected = ResolveTargets(options.targets ?? ['cs']);
     const moduleBindings = options._moduleAliases || (selected.length===1 && selected[0]==='php') ? [] : null;
     const factories=[];
     const phpClasses=selected.length===1 && selected[0]==='php' ? new Map() : null;
@@ -143,7 +151,7 @@ function CompileUnit(source, options, dependencies, plan) {
         const phpGraph='MuGraph_'+methods[0].name;
         const classCode=new Map();
         for (const m of methods) if (m.phpNode) {
-            let code=compileClass(m.phpNode,phpGraph);
+            let code=withSymbol(m.name, () => compileClass(m.phpNode,phpGraph));
             const start='MuClass_'+m.name+'::initStatic();';
             if ((factories.length || plan?.dependencies.size) && code.endsWith(start)) {
                 starts.push({slot:m.slot,code:start,group:plan?.groups.get(m.name)});
@@ -163,7 +171,7 @@ function CompileUnit(source, options, dependencies, plan) {
                 ...(['python','kotlin','go','php'].includes(target)?{portableFunctions:linked?.signatures ?? portableFunctions}:{})
             });
         };
-        const fragments=methods.map(method=>({name:method.name,source:convert(method)}));
+        const fragments=methods.map(method=>({name:method.name,source:withSymbol(method.name, () => convert(method))}));
         if(factories.length || plan?.dependencies.size){
             fragments.at(-1).source+='\n\n'+[...(target==='php'?[]:factories.map(convert)),ModuleStartup(target,factories,phpGraph,convert,starts,plan)].join('\n\n');
         }
@@ -182,6 +190,7 @@ export function CompileTypeScriptProject(entry, files, options = {}) {
     }
     const aliases=Object.create(null), guards=new Map();
     const plan={groups:new Map(),dependencies:new Map(),loaders:new Map()};
+    if (options.targets !== undefined) options = {...options, targets: ResolveTargets(options.targets)};
     const bundled=LinkScalarModules(files,aliases,options.targets?.every(t=>['python','kotlin','go','php'].includes(t)),options.targets?.length===1 && options.targets[0]==='php',guards,plan);
     if(bundled !== null) {
         if ((options.targets ?? ['cs']).some(target=>!['python','kotlin','go','php'].includes(target))) Fail('MODULE_TARGET_UNSUPPORTED','Scalar module linking is available only for python, kotlin, go and php.');
@@ -202,3 +211,5 @@ export function CompileBatch(inputs, options = {}) {
         return CompileSource(input.source, {...options, language: input.language ?? options.language, sourceId: input.sourceId});
     });
 }
+
+export { ConvertProject, CompileXXL2JS, ProjectDiagnostic } from "../xxl2js.mjs";

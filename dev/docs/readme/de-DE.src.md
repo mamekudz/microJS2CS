@@ -308,45 +308,79 @@ Details stehen im [Vertrag zur Paketierungs-API und zum Dateiformat](https://git
 
 Das Schwesterprojekt [µXXL2JS](https://github.com/mamekudz/microXXL2JS) (gulp-mu-xxl2js) erzeugt aus unterstützten C#-Funktionen TypeScript zum Weiterbearbeiten und annotiertes JavaScript für µJS2XXL. So lässt sich dieselbe Berechnung im Browser und in anderen Zielsprachen nutzen. Die Annotationen unterscheiden etwa int und uint, die in TypeScript beide als number erscheinen.
 
+Installiere beide Pakete im selben Projekt. Für C# benötigt µXXL2JS die .NET-8-Runtime. Speichere die Klasse als Demo.cs und das Skript als bridge.mjs.
+
+```sh
+npm install --save-dev gulp-mu-xxl2js@0.1.1
+```
+
 ```csharp
 public static class Demo {
     public static double Twice(double value) => value * 2.0;
 }
 ```
 
-Lege microXXL2JS neben microJS2XXL ab. Führe in microXXL2JS mit dem .NET 8 SDK zuerst npm ci und npm run build aus. Prüfe danach in microJS2XXL den WASM-Pfad.
-
-```sh
-npm run verify:xxl2js
-```
-
-Der Test prüft fünf skalare Typen und führt Twice über JavaScript und WASM aus. Für 3,5 ergibt sich jeweils 7. Das unterstützte C#-Profil ist begrenzt. Prüfe jede weitere Funktion für ihr Ziel.
-
-Speichere die C#-Klasse oben in microJS2XXL als Demo.cs und das folgende Skript als bridge.mjs. Verarbeite nur vertrauenswürdigen Code, da Node das erzeugte JavaScript ausführt.
+ConvertProject akzeptiert bei language die Namen csharp, cs und c# sowie javascript, js, typescript und ts unabhängig von Groß- und Kleinschreibung. via wählt javascript oder typescript für die Übergabe im Speicher.
 
 ```js
 import { readFileSync, writeFileSync } from "node:fs";
-import { compileSource } from "../microXXL2JS/src/index.mjs";
-import { ConvertMethodSource } from "gulp-mu-js2xxl";
+import { ConvertProject } from "gulp-mu-js2xxl";
 import { PortableRuntimeSources } from "gulp-mu-js2xxl/compiler";
 
-const cs = readFileSync("Demo.cs", "utf8");
-const { outputs } = compileSource(cs, { language: "cs" });
-const js = outputs.find(o => o.target === "javascript");
-writeFileSync("Demo.mjs", js.code);
-const { Twice } = await import("./Demo.mjs");
-console.log(Twice(3.5));
-
-const php = ConvertMethodSource(
-  "Twice", Twice.toString(), { target: "php" }
-);
+const { contract, outputs } = await ConvertProject({
+  source: readFileSync("Demo.cs", "utf8"),
+  sourceId: "Demo.cs", language: "C#",
+  via: "typescript", targets: ["php", "wasm"]
+});
+writeFileSync("Demo.mjs", contract.javascript);
 const runtime = readFileSync(PortableRuntimeSources.php, "utf8");
 writeFileSync("Demo.php", [
-  runtime, php, "echo mu_Twice(3.5);"
+  runtime, outputs[0].methods[0].source, "echo mu_Twice(3.5);"
 ].join("\n"));
+const { Twice } = await import("./Demo.mjs");
+console.log(Twice(3.5));
 ```
 
-Starte node bridge.mjs und danach php Demo.php mit PHP 8.4. Beide geben 7 aus. Für JavaScript allein genügt Demo.mjs. Für PHP liest µJS2XXL die Typkommentare der Funktion aus. Behalte diese beim Bearbeiten bei.
+Führe node bridge.mjs und danach php Demo.php mit PHP 8.4 aus. Beide geben 7 aus. Erst der Beispielaufruf importiert das erzeugte JavaScript. Verwende dafür nur vertrauenswürdigen Code. Das Ziel wasm liefert Rust-Quelltext für den späteren Build.
+
+Die folgenden Varianten gelten auch für via (JS/TS) und die jeweiligen Ausgabeziele. Gleiche Ziele wie cs und C# dürfen nur einmal vorkommen.
+
+```text
+JavaScript  js, mjs, cjs, ecmascript     TypeScript  ts, mts, cts
+C#          cs, csharp, c-sharp          C++         cpp, cc, cxx, cplusplus
+Rust        rs, rustlang                 WebAssembly wasm
+Java        java, .java                  Kotlin      kt, kts
+Swift       swiftlang, .swift            PHP         php8, .php
+Python      py, py3, python3             Go          golang, .go
+```
+
+#### Klassen direkt übergeben
+
+Wenn das Ergebnis von µXXL2JS bereits vorliegt, übernimmt CompileXXL2JS die ganze unterstützte Klasse mit Konstruktor, Eigenschaft und Methode. Speichere das Beispiel als counter.mjs.
+
+```js
+import { compileSource } from "gulp-mu-xxl2js";
+import { CompileXXL2JS } from "gulp-mu-js2xxl/compiler";
+
+const source = `public class Counter {
+  public double Value { get; set; }
+  public Counter(double value) { Value = value; }
+  public double Add(double n) { Value += n; return Value; }
+}`;
+const input = compileSource(source, {
+  language: "cs", targets: ["typescript"]
+});
+const { outputs } = await CompileXXL2JS(input, {
+  source, sourceId: "Counter.cs", targets: ["php", "swift"]
+});
+console.log(outputs.map(o => o.classes[0].name).join(", "));
+```
+
+node counter.mjs gibt Counter, Counter aus. Die Quelltexte für PHP und Swift stehen jeweils in classes[0].source. Die unterstützten Klassenmerkmale hängen vom Ziel ab.
+
+contract enthält die kanonische Eingabesprache, native Typen und Symbole. Die Übergabe prüft die Typkommentare gegen die Deklarationen. Erhalte sie beim Bearbeiten. Ein verlorener Integer-Typ lässt sich aus number allein nicht rekonstruieren.
+
+ProjectDiagnostic nennt code, stage und sourceId. Bei locationBasis frontend stammt die Position vom Frontend. Bei declaration verweist sie auf den Deklarationsnamen im Original. Übergib dazu auch source. Ohne Zuordnung kann die Position fehlen.
 
 ### Downloads und Updates steuern
 

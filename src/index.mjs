@@ -185,3 +185,5 @@ export function ConvertMethod(_name, _method) {
 }
 
 export const SwiftRuntimeSource = new URL("./runtime/swift/MuScalar.swift", import.meta.url);
+
+export { ConvertProject, CompileXXL2JS, ProjectDiagnostic } from "./xxl2js.mjs";

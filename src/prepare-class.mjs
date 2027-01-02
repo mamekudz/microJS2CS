@@ -1,3 +1,4 @@
+import { ResolveTarget } from './languages.mjs';
 import {parse} from 'acorn';
 import {Fail,Name,Type} from './source.mjs';
 
@@ -6,6 +7,7 @@ import {Fail,Name,Type} from './source.mjs';
  * This adapter is for the Rust/Wasm/Java class contract, not general ESM evaluation.
  */
 export function PrepareClassArtifact(_source, {types = {}, fields = [], bases = {}, _chain = [], target} = {}) {
+    if (target !== undefined) target = ResolveTarget(target);
     if(typeof _source !== 'string')Fail('INVALID_CLASS_SOURCE');
     const program=parse(_source,{ecmaVersion:2022,sourceType:'module'});
     const declarations=program.body.map(n=>n.type.startsWith('Export')?n.declaration:n);

@@ -308,45 +308,79 @@ public-anonymous에서는 키가 공개됩니다. 접근을 제어하려면 exte
 
 자매 프로젝트 [µXXL2JS](https://github.com/mamekudz/microXXL2JS) (gulp-mu-xxl2js)는 지원되는 C# 함수에서 편집용 TypeScript와 µJS2XXL용 주석이 있는 JavaScript를 생성합니다. 같은 계산을 브라우저와 다른 언어에서 재사용할 수 있습니다. TypeScript에서는 모두 number로 표시되는 int와 uint도 주석으로 구분합니다.
 
+두 패키지를 같은 프로젝트에 설치합니다. C#에는 .NET 8 런타임이 필요합니다. 클래스는 Demo.cs로, 스크립트는 bridge.mjs로 저장합니다.
+
+```sh
+npm install --save-dev gulp-mu-xxl2js@0.1.1
+```
+
 ```csharp
 public static class Demo {
     public static double Twice(double value) => value * 2.0;
 }
 ```
 
-microXXL2JS와 microJS2XXL을 같은 상위 폴더에 둡니다. microXXL2JS에서 .NET 8 SDK로 npm ci와 npm run build를 실행한 다음 microJS2XXL에서 WASM 변환을 확인합니다.
-
-```sh
-npm run verify:xxl2js
-```
-
-테스트는 스칼라 형식 다섯 가지를 확인하고 JavaScript와 WASM에서 Twice를 실행합니다. 두 경우 모두 3.5를 입력하면 7을 반환합니다. C# 지원 범위가 제한되므로 추가 함수는 대상별로 검증하세요.
-
-microJS2XXL 루트에 위 C# 클래스를 Demo.cs로, 다음 스크립트를 bridge.mjs로 저장합니다. Node가 생성된 JavaScript를 실행하므로 신뢰할 수 있는 코드만 사용하세요.
+ConvertProject의 language는 csharp, cs, c#과 javascript, js, typescript, ts를 허용하며 대소문자를 구분하지 않습니다. 메모리에서 전달할 언어는 via에 javascript 또는 typescript로 지정합니다.
 
 ```js
 import { readFileSync, writeFileSync } from "node:fs";
-import { compileSource } from "../microXXL2JS/src/index.mjs";
-import { ConvertMethodSource } from "gulp-mu-js2xxl";
+import { ConvertProject } from "gulp-mu-js2xxl";
 import { PortableRuntimeSources } from "gulp-mu-js2xxl/compiler";
 
-const cs = readFileSync("Demo.cs", "utf8");
-const { outputs } = compileSource(cs, { language: "cs" });
-const js = outputs.find(o => o.target === "javascript");
-writeFileSync("Demo.mjs", js.code);
-const { Twice } = await import("./Demo.mjs");
-console.log(Twice(3.5));
-
-const php = ConvertMethodSource(
-  "Twice", Twice.toString(), { target: "php" }
-);
+const { contract, outputs } = await ConvertProject({
+  source: readFileSync("Demo.cs", "utf8"),
+  sourceId: "Demo.cs", language: "C#",
+  via: "typescript", targets: ["php", "wasm"]
+});
+writeFileSync("Demo.mjs", contract.javascript);
 const runtime = readFileSync(PortableRuntimeSources.php, "utf8");
 writeFileSync("Demo.php", [
-  runtime, php, "echo mu_Twice(3.5);"
+  runtime, outputs[0].methods[0].source, "echo mu_Twice(3.5);"
 ].join("\n"));
+const { Twice } = await import("./Demo.mjs");
+console.log(Twice(3.5));
 ```
 
-node bridge.mjs를 실행하고 PHP 8.4에서 php Demo.php를 실행합니다. 두 명령 모두 7을 출력합니다. JavaScript만 필요하면 Demo.mjs를 사용하세요. PHP 변환 시 µJS2XXL이 함수의 타입 주석을 읽으므로 편집할 때 유지하세요.
+node bridge.mjs를 실행하고 PHP 8.4에서 php Demo.php를 실행합니다. 둘 다 7을 출력합니다. 생성된 JavaScript는 예제에서만 가져오므로 이 단계에서는 신뢰할 수 있는 코드를 사용하세요. wasm 대상은 나중에 빌드할 Rust 소스를 생성합니다.
+
+아래 별칭은 via(JS/TS) 및 해당 출력 대상에도 사용할 수 있습니다. cs와 C#처럼 이름이 달라도 같은 대상은 한 번만 지정하세요.
+
+```text
+JavaScript  js, mjs, cjs, ecmascript     TypeScript  ts, mts, cts
+C#          cs, csharp, c-sharp          C++         cpp, cc, cxx, cplusplus
+Rust        rs, rustlang                 WebAssembly wasm
+Java        java, .java                  Kotlin      kt, kts
+Swift       swiftlang, .swift            PHP         php8, .php
+Python      py, py3, python3             Go          golang, .go
+```
+
+#### 클래스 직접 전달
+
+µXXL2JS 결과가 이미 있다면 생성자, 속성, 메서드를 포함한 지원 클래스 전체를 CompileXXL2JS에 전달할 수 있습니다. 예제를 counter.mjs로 저장합니다.
+
+```js
+import { compileSource } from "gulp-mu-xxl2js";
+import { CompileXXL2JS } from "gulp-mu-js2xxl/compiler";
+
+const source = `public class Counter {
+  public double Value { get; set; }
+  public Counter(double value) { Value = value; }
+  public double Add(double n) { Value += n; return Value; }
+}`;
+const input = compileSource(source, {
+  language: "cs", targets: ["typescript"]
+});
+const { outputs } = await CompileXXL2JS(input, {
+  source, sourceId: "Counter.cs", targets: ["php", "swift"]
+});
+console.log(outputs.map(o => o.classes[0].name).join(", "));
+```
+
+node counter.mjs는 Counter, Counter를 출력합니다. 각 결과의 classes[0].source에 PHP 또는 Swift 코드가 들어 있습니다. 지원되는 클래스 기능은 대상에 따라 다릅니다.
+
+contract에는 표준 입력 언어 이름, 네이티브 타입과 기호가 포함됩니다. 전달할 때 타입 주석과 선언을 대조하므로 편집 시 주석을 보존하세요. number만으로는 사라진 정수 타입을 복원할 수 없습니다.
+
+ProjectDiagnostic은 code, stage, sourceId를 제공합니다. locationBasis가 frontend이면 입력 분석기가 보고한 위치이며 declaration이면 원래 선언 이름의 위치입니다. 검색하려면 source를 전달하세요. 일치하는 선언이 없으면 위치가 생략될 수 있습니다.
 
 ### 다운로드와 업데이트 제어
 

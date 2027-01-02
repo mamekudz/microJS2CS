@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { ConvertClass, ConvertMethodSource, SwiftRuntimeSource } from 'gulp-mu-js2xxl';
+import { CompileXXL2JS, ConvertClass, ConvertMethodSource, SwiftRuntimeSource } from 'gulp-mu-js2xxl';
 import { PrepareClassArtifact } from 'gulp-mu-js2xxl/class';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
@@ -130,16 +130,20 @@ let observation: [String:Any] = ["initial":initial,"after":[call(item,"Total").n
 print(String(data:try JSONSerialization.data(withJSONObject:observation,options:[.sortedKeys]),encoding:.utf8)!)
 `;
 try {
-    for (const output of compileSource(source, { language: 'cs' }).outputs) {
+    const input = compileSource(source, { language: 'cs' });
+    for (const output of input.outputs) {
         const directory = join(root, output.target); mkdirSync(directory, { recursive: true });
-        const annotated = compileSource(output.code, { language: output.target, targets: ['js'] }).outputs[0].code;
+        const projectResult = await CompileXXL2JS(input, {
+            source, sourceId: 'SampleBuffer.cs', via: output.target, targets: ['swift'], frontend: compileSource
+        });
+        const annotated = projectResult.contract.javascript;
         const { SampleBuffer } = await import('data:text/javascript;base64,' + Buffer.from(annotated).toString('base64'));
         assert.deepEqual(Observe(SampleBuffer), expected);
         const recoverJS = Function('return (' + recover + ')')();
         const recovered = new SampleBuffer([1,2,3],5);
         for (let mode=0;mode<8;mode++) assert.equal(recoverJS(recovered,mode),17);
         for (const mode of modes) assert.throws(() => Fail(new SampleBuffer([1, 2, 3], 5), mode), { name: 'RangeError' });
-        const generated = ConvertClass(PrepareClassArtifact(annotated, { target: 'swift' }), { target: 'swift' });
+        const generated = projectResult.outputs[0].classes.find(c => c.name === 'SampleBuffer').source;
         writeFileSync(join(directory, 'input.mjs'), annotated);
         writeFileSync(join(directory, 'Generated.swift'), generated + '\n' + Object.values(exceptionClasses).map(text => ConvertClass(PrepareClassArtifact(text, {target:'swift'}), {target:'swift'})).join('\n') + '\n' + Object.entries({...probes, ...allExceptionCases, Recover: recover}).map(([name, text]) => ConvertMethodSource(name, text, { target: 'swift', swiftInstanceTypes: ['SampleBuffer', ...Object.keys(exceptionClasses)] })).join('\n'));
         copyFileSync(SwiftRuntimeSource, join(directory, 'MuScalar.swift'));
