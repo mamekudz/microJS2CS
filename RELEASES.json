@@ -2,6 +2,20 @@
   "releases": [
     {
       "main": 1,
+      "minor": 5,
+      "revision": 0,
+      "date": "2027-01-02 09:04",
+      "beta": false,
+      "info": [
+        "Document the WASM build and encrypted site workflow with a runnable example in all eight README and handbook languages.<context=\"release info\"/>",
+        "Compress site assets losslessly before encryption and stream authenticated chunks for full and partial requests.<context=\"release info\"/>",
+        "Package explicitly selected files into versioned encrypted sites and serve them through a shared module service worker with bounded caching and byte ranges.<context=\"release info\"/>",
+        "Build and inspect WebAssembly from converted methods, prepared classes or Rust source with versioned reports and configurable size and ABI checks.<context=\"release info\"/>",
+        "Handle omitted arguments in Rust and WebAssembly array searches and at(), honor indexOf start positions and avoid cloning arrays for includes().<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 1,
       "minor": 2,
       "revision": 0,
       "date": "2027-01-01 16:05",

@@ -51,6 +51,17 @@ export const correctionCases = [
     ['DynamicOwnSize', 'const object={size:12};return [object.size,object["size"],typeof object.size];'],
     ['DynamicSizeGetter', 'const object=new Example(false);return [object.size,object["size"]];'],
     ['MapSetSize', 'const map=new Map();const set=new Set();map.set("a",1);map.set("b",2);set.add(3);return [map.size,map["size"],set.size,set["size"],typeof ({}).size];'],
+    ['OptionalIncludesDefault', 'const o={items:[1,2]};return o.items?.includes(2);'],
+    ['SearchAnnotated', 'const /*#double[]*/a=[3,2,3];return [a?.includes(2),a?.indexOf(3,1),a.at?.()];'],
+    ['SearchHoles', 'const a=[,5,undefined];return [a.includes(),a.indexOf(),a?.includes(undefined),a?.indexOf(undefined),a.at()];'],
+    ['SearchNegativeFraction', 'const a=[4,5];return [a.slice(-0.2),a.includes(4,-0.2),a.indexOf(4,-0.2),a.at(-0.2)];'],
+    ['SearchDefaults', 'const a=[3,undefined,3];return [a.includes(),a?.includes(),a.indexOf(),a?.indexOf(),a.at(),a?.at(),a.at(undefined),a.includes(3,undefined)];'],
+    ['SearchOffsets', 'const a=[3,2,3];return [a.indexOf(3,1),a?.indexOf(3,-1),a.indexOf(3,-0.5),a.includes(3,-0.5),a?.includes(2,-1),a.indexOf(3,3),a.at(-1),a?.at(9)];'],
+    ['SearchEquality', 'const a=[0/0,0];return [a.includes(0/0),a?.indexOf(0/0),a.indexOf(-0),a.includes(0,1/0),a.indexOf(0,-1/0)];'],
+    ['SearchOnce', 'let calls=0;const pos=()=>{calls++;return 1;};const a=[2,2];const missing=null;return [a.indexOf(2,pos()),a?.indexOf(2,pos()),missing?.includes(2,pos()),calls];'],
+    ['SearchTyped', 'const a=new Uint8Array([9,7,9]);return [a.includes(7),a.indexOf(9,1),a.at(),a.at(-1)];'],
+    ['SearchString', 'const o={s:"abcabc"};return [o.s?.includes("bc"),o.s?.indexOf("b",2)];'],
+    ['SequenceDefaults', 'const a=[4,5,6];return [a?.slice(),a?.join(),a?.splice(),a?.fill(8),a];'],
     ['SizeReceiverOnce', 'let count=0;const get=()=>{count++;return {size:4};};const size=get().size;return [size,count];']
 ].map(([name, body]) => ({ name, source: 'function ' + name + '(){' + body + '}' }));
 export const correctionThrows = {

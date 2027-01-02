@@ -250,6 +250,54 @@ Der Host gibt den Netzwerkzugriff frei. configure arbeitet lokal. connect sendet
 
 Lade CSS, Bilder und WOFF-Schriften einzeln mit loadResource. Für Uploads übergibt der Host einen Stream an MuUpload::fromStream und wählt die Datei mit selectFiles aus. Ein Dateiname allein öffnet keine lokale Datei.
 
+### Von JavaScript zur WASM-Webseite
+
+Speichere beide Beispiele nacheinander in demo.mjs. Du brauchst Node.js ab 20, Rust mit Edition 2024 und das Ziel wasm32-unknown-unknown. Verwende nur vertrauenswürdige Quellen. Der erste Teil verdoppelt 3,5 und gibt 7 aus.
+
+```js
+import { BuildWasm } from "gulp-mu-js2xxl/wasm";
+
+const source = "function(/*#double*/x)/*#double*/{return 2*x;}";
+const { bytes } = await BuildWasm({
+  runtime: false, options: { rustCompatibility: false },
+  methods: [{ name: "Twice", source }],
+  requiredExports: ["mu_Twice"]
+});
+const { instance } = await WebAssembly.instantiate(bytes);
+console.log(instance.exports.mu_Twice(3.5)); // 7
+```
+
+#### Vorhandenen Rust-Code verwenden
+
+BuildWasm übersetzt Methoden und Klassen. Wenn dein Build bereits vollständigen Rust-Code erzeugt, übergib ihn an CompileWasm. InspectWasm prüft vorhandene Bytes. Standardmäßig sind keine Importe erlaubt. Begrenze Exporte mit allowedExports und teste die Funktionssignaturen durch echte Aufrufe.
+
+#### Dateien verpacken und laden
+
+```js
+import { PackageSite } from "gulp-mu-js2xxl/site";
+
+const html = `<!doctype html><body><script type="module">
+const wasm = await fetch("./core.wasm");
+const mod = await WebAssembly.instantiateStreaming(wasm);
+document.body.append(String(mod.instance.exports.mu_Twice(3.5)));
+</script>`;
+await PackageSite({
+  project: "demo", version: "1.0.0", outputDir: "demo-release",
+  access: "public-anonymous", compression: "auto",
+  chunkBytes: 1024 * 1024,
+  files: [
+    { name: "index.html", bytes: new TextEncoder().encode(html) },
+    { name: "core.wasm", bytes }
+  ]
+});
+```
+
+Führe node demo.mjs aus. Der Ordner demo-release muss neu sein. Stelle ihn über localhost oder HTTPS bereit und öffne die Startseite. Der Service Worker liefert das Modul aus. Im Browser erscheint 7.
+
+Für große Dateien nutze path anstelle von bytes. Bei auto komprimiert der Paketierer jeden Abschnitt vor der Verschlüsselung nur dann mit gzip, wenn er kleiner wird. Der Worker prüft für eine Range-Anfrage nur die benötigten Abschnitte.
+
+Bei public-anonymous ist der Schlüssel öffentlich. Für Zugriffskontrolle nutze external und prüfe die Sitzung auf dem Server, bevor resolveKey den Schlüssel erhält. Erlaube Klartext nur für separat geprüfte Anwenderdateien.
+
 ### Dateipaketierung und Browserloader
 
 Dateiverschlüsselung und Konvertierung sind getrennte APIs. Die Einstiege `/package`, `/node` und `/browser` ermöglichen authentifizierte Paketierung und das Laden beliebiger Bytes, etwa von WASM-Modulen und Assets. Unverschlüsselte Anwenderdateien können über eine ausdrückliche Loader-Regel zugelassen werden. Verschlüsselung bietet keinen vollständigen Kopierschutz für Code oder Assets, die im Browser verwendet werden.

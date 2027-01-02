@@ -319,3 +319,33 @@ und einen folgenden Erfolg in derselben WASM-Instanz. verify:rust-cycles ergänz
 vier WeakMap-Szenarien mit Rückreferenzen, lebenden Werten, Ephemeronketten und
 Hostausleihen, jeweils 1000-mal pro Ziel. Diese Nachweise erweitern die elf Gates
 von verify:rust-all; sie sind keine vollständige Browser-Spielabnahme.
+
+## Standardargumente für die Array-Suche ab 1.5.0
+
+```js
+import { ConvertMethodSource } from "gulp-mu-js2xxl";
+const source = "function(){const o={items:[1,2]};return o.items?.includes(2);}";
+for (const target of ["rust", "wasm"]) {
+    console.log(ConvertMethodSource("Probe", source, {
+        target, rustCompatibility: true, rustClosures: true, rustDynamicValues: true
+    }));
+}
+```
+
+Der Aufruf liefert nach der Kompilierung auf beiden Zielen `true`. Bei
+`includes` und `indexOf` beginnt die Suche ohne Startposition am Anfang.
+`at()` liest das erste Element. Bei einem fehlenden Suchwert wird nach
+`undefined` gesucht. Die optionale Kette überspringt bei einem Empfänger mit dem Wert
+`null` oder `undefined` auch die Auswertung der Argumente.
+
+Für `const a = [, 5, undefined]` gilt `a.includes() === true` und
+`a.indexOf() === 2`. Die erste Methode behandelt die Lücke wie `undefined`,
+die zweite überspringt sie. Nur `includes` findet auch `NaN`.
+Negative Positionen zählen vom Ende, nachdem der Bruchteil abgeschnitten
+wurde. Die Suche liest das vorhandene Array ohne eine vollständige Kopie.
+
+Generierten Rust-Code und `RustRuntimeSource` aus derselben Paketversion
+gemeinsam neu kompilieren. Vorhandene Ergänzungen wie `includes(x, 0)` bleiben
+gültig. Beim Entfernen solcher Anpassungen den direkten Quelltext erneut gegen
+JavaScript prüfen. `npm run verify:rust-corrections` führt die Regressionen in
+nativem Rust und in WebAssembly aus.

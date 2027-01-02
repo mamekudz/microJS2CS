@@ -250,6 +250,54 @@ La aplicación autoriza el acceso a la red. configure funciona en local. connect
 
 Carga por separado los archivos CSS, las imágenes y las fuentes WOFF con loadResource. Para subir archivos, la aplicación entrega un flujo a MuUpload::fromStream y selecciona el archivo con selectFiles. Un nombre por sí solo no abre un archivo local.
 
+### De JavaScript a una web con WASM
+
+Guarda los dos ejemplos en orden en demo.mjs. Usa Node.js 20 o posterior, Rust con la edición 2024 y el destino wasm32-unknown-unknown. Compila solo fuentes fiables. La primera parte duplica 3,5 e imprime 7.
+
+```js
+import { BuildWasm } from "gulp-mu-js2xxl/wasm";
+
+const source = "function(/*#double*/x)/*#double*/{return 2*x;}";
+const { bytes } = await BuildWasm({
+  runtime: false, options: { rustCompatibility: false },
+  methods: [{ name: "Twice", source }],
+  requiredExports: ["mu_Twice"]
+});
+const { instance } = await WebAssembly.instantiate(bytes);
+console.log(instance.exports.mu_Twice(3.5)); // 7
+```
+
+#### Uso de código Rust existente
+
+BuildWasm convierte métodos y clases. Si ya generas código Rust completo, pásalo a CompileWasm. InspectWasm comprueba los bytes existentes. Por defecto no se permiten importaciones. Limita las exportaciones con allowedExports y prueba las firmas llamando a las funciones.
+
+#### Empaquetado y carga de archivos
+
+```js
+import { PackageSite } from "gulp-mu-js2xxl/site";
+
+const html = `<!doctype html><body><script type="module">
+const wasm = await fetch("./core.wasm");
+const mod = await WebAssembly.instantiateStreaming(wasm);
+document.body.append(String(mod.instance.exports.mu_Twice(3.5)));
+</script>`;
+await PackageSite({
+  project: "demo", version: "1.0.0", outputDir: "demo-release",
+  access: "public-anonymous", compression: "auto",
+  chunkBytes: 1024 * 1024,
+  files: [
+    { name: "index.html", bytes: new TextEncoder().encode(html) },
+    { name: "core.wasm", bytes }
+  ]
+});
+```
+
+Ejecuta node demo.mjs. El directorio demo-release no debe existir aún. Sírvelo mediante localhost o HTTPS y abre la página inicial. El service worker entrega el módulo y el navegador muestra 7.
+
+Para archivos grandes usa path en lugar de bytes. Con auto, el empaquetador aplica gzip antes de cifrar solo si reduce el tamaño del bloque. En una solicitud Range, el worker verifica solo los bloques necesarios.
+
+Con public-anonymous la clave es pública. Para controlar el acceso, usa external y valida la sesión en el servidor antes de que resolveKey reciba la clave. Admite datos sin cifrar solo en archivos de usuario validados por separado.
+
 ### Empaquetado de archivos y cargador de navegador
 
 El cifrado y la conversión de archivos son API independientes. Las entradas `/package`, `/node` y `/browser` permiten el empaquetado autenticado y la carga de bytes arbitrarios, como módulos y activos WASM. Se pueden permitir archivos de usuario no cifrados mediante una regla de carga explícita. El cifrado no proporciona una protección de copia completa para el código o los activos utilizados en el navegador.
