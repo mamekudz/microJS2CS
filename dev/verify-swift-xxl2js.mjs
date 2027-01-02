@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { exceptionCases, exceptionClasses, classExceptionCases } from '../test/fixtures/swift-exception-cases.mjs';
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -62,8 +63,8 @@ if (args.Length != 0) {
         case "write-low": item.Write(-1,100); break; case "write-high": item.Write(3,100); break;
         case "add-low": item.Add(-1,100); break; case "add-high": item.Add(3,100); break;
         case "allocate-negative": item.Allocate(-1); break; case "flags-negative": item.Flags(-1); break;
-    }} catch (IndexOutOfRangeException) { Console.WriteLine("bounds"); return; }
-    catch (OverflowException) { Console.WriteLine("length"); return; }
+    }} catch (IndexOutOfRangeException e) { Console.WriteLine(JsonSerializer.Serialize(new {kind="bounds",message=e.Message})); return; }
+    catch (OverflowException e) { Console.WriteLine(JsonSerializer.Serialize(new {kind="length",message=e.Message})); return; }
     throw new Exception("Expected failure");
 }
 var initial = new[] {item.Read(0), item.Count, item.CreatedCount, item.Bias};
@@ -74,7 +75,8 @@ Console.WriteLine(JsonSerializer.Serialize(new {initial, after = new[] {item.Tot
 Run('dotnet', ['build', join(native, 'Native.csproj'), '-c', 'Release', '-o', join(native, 'out'), '--nologo']);
 const dll = join(native, 'out/Native.dll');
 const expected = JSON.parse(Run('dotnet', [dll]).stdout);
-for (const mode of modes) assert.equal(Run('dotnet', [dll, mode]).stdout.trim(), mode.endsWith('negative') ? 'length' : 'bounds');
+const nativeErrors = Object.fromEntries(modes.map(mode => [mode, JSON.parse(Run('dotnet', [dll, mode]).stdout)]));
+for (const mode of modes) assert.equal(nativeErrors[mode].kind, mode.endsWith('negative') ? 'length' : 'bounds');
 writeFileSync(join(root, 'oracle.json'), JSON.stringify(expected, null, 2) + '\n');
 console.log('C# oracle and eight bounds/length failures passed.');
 
@@ -86,9 +88,12 @@ const probes = {
     Switch: 'function()/*#int*/{switch(1){case 1:throw new Error("switch");default:return 7;}}'
 };
 const probeMessages = { ErrorOnce: 'Error: count=1', Value: 'Uncaught JavaScript throw: value-message', Empty: 'RangeError', Closure: 'TypeError: closure', Switch: 'Error: switch' };
+const recover = 'function(/*#SampleBuffer*/item,/*#int*/mode)/*#int*/{let /*#int*/n=0;try{switch(mode){case 0:item.Read(-1);break;case 1:item.Read(3);break;case 2:item.Write(-1,100);break;case 3:item.Write(3,100);break;case 4:item.Add(-1,100);break;case 5:item.Add(3,100);break;case 6:item.Allocate(-1);break;case 7:item.Flags(-1);break;}}catch(e){if(e.name!=="RangeError")return -1;if(e.message!==(mode<6?"C# array index out of range":"C# negative array length"))return -2;n=10;}finally{n+=1;}return n+item.Read(0);}'.replace('"C# array index out of range"', JSON.stringify(nativeErrors['read-low'].message)).replace('"C# negative array length"', JSON.stringify(nativeErrors['allocate-negative'].message));
+const allExceptionCases = {...exceptionCases, ...classExceptionCases};
+const expectedExceptions = Object.fromEntries(Object.entries(allExceptionCases).map(([name, source]) => [name, Function(Object.values(exceptionClasses).join('\n') + '; return (' + source + ')')()()]));
 const host = `import Foundation
 func key(_ name: String) -> MuScalar { .text(Array(name.utf16)) }
-func call(_ object: MuScalar, _ name: String, _ args: [MuScalar] = []) -> MuScalar { object.get(key(name)).call(object,args) }
+func call(_ object: MuScalar, _ name: String, _ args: [MuScalar] = []) -> MuScalar { MuJS.unhandled { try MuJS.evaluate { object.get(key(name)).call(object,args) } } }
 func numbers(_ value: MuScalar) -> [Double] { value.iterableValues().map { $0.number } }
 let values = MuScalar.array([.number(1),.number(2),.number(3)], "int")
 let item = Mu_SampleBuffer.New([values,.number(5)])
@@ -108,6 +113,12 @@ if CommandLine.arguments.count > 1 {
     print("CONTINUED_AFTER_THROW")
     exit(0)
 }
+do { _ = try mu_ValueThrowing(); preconditionFailure("Expected native catch") }
+catch let error as MuJSException { precondition(String(decoding:error.value.units,as:UTF16.self) == "value-message") }
+do { _ = try MuJS.evaluate { item.get(key("Read")).call(item,[.number(-1)]) }; preconditionFailure("Expected native method catch") }
+catch let error as MuJSException { precondition(String(decoding:error.value.get(key("name")).units,as:UTF16.self) == "RangeError") }
+for mode in 0..<8 { precondition(mu_Recover(item,Int32(mode)) == 17, "SampleBuffer recovery") }
+${Object.entries(expectedExceptions).map(([name, value]) => `precondition(mu_${name}() == ${value}, "${name}")`).join('\n')}
 let initial = [call(item,"Read",[.number(0)]).number,item.get(key("Count")).number,item.get(key("CreatedCount")).number,item.get(key("Bias")).number]
 _ = call(item,"Write",[.number(1),.number(7)])
 _ = call(item,"Add",[.number(0),.number(2147483647)])
@@ -124,10 +135,13 @@ try {
         const annotated = compileSource(output.code, { language: output.target, targets: ['js'] }).outputs[0].code;
         const { SampleBuffer } = await import('data:text/javascript;base64,' + Buffer.from(annotated).toString('base64'));
         assert.deepEqual(Observe(SampleBuffer), expected);
+        const recoverJS = Function('return (' + recover + ')')();
+        const recovered = new SampleBuffer([1,2,3],5);
+        for (let mode=0;mode<8;mode++) assert.equal(recoverJS(recovered,mode),17);
         for (const mode of modes) assert.throws(() => Fail(new SampleBuffer([1, 2, 3], 5), mode), { name: 'RangeError' });
         const generated = ConvertClass(PrepareClassArtifact(annotated, { target: 'swift' }), { target: 'swift' });
         writeFileSync(join(directory, 'input.mjs'), annotated);
-        writeFileSync(join(directory, 'Generated.swift'), generated + '\n' + Object.entries(probes).map(([name, text]) => ConvertMethodSource(name, text, { target: 'swift' })).join('\n'));
+        writeFileSync(join(directory, 'Generated.swift'), generated + '\n' + Object.values(exceptionClasses).map(text => ConvertClass(PrepareClassArtifact(text, {target:'swift'}), {target:'swift'})).join('\n') + '\n' + Object.entries({...probes, ...allExceptionCases, Recover: recover}).map(([name, text]) => ConvertMethodSource(name, text, { target: 'swift', swiftInstanceTypes: ['SampleBuffer', ...Object.keys(exceptionClasses)] })).join('\n'));
         copyFileSync(SwiftRuntimeSource, join(directory, 'MuScalar.swift'));
         writeFileSync(join(directory, 'main.swift'), host);
         console.log(output.target + ': compiling the complete Swift class...');
@@ -139,13 +153,13 @@ try {
         writeFileSync(join(directory, 'actual.json'), actual.stdout);
         for (const mode of [...modes, ...Object.keys(probes)]) {
             const failure = Run(executable, [mode], directory, true);
-            const message = probeMessages[mode] ?? (mode.endsWith('negative') ? 'RangeError: C# negative array length' : 'RangeError: C# array index out of range');
+            const message = probeMessages[mode] ?? ('RangeError: ' + nativeErrors[mode].message);
             assert.ok(failure.stderr.includes(message), mode + ': ' + failure.stderr);
             assert.ok(!failure.stdout.includes('CONTINUED_AFTER_THROW'));
             writeFileSync(join(directory, mode + '.log'), failure.stderr);
         }
-        report.outputs.push({ target: output.target, status: 'passed', nativeOracle: true, boundsFailures: modes.length, throwProbes: Object.keys(probes).length });
-        save(); console.log(output.target + ': native values, aliases and 13 uncaught throws passed.');
+        report.outputs.push({ target: output.target, status: 'passed', nativeOracle: true, boundsFailures: modes.length, throwProbes: Object.keys(probes).length, caughtBounds: modes.length, exceptionCases: Object.keys(allExceptionCases).length });
+        save(); console.log(output.target + ': native values, aliases, eight recovered bounds errors, exception semantics and 13 uncaught throws passed.');
     }
     report.swiftRuntimeExecuted = true; report.status = 'passed'; save();
 } catch (error) { report.status = 'failed'; report.error = error.message; save(); throw error; }

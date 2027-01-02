@@ -1,6 +1,6 @@
 {
-  "sourceSHA256": "9a7033f7607aaf7c22fc784faaba21266ed236a6e704798d85c068384d079bcd",
-  "review": "1.6.0 README and handbook. Reviewed eight locales, contents and chapter 36 layout. Verified companion scalar example and site delivery with the installed archive. No independent native-language certification.",
+  "sourceSHA256": "50f73402e20d150bfa472156870e2fb5fc59024a345876f5259210d7f3bdaa4a",
+  "review": "1.7.0 reviewed eight editions, Swift and C# to JS and PHP examples, exported PDFs and contents",
   "activeLocales": [
     "en-US",
     "de-DE",
@@ -12,13 +12,13 @@
     "zh-CN"
   ],
   "translations": {
-    "en-US": "473e6ca7504abcd21a9aa91921aef0b118fd2f4e28bc033130c0994ab289060b",
-    "de-DE": "9a7033f7607aaf7c22fc784faaba21266ed236a6e704798d85c068384d079bcd",
-    "es-ES": "9b95140097106e6415f524c3a73d30d5d4caa197e254668b39cc7de736f13d60",
-    "fr-FR": "74dd9781fb1bca64c2b275dfc406e974202bc8c86d648b887d627c5423796eb1",
-    "ru-RU": "5ac4168e3b16b51195abc8dd2d5d883a2cc2f00777bbb38297d1a9cc4c1a6a3a",
-    "ja-JP": "0845ea15c9d7741b0e26a2d89b0a9b77f540370cf6aa0c98f1fd4a2e92223777",
-    "ko-KR": "4a19934ab709af757acbc7c031801b951c898ee154157f5d4c15280fc75054bf",
-    "zh-CN": "27f2649bff732bc656d7058ccff38de955df638a800c3f38fc9c03a5915c9187"
+    "en-US": "28a3a80363b3e0a5826aa7f8a1de1e7e042c233735042c71a6ae9c031a40f280",
+    "de-DE": "50f73402e20d150bfa472156870e2fb5fc59024a345876f5259210d7f3bdaa4a",
+    "es-ES": "96fd4da8ecc9edb363bb0f4e328d3281c3ad67990a1e7ae513008de28c6790d1",
+    "fr-FR": "f4c732b5c90102db4edceede32546188f6023f0bcfe322355c516b3aa4662788",
+    "ru-RU": "2478b2780246c81bd5ad5f803ff086f1794ebd799833c52f28b4ee73cf3931ce",
+    "ja-JP": "ce8bfbd0dd21f499306361ba10bfc1e465d4c0895a391adb443defc834bd2b8a",
+    "ko-KR": "424d684572bfe49041fc71e838d64624259c903388ba129ed2b7909df50e287c",
+    "zh-CN": "e8e022d71ebcfa2bcc2487501097c4f36546d841f2910d804e46616d232b7a6b"
   }
 }

@@ -304,9 +304,9 @@ public-anonymous에서는 키가 공개됩니다. 접근을 제어하려면 exte
 
 자세한 내용은 [패키징 API 및 파일 형식 계약](https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/encrypted-packages.de-DE.md)에서 확인할 수 있습니다.
 
-### µXXL2JS로 C#에서 WASM까지
+### C#에서 JavaScript, PHP, WASM으로
 
-자매 프로젝트 [µXXL2JS](https://github.com/mamekudz/microJS2XXL/blob/main/dev/verify-xxl2js.mjs) (gulp-mu-xxl2js)는 지원되는 C# 함수에서 편집용 TypeScript와 µJS2XXL용 주석이 있는 JavaScript를 생성합니다. 같은 계산을 브라우저와 다른 언어에서 재사용할 수 있습니다. TypeScript에서는 모두 number로 표시되는 int와 uint도 주석으로 구분합니다.
+자매 프로젝트 [µXXL2JS](https://github.com/mamekudz/microXXL2JS) (gulp-mu-xxl2js)는 지원되는 C# 함수에서 편집용 TypeScript와 µJS2XXL용 주석이 있는 JavaScript를 생성합니다. 같은 계산을 브라우저와 다른 언어에서 재사용할 수 있습니다. TypeScript에서는 모두 number로 표시되는 int와 uint도 주석으로 구분합니다.
 
 ```csharp
 public static class Demo {
@@ -314,13 +314,39 @@ public static class Demo {
 }
 ```
 
-아직 공개되지 않은 microXXL2JS를 microJS2XXL과 같은 상위 폴더에 두고 .NET 8로 빌드합니다. microJS2XXL에서 다음 테스트를 실행합니다.
+microXXL2JS와 microJS2XXL을 같은 상위 폴더에 둡니다. microXXL2JS에서 .NET 8 SDK로 npm ci와 npm run build를 실행한 다음 microJS2XXL에서 WASM 변환을 확인합니다.
 
 ```sh
 npm run verify:xxl2js
 ```
 
 테스트는 스칼라 형식 다섯 가지를 확인하고 JavaScript와 WASM에서 Twice를 실행합니다. 두 경우 모두 3.5를 입력하면 7을 반환합니다. C# 지원 범위가 제한되므로 추가 함수는 대상별로 검증하세요.
+
+microJS2XXL 루트에 위 C# 클래스를 Demo.cs로, 다음 스크립트를 bridge.mjs로 저장합니다. Node가 생성된 JavaScript를 실행하므로 신뢰할 수 있는 코드만 사용하세요.
+
+```js
+import { readFileSync, writeFileSync } from "node:fs";
+import { compileSource } from "../microXXL2JS/src/index.mjs";
+import { ConvertMethodSource } from "gulp-mu-js2xxl";
+import { PortableRuntimeSources } from "gulp-mu-js2xxl/compiler";
+
+const cs = readFileSync("Demo.cs", "utf8");
+const { outputs } = compileSource(cs, { language: "cs" });
+const js = outputs.find(o => o.target === "javascript");
+writeFileSync("Demo.mjs", js.code);
+const { Twice } = await import("./Demo.mjs");
+console.log(Twice(3.5));
+
+const php = ConvertMethodSource(
+  "Twice", Twice.toString(), { target: "php" }
+);
+const runtime = readFileSync(PortableRuntimeSources.php, "utf8");
+writeFileSync("Demo.php", [
+  runtime, php, "echo mu_Twice(3.5);"
+].join("\n"));
+```
+
+node bridge.mjs를 실행하고 PHP 8.4에서 php Demo.php를 실행합니다. 두 명령 모두 7을 출력합니다. JavaScript만 필요하면 Demo.mjs를 사용하세요. PHP 변환 시 µJS2XXL이 함수의 타입 주석을 읽으므로 편집할 때 유지하세요.
 
 ### 다운로드와 업데이트 제어
 
@@ -332,6 +358,49 @@ preload: ["core.wasm"],
 ```
 
 PreloadSite는 onProgress로 진행 상황을 알립니다. WatchSiteUpdates가 버전 변경을 알리면 재시작 전에 상태를 저장할 수 있습니다. previous에 검증된 매니페스트 해시를 전달하면 변경되지 않은 청크를 재사용할 수 있습니다.
+
+### Swift의 오류 처리와 객체 상태
+
+Swift 직접 출력은 try/catch/finally를 지원합니다. 예제는 중첩된 객체에서 점수를 읽습니다. 0은 그대로 유지하며 점수가 없거나 null인 경우에만 5를 사용합니다.
+
+패키지를 설치한 빈 디렉터리에 다음 코드를 score.mjs로 저장하세요. Node.js가 Swift 파일을 작성하고 Swift 컴파일러가 실행 파일을 생성합니다.
+
+```js
+import { copyFileSync, writeFileSync } from "node:fs";
+import {
+  ConvertMethodSource, SwiftRuntimeSource
+} from "gulp-mu-js2xxl";
+
+const source = `function() /*#int*/ {
+  const /*#value*/ state = { player: {} };
+  let /*#value*/ score = state.player?.score;
+  score ??= 5;
+  try {
+    if (score < 0) throw new RangeError("score");
+    return score;
+  } catch ({ name }) {
+    return name === "RangeError" ? -1 : -2;
+  }
+}`;
+const swift = ConvertMethodSource("Score", source, {
+  target: "swift"
+});
+copyFileSync(SwiftRuntimeSource, "MuScalar.swift");
+writeFileSync("Score.swift", swift);
+writeFileSync("main.swift", "print(try mu_ScoreThrowing())");
+```
+
+터미널에서 다음 명령을 실행하세요. 그런 다음 player를 { score: 0 } 또는 { score: -3 }으로 바꾸고 세 단계를 반복하세요. 결과는 각각 0과 −1입니다.
+
+```sh
+node score.mjs
+swiftc MuScalar.swift Score.swift main.swift -o score
+./score
+```
+
+프로그램은 5를 출력합니다. mu_ScoreThrowing은 처리되지 않은 오류를 MuJSException으로 Swift에 전달합니다. value 속성에 원래 값이 들어 있습니다. mu_Score에서는 처리되지 않은 오류가 프로세스를 종료합니다.
+
+저장소에서 npm run verify:swift-exceptions를 실행하면 JavaScript와 네이티브 Swift 결과를 비교합니다. npm run verify:swift-xxl2js는 TypeScript 및 JavaScript를 거치는 C# 통합도 확인합니다. Apple 기기는 별도로 테스트해야 합니다.
 
 ### 문서화 및 개발
 

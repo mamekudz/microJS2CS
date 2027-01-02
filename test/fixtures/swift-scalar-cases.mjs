@@ -56,12 +56,12 @@ export const rejected = [
     'function(/*#double*/x=1)/*#double*/{return x;}',
     'function()/*#double*/{return Math.random();}',
     'function()/*#double*/{return Math["abs"](-1);}',
-    'function()/*#double*/{try{return 1;}catch(e){return 2;}}',
+    'function()/*#double*/{try{return 1;}catch({message:x=x}){return 2;}}',
     'function()/*#double*/{let x=1;const y=2;y=3;return x;}',
     'function()/*#double*/{let x=x;return x;}',
     'function()/*#double*/{return unknown();}',
     'function()/*#double*/{for(const x in [1])return 1;return 0;}',
-    'function()/*#double*/{const x={get size(){return 1;}};return x.size;}'
+    'function()/*#double*/{const x={__proto__:null};return x.size;}'
 ];
 export const runtimeRejected = {
     IntOverflow: 'function()/*#int*/{return 2147483648;}',

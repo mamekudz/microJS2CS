@@ -1,6 +1,6 @@
 {
   "name": "gulp-mu-js2xxl",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "keywords": [
     "javascript",
     "csharp",
@@ -185,8 +185,10 @@
     "test/fixtures/php-inheritance.mjs",
     "test/fixtures/php-modules.mjs",
     "test/fixtures/portable-state.mjs",
+    "dev/verify-swift-exceptions.mjs",
     "dev/verify-swift-xxl2js.mjs",
-    "test/swift-throw.test.mjs"
+    "test/swift-throw.test.mjs",
+    "test/fixtures/swift-exception-cases.mjs"
   ],
   "scripts": {
     "project:init": "node dev/project-init.mjs",
@@ -210,6 +212,7 @@
     "check:release": "node release-tools/check-package.mjs",
     "prepack": "npm run check:release",
     "verify:xxl2js": "node dev/verify-xxl2js.mjs",
+    "verify:swift-exceptions": "node dev/verify-swift-exceptions.mjs",
     "verify:swift-xxl2js": "node dev/verify-swift-xxl2js.mjs",
     "verify:wasm-build": "node dev/verify-wasm-build.mjs",
     "verify:rust-all": "node dev/verify-rust-all.mjs",

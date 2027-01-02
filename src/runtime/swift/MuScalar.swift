@@ -1,18 +1,214 @@
 import Foundation
 
+/// A JavaScript exception preserves the original thrown value, including identity.
+public struct MuJSException: Error, @unchecked Sendable {
+    public let value: MuScalar
+    public init(_ value: MuScalar) { self.value = value }
+}
+
+/// Bridge synchronous runtime callbacks without changing the existing host ABI.
+public enum MuJS {
+    private final class Pending { var error: MuJSException? }
+    private static var pending: Pending {
+        let key = "microJS2XXL.Swift.pendingException"
+        if let value = Thread.current.threadDictionary[key] as? Pending { return value }
+        let value = Pending(); Thread.current.threadDictionary[key] = value; return value
+    }
+    public static var hasException: Bool { pending.error != nil }
+    public static var currentException: MuJSException? { pending.error }
+    public static func restore(_ error: MuJSException) { pending.error = error }
+    public static func check() throws {
+        if let error = pending.error { pending.error = nil; throw error }
+    }
+    public static func evaluate<T>(_ body: () throws -> T) throws -> T {
+        try check()
+        let value: T
+        do { value = try body() }
+        catch { pending.error = nil; throw error }
+        try check()
+        return value
+    }
+    public static func bridge(_ body: () throws -> MuScalar) -> MuScalar {
+        if hasException { return .undefined }
+        do { return try evaluate(body) }
+        catch let error as MuJSException { pending.error = error; return .undefined }
+        catch { preconditionFailure("Unexpected native error: \(error)") }
+    }
+    public static func unhandled<T>(_ body: () throws -> T) -> T {
+        do { return try evaluate(body) }
+        catch let error as MuJSException {
+            let value = error.value
+            if case .reference(let store) = value, store.errorName != nil {
+                let name = String(decoding: value.get(.text(Array("name".utf16))).units, as: UTF16.self)
+                let message = String(decoding: value.get(.text(Array("message".utf16))).units, as: UTF16.self)
+                fatalError(name + (message.isEmpty ? "" : ": " + message))
+            }
+            fatalError("Uncaught JavaScript throw: " + String(decoding: value.units, as: UTF16.self))
+        } catch { preconditionFailure("Unexpected native error: \(error)") }
+    }
+}
+
+public enum MuJSCompletion {
+    case normal, returned(MuScalar), thrown(MuJSException), breaking(String), continuing(String)
+    public static func capture(_ body: () throws -> MuJSCompletion) -> MuJSCompletion {
+        do { return try MuJS.evaluate(body) }
+        catch let error as MuJSException { return .thrown(error) }
+        catch { preconditionFailure("Unexpected native error: \(error)") }
+    }
+}
+
 // Bounded scalar JavaScript semantics. No Rust/C ABI or host interpreter.
 public enum MuScalar {
     case number(Double), boolean(Bool), text([UInt16]), reference(MuStore), iterator(MuIterator), null, undefined, hole
 
-    // This bounded backend has no catch/finally or throwing ABI. An explicit,
-    // uncaught JS throw terminates just like the existing runtime contract checks.
-    public static func throwError(_ name: String, _ message: MuScalar = .undefined) -> Never {
-        let units: [UInt16]
-        if case .undefined = message { units = [] } else { units = message.propertyKey().units }
-        fatalError(name + (units.isEmpty ? "" : ": " + String(decoding: units, as: UTF16.self)))
+    fileprivate static func keyText(_ s: String) -> MuScalar { .text(Array(s.utf16)) }
+
+    // One identity per intrinsic. Only the permanent constructor/prototype
+    // backlinks bypass the acyclic user-value check.
+    nonisolated(unsafe) private static let intrinsics: [String:MuScalar] = {
+        var table: [String:MuScalar] = [:]
+        func hidden(_ target: MuScalar, _ key: String, _ value: MuScalar) {
+            guard case .reference(let store) = target else { return }
+            store.hidden.insert(Array(key.utf16))
+            store.entries.append((keyText(key), value, true))
+        }
+        let root = dictionary([])
+        table["Object.prototype"] = root
+        hidden(root,"toString",function([]) { _, receiver, _ in receiver.objectTag() })
+        hidden(root,"valueOf",function([]) { _, receiver, _ in receiver })
+        hidden(root,"hasOwnProperty",function([]) { _, receiver, args in .boolean(receiver.hasOwn(arg(args,0))) })
+        hidden(root,"isPrototypeOf",function([]) { _, receiver, args in .boolean(receiver.isPrototypeOfValue(arg(args,0))) })
+        let functionRoot = function([]) { _,_,_ in .undefined }
+        if case .reference(let f) = functionRoot { f.prototype = root }
+        table["Function.prototype"] = functionRoot
+        let stringify = function([]) { _, receiver, _ in receiver.errorString() }
+        hidden(stringify,"name",keyText("toString"))
+        hidden(stringify,"length",.number(0))
+        for name in ["Error","TypeError","RangeError","ReferenceError","URIError","SyntaxError","EvalError","AggregateError"] {
+            let proto = dictionary([])
+            let ctor = function([]) { _,_,args in constructError(name,args) }
+            guard case .reference(let p) = proto, case .reference(let c) = ctor else { continue }
+            c.errorConstructor = name
+            c.prototype = table["Error"] ?? functionRoot
+            p.prototype = table["Error.prototype"] ?? root
+            hidden(ctor,"prototype",proto)
+            hidden(ctor,"name",keyText(name))
+            hidden(ctor,"length",.number(name == "AggregateError" ? 2 : 1))
+            hidden(proto,"constructor",ctor)
+            hidden(proto,"name",keyText(name))
+            hidden(proto,"message",keyText(""))
+            if name == "Error" {
+                hidden(proto,"toString",stringify)
+                hidden(ctor,"isError",function([]) { _,_,args in
+                    if case .reference(let value) = arg(args,0) { return .boolean(value.errorName != nil) }
+                    return .boolean(false)
+                })
+            }
+            table[name] = ctor
+            table[name+".prototype"] = proto
+        }
+        return table
+    }()
+    public static func intrinsic(_ name: String) -> MuScalar { intrinsics[name]! }
+    public func prototypeValue() -> MuScalar {
+        guard case .reference(let store) = self else { return .null }
+        if let parent = store.prototype { return parent }
+        if MuJS.hasException || sameKey(Self.intrinsic("Object.prototype")) { return .null }
+        return Self.intrinsic(store.kind == "function" ? "Function.prototype" : "Object.prototype")
     }
-    public static func throwValue(_ value: MuScalar) -> Never {
-        fatalError("Uncaught JavaScript throw: " + String(decoding: value.propertyKey().units, as: UTF16.self))
+    public func isPrototypeOfValue(_ value: MuScalar) -> Bool {
+        if MuJS.hasException || value.isPrimitive { return false }
+        var cursor = value
+        while case .reference = cursor {
+            cursor = cursor.prototypeValue()
+            if !cursor.isNullish && sameKey(cursor) { return true }
+        }
+        return false
+    }
+    public static func objectWithPrototype(_ parent: MuScalar) -> MuScalar {
+        let value = dictionary([])
+        if case .reference(let s) = value { s.prototype = parent }
+        return value
+    }
+    public static func error(_ name: String, _ message: MuScalar = .undefined) -> MuScalar {
+        constructError(name,[message])
+    }
+    public func initializeError(_ name: String, _ args: [MuScalar]) -> MuScalar {
+        guard case .reference(let target) = self,
+              case .reference(let source) = Self.constructError(name,args) else { return .undefined }
+        target.errorName = name
+        target.hidden.formUnion(source.hidden)
+        for entry in source.entries {
+            target.checkEdge(entry.value)
+            target.entries.append(entry)
+        }
+        return .undefined
+    }
+    public func superBase() throws -> MuScalar {
+        let base = prototypeValue()
+        if base.isNullish { try Self.invalidProperty("Missing super prototype") }
+        return base
+    }
+    public func linkClassPrototype(_ prototype: MuScalar) {
+        guard case .reference(let ctor) = self, case .reference(let proto) = prototype else { return }
+        ctor.hidden.insert(Array("prototype".utf16))
+        ctor.entries.append((Self.keyText("prototype"),prototype,true))
+        proto.hidden.insert(Array("constructor".utf16))
+        proto.entries.append((Self.keyText("constructor"),self,true))
+        proto.constructorBacklink = ctor
+    }
+    public static func constructError(_ name: String, _ args: [MuScalar]) -> MuScalar {
+        MuJS.bridge {
+            let value = objectWithPrototype(intrinsic(name + ".prototype"))
+            guard case .reference(let store) = value else { return .undefined }
+            store.errorName = name
+            func install(_ key: String, _ item: MuScalar) {
+                value.put(keyText(key),item)
+                store.hidden.insert(Array(key.utf16))
+            }
+            let offset = name == "AggregateError" ? 1 : 0
+            let message = arg(args,offset)
+            if case .undefined = message {} else { install("message",try message.asJSString()) }
+            let options = arg(args,offset+1)
+            if case .reference = options, !options.isSymbol, options.hasProperty(keyText("cause")) {
+                install("cause",try options.catchProperty(keyText("cause")))
+            }
+            if offset == 1 {
+                try arg(args,0).withCatchIterator { iterator in install("errors",try iterator.catchRest()) }
+            }
+            return value
+        }
+    }
+    public func asJSString() throws -> MuScalar {
+        let result = try MuJS.evaluate { propertyKey() }
+        if result.isSymbol { try Self.throwError("TypeError", Self.keyText("Cannot convert a Symbol value to a string")) }
+        return result
+    }
+    private func errorString() -> MuScalar {
+        MuJS.bridge {
+            if isPrimitive { try Self.throwError("TypeError",Self.keyText("Error.prototype.toString called on non-object")) }
+            func part(_ key: String, _ fallback: String) throws -> [UInt16] {
+                let item = try catchProperty(Self.keyText(key))
+                if case .undefined = item { return Array(fallback.utf16) }
+                return try item.asJSString().units
+            }
+            let name = try part("name","Error")
+            let message = try part("message","")
+            if name.isEmpty { return .text(message) }
+            return message.isEmpty ? .text(name) : .text(name + [58,32] + message)
+        }
+    }
+    public static func throwError(_ name: String, _ message: MuScalar = .undefined) throws -> Never {
+        let value = try MuJS.evaluate { error(name, message) }
+        throw MuJSException(value)
+    }
+    public static func throwValue(_ value: MuScalar) throws -> Never {
+        try MuJS.check()
+        throw MuJSException(value)
+    }
+    public static func functionThrowing(_ captures: [MuScalar], _ callback: @escaping ([MuScalar], MuScalar, [MuScalar]) throws -> MuScalar) -> MuScalar {
+        if MuJS.hasException { return .undefined }
+        return function(captures) { env, receiver, args in MuJS.bridge { try callback(env, receiver, args) } }
     }
 
     public var number: Double {
@@ -35,6 +231,7 @@ public enum MuScalar {
         }
     }
     public func checked(_ type: String) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         if type == "value" { return self }
         if !["double","int","uint","bool","string"].contains(type) && MuScalar.shape(type) == nil {
             if case .null = self { return self }
@@ -69,6 +266,7 @@ public enum MuScalar {
         return UInt32(r < 0 ? r + 4294967296 : r)
     }
     public static func unary(_ op: String, _ a: MuScalar) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         switch op {
         case "typeof": return text(Array(a.typeName.utf16))
         case "!": return .boolean(!a.truth)
@@ -79,6 +277,7 @@ public enum MuScalar {
         }
     }
     public static func equal(_ a: MuScalar, _ b: MuScalar, strict: Bool) -> Bool {
+        if MuJS.hasException { return false }
         switch (a,b) {
         case (.undefined,.undefined): return true
         case (.number(let x),.number(let y)): return x == y
@@ -97,6 +296,7 @@ public enum MuScalar {
         }
     }
     public static func binary(_ op: String, _ a: MuScalar, _ b: MuScalar) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         if ["==","===","!=","!=="].contains(op) {
             let result = equal(a,b,strict: op == "===" || op == "!==")
             return .boolean(op == "!=" || op == "!==" ? !result : result)
@@ -140,6 +340,7 @@ public enum MuScalar {
         return Foundation.pow(x,y)
     }
     public static func math(_ name: String, _ args: [MuScalar]) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         let x = args.first?.number ?? .nan
         let y = args.count > 1 ? args[1].number : .nan
         switch name {
@@ -185,8 +386,19 @@ public final class MuStore {
     var values: [MuScalar] = []
     var methods: [(key: MuScalar, value: MuScalar)] = []
     var className = ""
+    fileprivate var attributes: [MuAttributes] = []
+    var sealed = false
+    var frozen = false
+    var extensible = true
+    var ordinaryProperties: Bool { kind == "object" || kind == "class" || kind == "dictionary" || kind == "function" }
+    var hidden = Set<[UInt16]>()
+    var errorConstructor: String?
+    var errorName: String?
     var classNames: [String] = []
     var prototype: MuScalar?
+    // Generated class prototype -> constructor links are permanent runtime metadata.
+    // Do not mistake paths through that backlink for cyclic user-owned values.
+    weak var constructorBacklink: MuStore?
     var getters: [(key: MuScalar, value: MuScalar)] = []
     var setters: [(key: MuScalar, value: MuScalar)] = []
     var privateValues: [String:MuScalar] = [:]
@@ -210,6 +422,467 @@ public final class MuStore {
     }
 }
 
+// Descriptor flags are separate from values so reading metadata never invokes a getter.
+fileprivate struct MuAttributes {
+    let key: MuScalar
+    var enumerable: Bool
+    var configurable: Bool
+    var writable: Bool
+    var accessor: Bool
+}
+
+extension MuStore {
+    fileprivate func flags(_ key: MuScalar) -> MuAttributes? {
+        attributes.first { $0.key.sameKey(key) }
+    }
+    fileprivate func canStore(_ value: MuScalar) -> Bool {
+        var seen = Set<ObjectIdentifier>()
+        return !value.reaches(self,&seen)
+    }
+}
+
+extension MuScalar {
+    private static func invalidProperty(_ reason: String) throws -> Never {
+        try throwError("TypeError",keyText(reason))
+    }
+    private static func sameDescriptorValue(_ a: MuScalar, _ b: MuScalar) -> Bool {
+        if case .number(let x) = a, case .number(let y) = b, x == 0 && y == 0 { return x.sign == y.sign }
+        return sameValueZero(a,b)
+    }
+    private func attributesFor(_ key: MuScalar) -> MuAttributes? {
+        guard case .reference(let store) = self, var attr = rawAttributes(key) else { return nil }
+        if store.sealed { attr.configurable = false }
+        if store.frozen && !attr.accessor { attr.writable = false }
+        return attr
+    }
+    private func rawAttributes(_ key: MuScalar) -> MuAttributes? {
+        guard case .reference(let store) = self else { return nil }
+        if let flags = store.flags(key) { return flags }
+        guard hasOwn(key) else { return nil }
+        let fixed = (store.errorConstructor != nil || store.kind == "class") && key.sameKey(Self.keyText("prototype"))
+        let length = store.kind == "array" && key.sameKey(Self.keyText("length"))
+        let writable = !fixed && !(store.kind == "function" && (key.sameKey(Self.keyText("length")) || key.sameKey(Self.keyText("name"))))
+        let accessor = store.getters.contains { $0.key.sameKey(key) } || store.setters.contains { $0.key.sameKey(key) }
+        let method = store.methods.contains { $0.key.sameKey(key) }
+        let enumerable = !length && !accessor && !method && (key.isSymbol || !store.hidden.contains(key.units))
+        return MuAttributes(key:key, enumerable:enumerable, configurable:!fixed && !length, writable:writable, accessor:accessor)
+    }
+    private func inheritedFlags(_ key: MuScalar) -> MuAttributes? {
+        guard case .reference(let store) = self else { return nil }
+        if let own = attributesFor(key) { return own }
+        return store.prototype?.inheritedFlags(key)
+    }
+    private func fieldsFor(_ key: MuScalar) -> [String:MuScalar]? {
+        guard case .reference(let store) = self, let flags = attributesFor(key) else { return nil }
+        var result: [String:MuScalar] = ["enumerable":.boolean(flags.enumerable),"configurable":.boolean(flags.configurable)]
+        if flags.accessor {
+            result["get"] = store.getters.first { $0.key.sameKey(key) }?.value ?? .undefined
+            result["set"] = store.setters.first { $0.key.sameKey(key) }?.value ?? .undefined
+        } else {
+            result["value"] = get(key)
+            result["writable"] = .boolean(flags.writable)
+        }
+        return result
+    }
+    public func ownDescriptor(_ raw: MuScalar) -> MuScalar {
+        guard let fields = fieldsFor(raw.propertyKey()) else { return .undefined }
+        return Self.dictionary(["value","writable","get","set","enumerable","configurable"].compactMap { name in
+            fields[name].map { (Self.keyText(name),$0) }
+        })
+    }
+    private func readDescriptor() throws -> [String:MuScalar] {
+        if isPrimitive { try Self.invalidProperty("Expected property descriptor") }
+        var result: [String:MuScalar] = [:]
+        for name in ["enumerable","configurable","value","writable","get","set"] {
+            let key = Self.keyText(name)
+            if !hasProperty(key) { continue }
+            let item = try catchProperty(key)
+            if name == "get" || name == "set" {
+                switch item {
+                case .undefined: break
+                case .reference(let f) where f.kind == "function": break
+                default: try Self.invalidProperty("Accessor must be callable or undefined")
+                }
+            }
+            result[name] = item
+        }
+        if (result["get"] != nil || result["set"] != nil) && (result["value"] != nil || result["writable"] != nil) {
+            try Self.invalidProperty("Mixed data and accessor descriptor")
+        }
+        return result
+    }
+    // Validate before mutating. Missing fields preserve an existing descriptor.
+    private func installDescriptor(_ key: MuScalar, _ input: [String:MuScalar]) throws -> Bool {
+        guard case .reference(let store) = self, store.ordinaryProperties || store.kind == "array" else {
+            try Self.invalidProperty("Descriptor target is outside Swift ordinary object support")
+        }
+        let length = store.kind == "array" && key.sameKey(Self.keyText("length"))
+        let index = store.kind == "array" ? Self.index(key) : nil
+        var fields = input
+        if length, let n = input["value"] { fields["value"] = .number(Double(try Self.arrayLength(n))) }
+        if let i = index, i >= store.values.count {
+            if attributesFor(Self.keyText("length"))?.writable == false { return false }
+            if i >= Self.collectionLimit { try Self.throwError("RangeError",Self.keyText("Swift collection limit")) }
+        }
+        let previous = attributesFor(key)
+        let old = fieldsFor(key) ?? [:]
+        if previous == nil && !store.extensible { return false }
+        let data = fields["value"] != nil || fields["writable"] != nil
+        let accessor = fields["get"] != nil || fields["set"] != nil
+        let wasAccessor = previous?.accessor ?? false
+        let isAccessor = accessor || (!data && wasAccessor)
+        let enumerable = fields["enumerable"]?.truth ?? previous?.enumerable ?? false
+        let configurable = fields["configurable"]?.truth ?? previous?.configurable ?? false
+        let writable = !isAccessor && (fields["writable"]?.truth ?? old["writable"]?.truth ?? false)
+        if let prev = previous, !prev.configurable {
+            if configurable || prev.enumerable != enumerable || wasAccessor != isAccessor { return false }
+            if wasAccessor || !prev.writable {
+                if writable { return false }
+                for name in ["value","get","set"] {
+                    if let item = fields[name], !Self.sameDescriptorValue(item,old[name] ?? .undefined) { return false }
+                }
+            }
+        }
+        let value = isAccessor ? MuScalar.undefined : fields["value"] ?? old["value"] ?? .undefined
+        let getter = fields["get"] ?? old["get"] ?? .undefined
+        let setter = fields["set"] ?? old["set"] ?? .undefined
+        for item in isAccessor ? [getter,setter] : [value] {
+            if !store.canStore(item) && !Self.sameDescriptorValue(item,old["value"] ?? .undefined) {
+                try Self.invalidProperty("Cyclic Swift collections are not supported")
+            }
+        }
+        if !isAccessor && fields["value"] != nil && !length && (store.kind != "array" || index != nil) {
+            let type = key.isSymbol ? store.valueType : store.fieldTypes[String(decoding:key.units,as:UTF16.self)] ?? store.valueType
+            _ = value.checked(type)
+        }
+        store.attributes.removeAll { $0.key.sameKey(key) }
+        store.attributes.append(MuAttributes(key:key,enumerable:enumerable,configurable:configurable,writable:writable,accessor:isAccessor))
+        store.methods.removeAll { $0.key.sameKey(key) }
+        store.getters.removeAll { $0.key.sameKey(key) }
+        store.setters.removeAll { $0.key.sameKey(key) }
+        if isAccessor {
+            if !getter.isNullish { store.getters.append((key,getter)) }
+            if !setter.isNullish { store.setters.append((key,setter)) }
+        }
+        if length { return resizeArray(store,Int(value.number)) }
+        if let i = index {
+            if i >= store.values.count { store.values.append(contentsOf:Array(repeating:.hole,count:i+1-store.values.count)) }
+            store.values[i] = value
+            return true
+        }
+        if !store.propertyOrder.contains(where: { $0.sameKey(key) }) { store.propertyOrder.append(key) }
+        // Keep the entry slot across data/accessor transitions for enumeration order.
+        if let i = store.entry(key) { store.entries[i].value = value }
+        else { Self.bounded(store.entries.count+1); store.entries.append((key,value,true)) }
+        return true
+    }
+    private func propertyKeys() -> [MuScalar] {
+        guard case .reference(let store) = self else { return [] }
+        var keys = store.entries.filter { $0.active }.map(\.key)
+        for key in store.propertyOrder where !keys.contains(where: { $0.sameKey(key) }) && hasOwn(key) { keys.append(key) }
+        if store.kind == "array" {
+            let indices = store.values.indices.compactMap { i -> MuScalar? in
+                if case .hole = store.values[i] { return nil }
+                return Self.keyText(String(i))
+            }
+            return indices + [Self.keyText("length")] + keys.filter { !$0.isSymbol } + keys.filter { $0.isSymbol }
+        }
+        let strings = keys.filter { !$0.isSymbol }
+        let indices = strings.filter { Self.index($0) != nil }.sorted { Self.index($0)! < Self.index($1)! }
+        return indices + strings.filter { Self.index($0) == nil } + keys.filter { $0.isSymbol }
+    }
+    private func defineMany(_ descriptors: MuScalar) throws {
+        if descriptors.isNullish { try Self.invalidProperty("Expected descriptor map") }
+        var pending: [(MuScalar,[String:MuScalar])] = []
+        for key in descriptors.propertyKeys() where descriptors.attributesFor(key)?.enumerable == true {
+            pending.append((key,try descriptors.catchProperty(key).readDescriptor()))
+        }
+        for (key,fields) in pending {
+            if try !installDescriptor(key,fields) { try Self.invalidProperty("Cannot redefine property") }
+        }
+    }
+    private func changePrototype(_ parent: MuScalar) throws -> Bool {
+        if case .null = parent {} else if parent.isPrimitive { try Self.invalidProperty("Invalid prototype") }
+        guard case .reference(let store) = self, store.ordinaryProperties else { try Self.invalidProperty("Expected ordinary object") }
+        if prototypeValue().sameKey(parent) { return true }
+        if !store.extensible || sameKey(Self.intrinsic("Object.prototype")) || sameKey(parent) || isPrototypeOfValue(parent) || !store.canStore(parent) { return false }
+        store.prototype = parent
+        return true
+    }
+    private func assignmentAllowed(_ key: MuScalar, _ receiver: MuScalar) -> Bool {
+        guard case .reference(let destination) = receiver else { return false }
+        if destination.kind == "array", let i = Self.index(key), i >= destination.values.count,
+            receiver.attributesFor(Self.keyText("length"))?.writable == false { return false }
+        if let flags = inheritedFlags(key) {
+            if flags.accessor { return (accessor(key) ?? nil) != nil }
+            if !flags.writable { return false }
+        }
+        if let current = receiver.attributesFor(key) { return !current.accessor && current.writable }
+        return destination.extensible
+    }
+    // Object.assign uses Set on the target. Literal spread creates fresh own data properties.
+    public func literalProperty(_ key: MuScalar, _ kind: String, _ value: MuScalar) throws {
+        var fields: [String:MuScalar] = ["enumerable":.boolean(true),"configurable":.boolean(true)]
+        if kind == "init" { fields["value"] = value; fields["writable"] = .boolean(true) }
+        else { fields[kind] = value }
+        if try !installDescriptor(key,fields) { try Self.invalidProperty("Cannot define literal property") }
+    }
+    public func copyProperties(_ source: MuScalar, assign: Bool) throws {
+        if source.isNullish { return }
+        let keys: [MuScalar]
+        if case .text(let units) = source { keys = units.indices.map { Self.keyText(String($0)) } }
+        else { keys = source.propertyKeys() }
+        for key in keys {
+            if case .reference = source, source.attributesFor(key)?.enumerable != true { continue }
+            let item = try source.catchProperty(key)
+            if assign && !assignmentAllowed(key,self) { try Self.invalidProperty("Cannot assign property") }
+            if assign { try MuJS.evaluate { _ = put(key,item) } }
+            else { try literalProperty(key,"init",item) }
+        }
+    }
+
+    private static func arrayLength(_ value: MuScalar) throws -> Int {
+        let n = try MuJS.evaluate { value.number }
+        guard n.isFinite && n >= 0 && n <= Double(collectionLimit) && n.rounded(.towardZero) == n else {
+            try throwError("RangeError",keyText("Invalid array length"))
+        }
+        return Int(n)
+    }
+    // ArraySetLength removes entries from the end. A non-configurable index
+    // stops the shrink after all higher configurable properties have gone.
+    private func resizeArray(_ store: MuStore, _ count: Int) -> Bool {
+        if count >= store.values.count {
+            store.values.append(contentsOf:Array(repeating:.hole,count:count-store.values.count))
+            return true
+        }
+        var end = count
+        if store.sealed {
+            for i in stride(from:store.values.count-1,through:count,by:-1) {
+                if case .hole = store.values[i] { continue }
+                end = i+1
+                break
+            }
+        } else {
+            for attr in store.attributes where !attr.configurable {
+                if let i = Self.index(attr.key) { end = max(end,i+1) }
+            }
+        }
+        store.values.removeLast(store.values.count-end)
+        func removed(_ key: MuScalar) -> Bool { (Self.index(key) ?? -1) >= end }
+        store.attributes.removeAll { removed($0.key) }
+        store.getters.removeAll { removed($0.key) }
+        store.setters.removeAll { removed($0.key) }
+        return end == count
+    }
+    fileprivate func arrayItem(_ store: MuStore, _ i: Int) -> MuScalar {
+        if i >= store.values.count { return .hole }
+        if !store.getters.isEmpty {
+            let key = Self.keyText(String(i))
+            if let g = store.getters.first(where: { $0.key.sameKey(key) }) { return g.value.call(self,[]) }
+        }
+        return store.values[i]
+    }
+    public func methodValue(_ name: String) -> MuScalar {
+        let key = Self.keyText(name)
+        if isNullish || hasNamedProperty(key) { return get(key) }
+        let available: Bool
+        switch self {
+        case .text:
+            available = ["charAt","charCodeAt","codePointAt","at","slice","substring","trim","trimStart","trimEnd","concat","repeat","indexOf","lastIndexOf","includes","startsWith","endsWith","match","matchAll","replace","search","split"].contains(name)
+        case .reference(let store):
+            switch store.kind {
+            case "array": available = ["some","every","find","findIndex","map","filter","forEach","push","pop","shift","unshift","splice","join","reverse","fill","keys","values","entries","at","includes","indexOf","lastIndexOf","slice","concat"].contains(name)
+            case "map","set": available = ["has","delete","clear","keys","values","entries"].contains(name) || (store.kind == "map" ? ["get","set"].contains(name) : name == "add")
+            case "function": available = name == "call" || name == "bind"
+            default: available = false
+            }
+        default: available = false
+        }
+        if available || ["hasOwnProperty","isPrototypeOf","propertyIsEnumerable"].contains(name) {
+            return Self.function([]) { _, receiver, args in receiver.method(name,args) }
+        }
+        return get(key)
+    }
+    public static func objectOperation(_ op: String, _ args: [MuScalar], _ reflect: Bool) throws -> MuScalar {
+        let target = arg(args,0), raw = arg(args,1), value = arg(args,2)
+        func outcome(_ ok: Bool) throws -> MuScalar {
+            if reflect { return .boolean(ok) }
+            if !ok { try invalidProperty("Cannot perform " + op) }
+            return target
+        }
+        if op == "create" {
+            if case .null = target {} else if target.isPrimitive { try invalidProperty("Invalid prototype") }
+            let result = objectWithPrototype(target)
+            if case .undefined = raw {} else { try result.defineMany(raw) }
+            return result
+        }
+        if !reflect && target.isPrimitive && ["seal","freeze","isFrozen","isSealed"].contains(op) {
+            return op.hasPrefix("is") ? .boolean(true) : target
+        }
+        if target.isPrimitive {
+            if !reflect && !target.isNullish {
+                if op == "isExtensible" { return .boolean(false) }
+                if op == "preventExtensions" { return target }
+                if op == "setPrototypeOf" && (!raw.isPrimitive || raw.sameKey(.null)) { return target }
+            }
+            try invalidProperty("Expected object")
+        }
+        guard case .reference(let store) = target else { try invalidProperty("Expected object storage") }
+        switch op {
+        case "assign":
+            for source in args.dropFirst() { try target.copyProperties(source,assign:true) }
+            return target
+        case "seal","freeze":
+            guard store.ordinaryProperties || store.kind == "array" else { try invalidProperty("Unsupported integrity target") }
+            store.extensible = false
+            store.sealed = true
+            if op == "freeze" { store.frozen = true }
+            return target
+        case "isFrozen","isSealed":
+            if store.extensible { return .boolean(false) }
+            if store.frozen || (store.sealed && op == "isSealed") { return .boolean(true) }
+            for key in target.propertyKeys() {
+                if let flags = target.attributesFor(key), flags.configurable || (op == "isFrozen" && !flags.accessor && flags.writable) { return .boolean(false) }
+            }
+            return .boolean(true)
+        case "getPrototypeOf": return target.prototypeValue()
+        case "setPrototypeOf": return try outcome(target.changePrototype(raw))
+        case "isExtensible": return .boolean(store.extensible)
+        case "preventExtensions":
+            if !store.ordinaryProperties && store.kind != "array" { try invalidProperty("Expected ordinary object") }
+            store.extensible = false
+            return try outcome(true)
+        case "defineProperties": try target.defineMany(raw); return target
+        case "getOwnPropertyDescriptors","getOwnPropertyNames","ownKeys":
+            guard store.ordinaryProperties || store.kind == "array" else { try invalidProperty("Expected ordinary object") }
+            let keys = target.propertyKeys()
+            if op == "getOwnPropertyDescriptors" { return dictionary(keys.map { ($0,target.ownDescriptor($0)) }) }
+            return array(op == "ownKeys" ? keys : keys.filter { !$0.isSymbol })
+        default: break
+        }
+        let key = try MuJS.evaluate { raw.propertyKey() }
+        switch op {
+        case "defineProperty": return try outcome(target.installDescriptor(key,value.readDescriptor()))
+        case "getOwnPropertyDescriptor": return target.ownDescriptor(key)
+        case "has": return .boolean(target.hasProperty(key))
+        case "deleteProperty": return target.deleteProperty(key)
+        case "get":
+            if store.kind == "array" && target.attributesFor(key)?.accessor != true { return target.get(key) }
+            return target.getWithReceiver(key,args.count > 2 ? value : target)
+        case "set":
+            let receiver = args.count > 3 ? args[3] : target
+            if !target.assignmentAllowed(key,receiver) { return .boolean(false) }
+            if store.kind == "array" && key.sameKey(keyText("length")) && receiver.sameKey(target) {
+                return .boolean(try target.installDescriptor(key,["value":value]))
+            }
+            if let setter = target.accessor(key) ?? nil { _ = setter.call(receiver,[value]) }
+            else if receiver.hasOwn(key) { receiver.put(key,value) }
+            else { return .boolean(try receiver.installDescriptor(key,["value":value,"writable":.boolean(true),"enumerable":.boolean(true),"configurable":.boolean(true)])) }
+            return .boolean(true)
+        default: try invalidProperty("Unsupported property operation")
+        }
+    }
+}
+
+// A destructuring failure is a new abrupt completion of the catch clause.
+// Close an iterator on early exit, but keep the original binding error.
+extension MuScalar {
+    public func catchRestObject(_ excluded: [MuScalar]) throws -> MuScalar {
+        try requireCatchObject()
+        let copy = MuScalar.dictionary([])
+        switch self {
+        case .text, .reference: break
+        default: return copy
+        }
+        // Snapshot own keys, then recheck presence before each read. A getter
+        // may delete a later property. Symbols follow string keys.
+        guard case .reference(let strings) = objectKeys() else { return copy }
+        var keys = strings.values
+        if case .reference(let source) = self {
+            keys += source.entries.filter { $0.active && $0.key.isSymbol }.map(\.key)
+        }
+        for key in keys where !excluded.contains(where: { $0.sameKey(key) }) && hasOwn(key) && attributesFor(key)?.enumerable != false {
+            copy.put(key,try catchProperty(key))
+        }
+        return copy
+    }
+
+    public func requireCatchObject() throws {
+        if isNullish { try MuScalar.throwError("TypeError", .text(Array("Cannot destructure null or undefined".utf16))) }
+    }
+
+    public func catchProperty(_ key: MuScalar) throws -> MuScalar {
+        try requireCatchObject()
+        switch self {
+        case .boolean, .number:
+            _ = try MuJS.evaluate { key.propertyKey() }
+            return .undefined
+        default: return try MuJS.evaluate { get(key) }
+        }
+    }
+
+    fileprivate func iteratorCall(_ receiver: MuScalar) throws -> MuScalar {
+        guard case .reference(let store) = self, store.kind == "function" else {
+            try MuScalar.throwError("TypeError", .text(Array("Iterator method is not callable".utf16)))
+        }
+        let result = try MuJS.evaluate { call(receiver, []) }
+        if result.isPrimitive { try MuScalar.throwError("TypeError", .text(Array("Expected iterator object".utf16))) }
+        return result
+    }
+
+    public func withCatchIterator(_ body: (MuIterator) throws -> Void) throws {
+        let iterator: MuIterator
+        if case .iterator(let value) = self { iterator = value }
+        else {
+            let method = try catchProperty(MuScalar.iteratorSymbol)
+            let result = try method.iteratorCall(self)
+            if case .iterator(let value) = result { iterator = value }
+            else { iterator = try MuJS.evaluate { MuIterator(result, "custom") } }
+        }
+        do { try MuJS.evaluate { try body(iterator) } }
+        catch {
+            try? iterator.finishBinding()
+            throw error
+        }
+        try iterator.finishBinding()
+    }
+}
+
+extension MuIterator {
+    fileprivate func finishBinding() throws {
+        if exhausted || mode != "custom" { return }
+        let method = try owner.catchProperty(.text(Array("return".utf16)))
+        if !method.isNullish { _ = try method.iteratorCall(owner) }
+    }
+
+    private func bindingStep(discard: Bool) throws -> MuScalar? {
+        guard !exhausted else { return nil }
+        guard let method = nextMethod else { return try MuJS.evaluate { next() } }
+        do {
+            let item = try method.iteratorCall(owner)
+            if try item.catchProperty(.text(Array("done".utf16))).truth { exhausted = true; return nil }
+            if discard { return .undefined }
+            return try item.catchProperty(.text(Array("value".utf16)))
+        } catch {
+            exhausted = true
+            throw error
+        }
+    }
+
+    public func catchNext(discard: Bool = false) throws -> MuScalar {
+        try bindingStep(discard: discard) ?? .undefined
+    }
+
+    public func catchRest() throws -> MuScalar {
+        var items: [MuScalar] = []
+        while let item = try bindingStep(discard: false) {
+            MuScalar.bounded(items.count + 1)
+            items.append(item)
+        }
+        return MuScalar.array(items)
+    }
+}
+
 public final class MuIterator {
     let owner: MuScalar
     let mode: String
@@ -218,12 +891,15 @@ public final class MuIterator {
     private var nextMethod: MuScalar?
     fileprivate init(_ owner: MuScalar, _ mode: String) { self.owner = owner; self.mode = mode; if mode == "custom" { nextMethod = owner.get(.text(Array("next".utf16))) } }
     public func next() -> MuScalar? {
+        if MuJS.hasException { return nil }
         if exhausted { return nil }
         if let method = nextMethod {
-            let result = method.call(owner,[])
+            let result = method.call(owner,[]); if MuJS.hasException { exhausted = true; return nil }
             precondition(!result.isPrimitive,"Iterator result must be object")
-            if result.get(.text(Array("done".utf16))).truth { exhausted = true; return nil }
-            return result.get(.text(Array("value".utf16)))
+            let done = result.get(.text(Array("done".utf16))); if MuJS.hasException { exhausted = true; return nil }; if done.truth { exhausted = true; return nil }
+            let value = result.get(.text(Array("value".utf16)))
+            if MuJS.hasException { exhausted = true; return nil }
+            return value
         }
         switch owner {
         case .text(let units):
@@ -235,7 +911,7 @@ public final class MuIterator {
         case .reference(let store):
             if store.kind == "array" && index < store.values.count {
                 let i = index; index += 1
-                let value = store.values[i].visible
+                let value = owner.arrayItem(store,i).visible
                 return mode == "keys" ? .number(Double(i)) : mode == "entries" ? MuScalar.array([.number(Double(i)),value]) : value
             }
             if store.kind == "map" || store.kind == "set" {
@@ -252,20 +928,23 @@ public final class MuIterator {
         exhausted = true; return nil
     }
     public func close() {
-        if exhausted { return }
+        if exhausted || MuJS.hasException { return }
         if mode == "custom" {
-            let method = owner.get(.text(Array("return".utf16)))
-            if !method.isNullish { let result = method.call(owner,[]); precondition(!result.isPrimitive,"Iterator return must be object") }
+            let method = owner.get(.text(Array("return".utf16))); if MuJS.hasException { return }
+            if !method.isNullish { let result = method.call(owner,[]); if MuJS.hasException { return }; precondition(!result.isPrimitive,"Iterator return must be object") }
         }
     }
-    func reaches(_ target: MuStore, _ seen: inout Set<ObjectIdentifier>) -> Bool { owner.reaches(target,&seen) || (nextMethod?.reaches(target,&seen) ?? false) }
+    func reaches(_ target: MuStore, _ seen: inout Set<ObjectIdentifier>) -> Bool {
+        if MuJS.hasException { return false }; return owner.reaches(target,&seen) || (nextMethod?.reaches(target,&seen) ?? false) }
 }
 
 extension MuScalar {
     public static func isArray(_ value: MuScalar) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         if case .reference(let store) = value { return .boolean(store.kind == "array") }; return .boolean(false)
     }
     public static func fromCharCodes(_ args: [MuScalar], points: Bool = false) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         var units: [UInt16] = []
         for value in args {
             if !points { units.append(UInt16(truncatingIfNeeded:uint32(value.number))); continue }
@@ -276,6 +955,7 @@ extension MuScalar {
         }; bounded(units.count); return .text(units)
     }
     func stringMethod(_ name: String, _ args: [MuScalar]) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         guard case .text(let s) = self else { fatalError("Expected string") }
         let a = MuScalar.arg(args,0), b = MuScalar.arg(args,1), length = s.count
         if ["match","matchAll","replace","search"].contains(name) {
@@ -283,14 +963,17 @@ extension MuScalar {
                 // String.matchAll validates IsRegExp/flags before looking up @@matchAll.
                 if name == "matchAll", !a.isPrimitive {
                     let marker = a.protocolMethod(MuScalar.matchSymbol)
+                    if MuJS.hasException { return .undefined }
                     if marker.truth {
                         let flags = a.get(.text(Array("flags".utf16)))
+                        if MuJS.hasException { return .undefined }
                         precondition(!flags.isNullish,"matchAll requires flags")
                         precondition(flags.propertyKey().units.contains(103),"matchAll requires global flag")
                     }
                 }
                 let key = name == "match" ? MuScalar.matchSymbol : name == "matchAll" ? MuScalar.matchAllSymbol : name == "replace" ? MuScalar.replaceSymbol : MuScalar.searchSymbol
                 let hook = a.protocolMethod(key)
+                if MuJS.hasException { return .undefined }
                 if !hook.isNullish { return hook.call(a,name == "replace" ? [self,b] : [self]) }
             }
             if name == "replace" { return literalReplace(a,b) }
@@ -298,6 +981,7 @@ extension MuScalar {
         }
         if name == "split", !a.isNullish {
             let hook = a.protocolMethod(MuScalar.splitSymbol)
+            if MuJS.hasException { return .undefined }
             if !hook.isNullish { return hook.call(a,[self,b]) }
         }
         switch name {
@@ -329,7 +1013,8 @@ extension MuScalar {
             let needle = a.units
             let fallback = name == "endsWith" || name == "lastIndexOf" ? length : 0
             let position = name == "lastIndexOf" && b.number.isNaN ? length : MuScalar.position(b,length,fallback)
-            func matches(_ i: Int) -> Bool { i >= 0 && i+needle.count <= length && Array(s[i..<i+needle.count]) == needle }
+            func matches(_ i: Int) -> Bool {
+        if MuJS.hasException { return false }; return i >= 0 && i+needle.count <= length && Array(s[i..<i+needle.count]) == needle }
             if name == "startsWith" { return .boolean(matches(position)) }
             if name == "endsWith" { return .boolean(matches(position-needle.count)) }
             var found = -1
@@ -357,23 +1042,79 @@ extension MuScalar {
         default: fatalError("Unsupported string method")
         }
     }
+    // Structural operations must use property semantics once an array has
+    // descriptors. Keep dense unconstrained arrays on the bulk path.
+    private func mutateArray(_ store: MuStore, _ name: String, _ args: [MuScalar]) throws -> MuScalar {
+        let n = store.values.count
+        func read(_ i: Int) throws -> MuScalar { try MuJS.evaluate { arrayItem(store,i) } }
+        func write(_ i: Int, _ item: MuScalar) throws {
+            let key = Self.keyText(String(i))
+            if case .hole = item {
+                if !deleteProperty(key).truth { try Self.invalidProperty("Cannot delete array index") }
+            } else { try MuJS.evaluate { _ = put(key,item) } }
+        }
+        let a = Self.arg(args,0), b = Self.arg(args,1)
+        if name == "reverse" {
+            for i in 0..<(n/2) {
+                let j = n-1-i, left = try read(i), right = try read(j)
+                if case .hole = right { try write(j,left); try write(i,right) }
+                else { try write(i,right); try write(j,left) }
+            }
+            return self
+        }
+        if name == "fill" {
+            let start = Self.position(b,n,0,relative:true), end = Self.position(Self.arg(args,2),n,n,relative:true)
+            for i in start..<max(start,end) { try write(i,a) }
+            return self
+        }
+        let start: Int, count: Int, items: [MuScalar]
+        switch name {
+        case "push": (start,count,items) = (n,0,args)
+        case "unshift": (start,count,items) = (0,0,args)
+        case "pop": (start,count,items) = (max(0,n-1),min(1,n),[])
+        case "shift": (start,count,items) = (0,min(1,n),[])
+        default:
+            start = Self.position(a,n,0,relative:true)
+            count = args.isEmpty ? 0 : args.count == 1 ? n-start : Int(max(0,min(Double(n-start),Self.integer(b))))
+            items = Array(args.dropFirst(2))
+        }
+        let delta = items.count-count
+        if n+delta > Self.collectionLimit { try Self.throwError("RangeError",Self.keyText("Swift collection limit")) }
+        let removed = try (start..<(start+count)).map(read)
+        if delta < 0 {
+            for i in (start+count)..<n { try write(i+delta,read(i)) }
+            for i in stride(from:n-1,through:n+delta,by:-1) { try write(i,.hole) }
+        } else if delta > 0 {
+            for i in stride(from:n-1,through:start+count,by:-1) { try write(i+delta,read(i)) }
+        }
+        for (i,item) in items.enumerated() { try write(start+i,item) }
+        let length = MuScalar.number(Double(n+delta))
+        try MuJS.evaluate { _ = put(Self.keyText("length"),length) }
+        if name == "splice" { return Self.array(removed,store.valueType) }
+        if name == "shift" || name == "pop" { return removed.first?.visible ?? .undefined }
+        return length
+    }
     public func method(_ name: String, _ args: [MuScalar]) -> MuScalar {
+        if MuJS.hasException { return .undefined }
+        if isNullish { return MuJS.bridge { try Self.invalidProperty("Property read on non-object") } }
         if case .reference(let store)=self,store.regex != nil,["exec","test","toString"].contains(name) {return regexMethod(name,args)}
         if case .reference(let store) = self, store.kind == "object" || store.kind == "dictionary" || store.kind == "class", hasNamedProperty(.text(Array(name.utf16))) { return get(.text(Array(name.utf16))).call(self,args) }
+        if name == "isPrototypeOf" { return .boolean(isPrototypeOfValue(MuScalar.arg(args,0))) }
+        if name == "propertyIsEnumerable" { return .boolean(attributesFor(MuScalar.arg(args,0).propertyKey())?.enumerable == true) }
         if name == "call" { return call(MuScalar.arg(args,0),Array(args.dropFirst())) }
         if name == "bind" {
             guard case .reference(let store) = self, store.kind == "function" else { fatalError("Not callable") }
             return MuScalar.function([self,MuScalar.arg(args,0)] + Array(args.dropFirst())) { env,_,values in env[0].call(env[1],Array(env.dropFirst(2))+values) }
         }
         if ["some","every","find","findIndex","filter","map","forEach"].contains(name) {
-            guard case .reference(let store) = self, store.kind == "array" else { fatalError("Expected array") }
+            guard case .reference(let store) = self, store.kind == "array" else { return MuJS.bridge { try Self.invalidProperty("Not callable") } }
             let callback = MuScalar.arg(args,0), receiver = MuScalar.arg(args,1)
-            guard case .reference(let function) = callback, function.kind == "function" else { fatalError("Not callable") }
+            guard case .reference(let function) = callback, function.kind == "function" else { return MuJS.bridge { try Self.invalidProperty("Not callable") } }
             let length = store.values.count; var output: [MuScalar] = []
             for i in 0..<length {
-                let value = i < store.values.count ? store.values[i] : .hole
+                let value = arrayItem(store,i)
                 if case .hole = value, name != "find" && name != "findIndex" { if name == "map" { output.append(.hole) }; continue }
-                let result = callback.call(receiver,[value.visible,.number(Double(i)),self])
+                let result = callback.call(receiver,[value.visible,.number(Double(i)),self]); if MuJS.hasException { return .undefined }
                 if name == "some" && result.truth { return .boolean(true) }
                 if name == "every" && !result.truth { return .boolean(false) }
                 if (name == "find" || name == "findIndex") && result.truth { return name == "find" ? value.visible : .number(Double(i)) }
@@ -386,7 +1127,7 @@ extension MuScalar {
             return MuScalar.array(output)
         }
         if case .text = self { return stringMethod(name,args) }
-        guard case .reference(let store) = self else { fatalError("Expected collection") }
+        guard case .reference(let store) = self else { return MuJS.bridge { try Self.invalidProperty("Not callable") } }
         let a = MuScalar.arg(args,0), b = MuScalar.arg(args,1)
         if name == "hasOwnProperty" { return .boolean(hasOwn(a)) }
         if ["keys","values","entries"].contains(name) { return .iterator(makeIterator(name)) }
@@ -409,7 +1150,10 @@ extension MuScalar {
             default: fatalError("Unsupported keyed collection method")
             }
         }
-        precondition(store.kind == "array","Unsupported dictionary method")
+        guard store.kind == "array" else { return MuJS.bridge { try Self.invalidProperty("Not callable") } }
+        if (!store.extensible || !store.attributes.isEmpty) && ["push","pop","shift","unshift","reverse","fill","splice"].contains(name) {
+            return MuJS.bridge { try mutateArray(store,name,args) }
+        }
         switch name {
         case "push","unshift":
             let items = args.map { $0.checked(store.valueType) }
@@ -420,10 +1164,10 @@ extension MuScalar {
             return (name == "pop" ? store.values.removeLast() : store.values.removeFirst()).visible
         case "at":
             var i = MuScalar.integer(a); if i < 0 { i += Double(store.values.count) }
-            if !i.isFinite || i < 0 || i >= Double(store.values.count) { return .undefined }; return store.values[Int(i)].visible
+            if !i.isFinite || i < 0 || i >= Double(store.values.count) { return .undefined }; return arrayItem(store,Int(i)).visible
         case "slice":
             let start = MuScalar.position(a,store.values.count,0,relative:true), end = MuScalar.position(b,store.values.count,store.values.count,relative:true)
-            return MuScalar.array(Array(store.values[start..<max(start,end)]),store.valueType)
+            return MuScalar.array((start..<max(start,end)).map { arrayItem(store,$0) },store.valueType)
         case "splice":
             let start = MuScalar.position(a,store.values.count,0,relative:true)
             let count = args.isEmpty ? 0 : args.count == 1 ? store.values.count-start : Int(max(0,min(Double(store.values.count-start),MuScalar.integer(b))))
@@ -435,7 +1179,7 @@ extension MuScalar {
             let start = MuScalar.position(b,store.values.count,0,relative:true)
             for i in start..<store.values.count {
                 if name == "indexOf", case .hole = store.values[i] { continue }
-                if name == "includes" ? MuScalar.sameValueZero(store.values[i].visible,a) : MuScalar.equal(store.values[i],a,strict:true) { return name == "includes" ? .boolean(true) : .number(Double(i)) }
+                if name == "includes" ? MuScalar.sameValueZero(arrayItem(store,i).visible,a) : MuScalar.equal(arrayItem(store,i),a,strict:true) { return name == "includes" ? .boolean(true) : .number(Double(i)) }
             }; return name == "includes" ? .boolean(false) : .number(-1)
         case "lastIndexOf":
             let length = store.values.count
@@ -445,12 +1189,13 @@ extension MuScalar {
             if start < 0 { return .number(-1) }
             for i in stride(from:Int(start),through:0,by:-1) {
                 if case .hole = store.values[i] { continue }
-                if MuScalar.equal(store.values[i],a,strict:true) { return .number(Double(i)) }
+                if MuScalar.equal(arrayItem(store,i),a,strict:true) { return .number(Double(i)) }
             }; return .number(-1)
         case "join":
             let separator: [UInt16]; if case .undefined = a { separator = [44] } else { separator = a.units }
             var units: [UInt16] = []
-            for (i,item) in store.values.enumerated() {
+            for i in store.values.indices {
+                let item = arrayItem(store,i)
                 if i > 0 { MuScalar.bounded(units.count+separator.count); units += separator }
                 switch item { case .undefined,.null,.hole: break; default: let text = item.units; MuScalar.bounded(units.count+text.count); units += text }
             }; return .text(units)
@@ -477,7 +1222,8 @@ extension MuScalar {
     }
     public static let collectionLimit = 1_048_576
     static func bounded(_ count: Int) { precondition(count >= 0 && count <= collectionLimit, "Swift collection limit") }
-    static func arg(_ args: [MuScalar], _ i: Int) -> MuScalar { i < args.count ? args[i] : .undefined }
+    static func arg(_ args: [MuScalar], _ i: Int) -> MuScalar {
+        if MuJS.hasException { return .undefined }; return i < args.count ? args[i] : .undefined }
     var visible: MuScalar { if case .hole = self { return .undefined }; return self }
     var typeName: String {
         switch self {
@@ -494,6 +1240,7 @@ extension MuScalar {
         if case .reference(let store)=self,store.regex != nil {return regexMethod("toString",[])}
         switch self {
         case .reference(let store):
+            if store.errorName != nil { return propertyKey() }
             if store.kind == "symbol" { return self }
             if store.kind == "array" { return method("join",[]) }
             return objectTag()
@@ -514,10 +1261,12 @@ extension MuScalar {
         }
     }
     static func equalPrimitive(_ a: MuScalar, _ b: MuScalar) -> Bool {
+        if MuJS.hasException { return false }
         if case .text(let x) = a, case .text(let y) = b { return x == y }
         return a.number == b.number
     }
     static func sameValueZero(_ a: MuScalar, _ b: MuScalar) -> Bool {
+        if MuJS.hasException { return false }
         if case .number(let x) = a, case .number(let y) = b, x.isNaN && y.isNaN { return true }
         return equal(a,b,strict:true)
     }
@@ -542,7 +1291,8 @@ extension MuScalar {
         if text.hasSuffix(".0") { text.removeLast(2) }; return text
     }
     static func whitespace(_ c: UInt16) -> Bool {
-        [9,10,11,12,13,32,160,0x1680,0x2028,0x2029,0x202F,0x205F,0x3000,0xFEFF].contains(Int(c)) || (c >= 0x2000 && c <= 0x200A)
+        if MuJS.hasException { return false }
+        return [9,10,11,12,13,32,160,0x1680,0x2028,0x2029,0x202F,0x205F,0x3000,0xFEFF].contains(Int(c)) || (c >= 0x2000 && c <= 0x200A)
     }
     static func parseNumber(_ input: [UInt16]) -> Double {
         let trimmed = Array(input.drop(while:whitespace).reversed().drop(while:whitespace).reversed())
@@ -589,15 +1339,18 @@ extension MuScalar {
         return nil
     }
     public static func array(_ items: [MuScalar], _ element: String = "value") -> MuScalar {
+        if MuJS.hasException { return .undefined }
         bounded(items.count); let store = MuStore("array","",element)
         store.values = items.map { if case .hole = $0 { return $0 }; return $0.checked(element) }
         return .reference(store)
     }
     public static func dictionary(_ pairs: [(MuScalar,MuScalar)], _ key: String = "string", _ value: String = "value") -> MuScalar {
+        if MuJS.hasException { return .undefined }
         let result = MuScalar.reference(MuStore("dictionary",key,value))
         for (k,v) in pairs { _ = result.put(k,v) }; return result
     }
     public static func collection(_ kind: String, _ input: MuScalar = .undefined) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         precondition(kind == "Map" || kind == "Set")
         let result = MuScalar.reference(MuStore(kind == "Map" ? "map" : "set","value","value"))
         if case .undefined = input { return result }; if case .null = input { return result }
@@ -610,11 +1363,16 @@ extension MuScalar {
         }; return result
     }
     func reaches(_ target: MuStore, _ seen: inout Set<ObjectIdentifier>) -> Bool {
+        if MuJS.hasException { return false }
         if case .iterator(let it) = self { return it.reaches(target,&seen) }
         guard case .reference(let store) = self else { return false }
         if store === target { return true }
         if !seen.insert(ObjectIdentifier(store)).inserted { return false }
-        return store.privateValues.values.contains { $0.reaches(target,&seen) } || store.privateGetters.values.contains { $0.reaches(target,&seen) } || store.privateSetters.values.contains { $0.reaches(target,&seen) } || (store.prototype?.reaches(target,&seen) ?? false) || store.setters.contains { $0.value.reaches(target,&seen) } || store.getters.contains { $0.value.reaches(target,&seen) } || store.methods.contains { $0.value.reaches(target,&seen) } || store.values.contains { $0.reaches(target,&seen) } || store.entries.contains { $0.active && ($0.key.reaches(target,&seen) || $0.value.reaches(target,&seen)) }
+        return store.privateValues.values.contains { $0.reaches(target,&seen) } || store.privateGetters.values.contains { $0.reaches(target,&seen) } || store.privateSetters.values.contains { $0.reaches(target,&seen) } || (store.prototype?.reaches(target,&seen) ?? false) || store.setters.contains { $0.value.reaches(target,&seen) } || store.getters.contains { $0.value.reaches(target,&seen) } || store.methods.contains { $0.value.reaches(target,&seen) } || store.values.contains { $0.reaches(target,&seen) } || store.entries.contains {
+            guard $0.active else { return false }
+            if $0.key.sameKey(Self.keyText("constructor")), case .reference(let owner) = $0.value, owner === store.constructorBacklink { return false }
+            return $0.key.reaches(target,&seen) || $0.value.reaches(target,&seen)
+        }
     }
     static func index(_ key: MuScalar) -> Int? {
         if key.isSymbol { return nil }
@@ -630,7 +1388,9 @@ extension MuScalar {
         return Int(max(0,min(Double(length),result)))
     }
     public func get(_ key: MuScalar) -> MuScalar {
-        let key = key.propertyKey()
+        if MuJS.hasException { return .undefined }
+        if isNullish { return MuJS.bridge { try Self.invalidProperty("Property read on non-object") } }
+        let key = key.propertyKey(); if MuJS.hasException { return .undefined }
         if case .reference(let store)=self,store.regex != nil {return regexGet(key)}
         if case .iterator = self {
             if key.sameKey(MuScalar.toStringTagSymbol) { let text = objectTag().units; return .text(Array(text.dropFirst(8).dropLast())) }
@@ -656,10 +1416,10 @@ extension MuScalar {
             if name == Array("length".utf16) { return .number(Double(units.count)) }
             if let i = MuScalar.index(key), i < units.count { return .text([units[i]]) }; return .undefined
         }
-        guard case .reference(let store) = self else { fatalError("Property read on non-object") }
+        guard case .reference(let store) = self else { return MuJS.bridge { try Self.invalidProperty("Property read on non-object") } }
         if store.kind == "array" {
             if name == Array("length".utf16) { return .number(Double(store.values.count)) }
-            if let i = MuScalar.index(key) { return i < store.values.count ? store.values[i].visible : .undefined }; return getWithReceiver(key,self)
+            if let i = MuScalar.index(key) { return arrayItem(store,i).visible }; return getWithReceiver(key,self)
         }
         if store.kind == "map" || store.kind == "set" {
             return name == Array("size".utf16) ? .number(Double(store.entries.filter(\.active).count)) : .undefined
@@ -667,8 +1427,13 @@ extension MuScalar {
         return getWithReceiver(key,self)
     }
     @discardableResult public func put(_ key: MuScalar, _ value: MuScalar) -> MuScalar {
-        let key = key.propertyKey()
-        guard case .reference(let store) = self else { fatalError("Property write on non-object") }
+        if MuJS.hasException { return .undefined }
+        let key = key.propertyKey(); if MuJS.hasException { return .undefined }
+        guard case .reference(let store) = self else { return MuJS.bridge { try Self.invalidProperty("Property write on non-object") } }
+        if (store.ordinaryProperties || store.kind == "array") && (!store.attributes.isEmpty || !store.extensible || store.prototype != nil || store.errorConstructor != nil || store.kind == "class") && !assignmentAllowed(key,self) {
+            if inheritedFlags(key)?.accessor == true { return MuJS.bridge { try Self.invalidProperty("Getter has no setter") } }
+            return MuJS.bridge { try Self.throwError("TypeError",Self.keyText("Cannot assign to read only property")) }
+        }
         if store.regex != nil {
             precondition(!key.isSymbol && key.units == Array("lastIndex".utf16),"Swift RegExp property is read-only or unsupported")
             regexIndex=value;return value
@@ -676,23 +1441,25 @@ extension MuScalar {
         if key.isSymbol { return putSymbol(key,value) }
         if store.kind == "array" {
             if key.units == Array("length".utf16) {
-                let n = value.number; precondition(n.isFinite && n >= 0 && n <= Double(MuScalar.collectionLimit) && n.rounded(.towardZero) == n,"Array length")
-                let count = Int(n)
-                if count < store.values.count { store.values.removeLast(store.values.count-count) }
-                else { store.values.append(contentsOf:Array(repeating:.hole,count:count-store.values.count)) }; return value
+                return MuJS.bridge {
+                    if !resizeArray(store,try Self.arrayLength(value)) { try Self.invalidProperty("Cannot shrink array") }
+                    return value
+                }
             }
+            if let setter = accessor(key) ?? nil { _ = setter.call(self,[value]); return value }
             guard let i = MuScalar.index(key) else {
                 store.checkEdge(value)
                 if let at=store.entry(key){store.entries[at].value=value}else{MuScalar.bounded(store.entries.count+1);store.entries.append((key,value,true))}
                 return value
             }
+            if i >= Self.collectionLimit { return MuJS.bridge { try Self.throwError("RangeError",Self.keyText("Swift collection limit")) } }
             MuScalar.bounded(i+1); let checked = value.checked(store.valueType); store.checkEdge(checked)
             if i >= store.values.count { store.values.append(contentsOf:Array(repeating:.hole,count:i+1-store.values.count)) }
             store.values[i] = checked; return value
         }
-        precondition(store.kind == "dictionary" || store.kind == "object" || store.kind == "class","Use collection methods")
+        precondition(store.kind == "dictionary" || store.kind == "object" || store.kind == "class" || store.kind == "function","Use collection methods")
         if let descriptor = accessor(key) {
-            guard let setter = descriptor else { fatalError("Getter has no setter") }; _ = setter.call(self,[value]); return value
+            guard let setter = descriptor else { return MuJS.bridge { try Self.invalidProperty("Getter has no setter") } }; _ = setter.call(self,[value]); return value
         }
         let units = key.units
         if store.keyType != "string" && store.keyType != "value" { _ = MuScalar.number(MuScalar.parseNumber(units)).checked(store.keyType) }
@@ -705,37 +1472,45 @@ extension MuScalar {
         return value
     }
     public func hasOwn(_ key: MuScalar) -> Bool {
-        let key = key.propertyKey()
+        if MuJS.hasException { return false }
+        if isNullish { _ = MuJS.bridge { try Self.invalidProperty("Expected object") }; return false }
+        let key = key.propertyKey(); if MuJS.hasException { return false }
         if case .reference(let store)=self,store.regex != nil {return !key.isSymbol && key.units == Array("lastIndex".utf16)}
         if key.isSymbol { guard case .reference(let store) = self, ["object","dictionary","class","array"].contains(store.kind) else { return false }; return store.entry(key) != nil || store.getters.contains { $0.key.sameKey(key) } || store.setters.contains { $0.key.sameKey(key) } || store.methodsAreOwn && store.methods.contains { $0.key.sameKey(key) } }
         if case .text(let units) = self { return key.units == Array("length".utf16) || (MuScalar.index(key).map { $0 < units.count } ?? false) }
-        guard case .reference(let store) = self else { fatalError("Expected object") }
+        guard case .reference(let store) = self else { return false }
         if store.kind == "array" {
             if key.units == Array("length".utf16) { return true }
             guard let i = MuScalar.index(key) else {return store.entry(key) != nil}
             guard i < store.values.count else {return false}
             if case .hole = store.values[i] { return false }; return true
         }
-        return (store.kind == "dictionary" || store.kind == "object" || store.kind == "class") && (store.entry(.text(key.units)) != nil || store.setters.contains { $0.key.sameKey(key) } || store.getters.contains { $0.key.sameKey(key) } || (store.methodsAreOwn && store.methods.contains { $0.key.sameKey(key) }))
+        return (store.kind == "dictionary" || store.kind == "object" || store.kind == "class" || store.kind == "function") && (store.entry(.text(key.units)) != nil || store.setters.contains { $0.key.sameKey(key) } || store.getters.contains { $0.key.sameKey(key) } || (store.methodsAreOwn && store.methods.contains { $0.key.sameKey(key) }))
     }
     public func deleteProperty(_ key: MuScalar) -> MuScalar {
-        let key = key.propertyKey()
-        guard case .reference(let store) = self else { fatalError("Expected object") }
+        if MuJS.hasException { return .undefined }
+        let key = key.propertyKey(); if MuJS.hasException { return .undefined }
+        guard case .reference(let store) = self else { return MuJS.bridge { try Self.invalidProperty("Expected object") } }
+        if attributesFor(key)?.configurable == false { return .boolean(false) }
+        store.attributes.removeAll { $0.key.sameKey(key) }
         if store.regex != nil {precondition(!key.isSymbol && key.units == Array("lastIndex".utf16),"Swift RegExp property deletion unsupported");fatalError("Swift RegExp lastIndex is not configurable")}
         if store.kind == "array" && !key.isSymbol {
             if key.units == Array("length".utf16) { return .boolean(false) }
             if let i = MuScalar.index(key) {if i < store.values.count {store.values[i] = .hole}}
             else if let i=store.entry(key){store.entries[i] = (.undefined,.undefined,false)}
-        } else if store.kind == "dictionary" || store.kind == "object" || store.kind == "class" || store.kind == "array", let i = store.entry(key) { store.entries[i] = (.undefined,.undefined,false) }
+        } else if store.kind == "dictionary" || store.kind == "object" || store.kind == "class" || store.kind == "array" || store.kind == "function", let i = store.entry(key) { store.entries[i] = (.undefined,.undefined,false) }
+        if !key.isSymbol { store.hidden.remove(key.units) }
         store.propertyOrder.removeAll { $0.sameKey(key) }
         store.setters.removeAll { $0.key.sameKey(key) }; store.getters.removeAll { $0.key.sameKey(key) }; if store.methodsAreOwn { store.methods.removeAll { $0.key.sameKey(key) } }
         return .boolean(true)
     }
     public func makeIterator(_ mode: String = "default") -> MuIterator {
+        if MuJS.hasException { return MuIterator(.text([]),"values") }
         if mode == "default", !isPrimitive {
             let hook = protocolMethod(MuScalar.iteratorSymbol)
+            if MuJS.hasException { return MuIterator(.text([]),"values") }
             if !hook.isNullish {
-                let result = hook.call(self,[])
+                let result = hook.call(self,[]); if MuJS.hasException { return MuIterator(.text([]),"values") }
                 precondition(!result.isPrimitive,"Iterator method must return object")
                 if case .iterator(let iterator) = result { return iterator }
                 return MuIterator(result,"custom")
@@ -748,20 +1523,25 @@ extension MuScalar {
         return MuIterator(self,(mode == "default" || mode == "builtin") ? (store.kind == "map" ? "entries" : "values") : mode)
     }
     public func iterableValues() -> [MuScalar] {
+        if MuJS.hasException { return [] }
         var values: [MuScalar] = []; let iterator = makeIterator()
         while let value = iterator.next() { MuScalar.bounded(values.count+1); values.append(value) }; return values
     }
     public func objectKeys(_ mode: String = "keys") -> MuScalar {
+        if MuJS.hasException { return .undefined }
         var keys: [MuScalar] = []
         if case .text(let units) = self { keys = units.indices.map { .text(Array(String($0).utf16)) } }
         else if case .reference(let store) = self {
             if store.kind == "array" { keys = store.values.indices.filter { if case .hole = store.values[$0] { return false }; return true }.map { .text(Array(String($0).utf16)) } }
-            if store.kind == "array" {keys += store.entries.filter{$0.active && !$0.key.isSymbol}.map(\.key)}
-            if store.kind == "dictionary" || store.kind == "object" || store.kind == "class" {
-                let active = store.entries.filter { $0.active && !$0.key.isSymbol }.map(\.key)
+            if store.kind == "array" {
+                keys += store.entries.filter{$0.active && !$0.key.isSymbol}.map(\.key)
+                if !store.attributes.isEmpty { keys = keys.filter { store.flags($0)?.enumerable != false } }
+            }
+            if store.kind == "dictionary" || store.kind == "object" || store.kind == "class" || store.kind == "function" {
+                let active = store.entries.filter { $0.active && !$0.key.isSymbol && (store.flags($0.key)?.enumerable ?? !store.hidden.contains($0.key.units)) }.map(\.key)
                 keys = active.filter { MuScalar.index($0) != nil }.sorted { MuScalar.index($0)! < MuScalar.index($1)! } + active.filter { MuScalar.index($0) == nil }
             }
-        } else { fatalError("Expected object") }
+        } else if isNullish { return MuJS.bridge { try Self.invalidProperty("Expected object") } }
         return MuScalar.array(keys.map { mode == "values" ? get($0) : mode == "entries" ? MuScalar.array([$0,get($0)]) : $0 },mode == "keys" ? "string" : "value")
     }
 }
@@ -770,6 +1550,7 @@ extension MuScalar {
 // graph as collections. Generated callbacks capture only their explicit env.
 extension MuScalar {
     public static func cell(_ value: MuScalar? = nil) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         let store = MuStore("cell","","value"); store.values = value.map { [$0] } ?? []; return .reference(store)
     }
     public var cellValue: MuScalar {
@@ -777,56 +1558,73 @@ extension MuScalar {
         nonmutating set { guard case .reference(let s) = self, s.kind == "cell" else { fatalError("Expected cell") }; s.checkEdge(newValue); if s.values.isEmpty { s.values.append(newValue) } else { s.values[0] = newValue } }
     }
     public static func function(_ captures: [MuScalar], _ callback: @escaping ([MuScalar],MuScalar,[MuScalar])->MuScalar) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         let store = MuStore("function","","value"); store.values = captures; store.callback = callback; return .reference(store)
     }
     public func call(_ receiver: MuScalar = .undefined, _ args: [MuScalar] = []) -> MuScalar {
-        guard case .reference(let store) = self, store.kind == "function", let callback = store.callback else { fatalError("Not callable") }
+        if MuJS.hasException { return .undefined }
+        guard case .reference(let store) = self, store.kind == "function", let callback = store.callback else { return MuJS.bridge { try Self.invalidProperty("Not callable") } }
         return callback(store.values,receiver,args)
     }
     public func isInstance(_ name: String) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         if case .reference(let store) = self { return .boolean(store.kind == "object" && store.classNames.contains(name)) }; return .boolean(false)
     }
     public static func instance(_ name: String, _ methods: [(MuScalar,MuScalar)], _ types: [String:String] = [:]) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         let store = MuStore("object","string","value"); store.className = name; store.classNames = [name]; store.methods = methods; store.fieldTypes = types; return .reference(store)
     }
 }
 
 extension MuScalar {
     public func getWithReceiver(_ key: MuScalar, _ receiver: MuScalar) -> MuScalar {
-        let key = key.propertyKey()
-        guard case .reference(let store) = self else { fatalError("Property read on non-object") }
-        if let i = store.entry(key) { return store.entries[i].value }
+        if MuJS.hasException { return .undefined }
+        let key = key.propertyKey(); if MuJS.hasException { return .undefined }
+        guard case .reference(let store) = self else { return MuJS.bridge { try Self.invalidProperty("Property read on non-object") } }
+        if let i = store.entry(key) {
+            if store.flags(key)?.accessor == true {
+                return store.getters.first { $0.key.sameKey(key) }?.value.call(receiver,[]) ?? .undefined
+            }
+            return store.entries[i].value
+        }
         if let method = store.methods.first(where: { $0.key.sameKey(key) }) { return method.value }
         if let getter = store.getters.first(where: { $0.key.sameKey(key) }) { return getter.value.call(receiver,[]) }
         if store.setters.contains(where: { $0.key.sameKey(key) }) { return .undefined }
-        return store.prototype?.getWithReceiver(key,receiver) ?? .undefined
+        if let parent = store.prototype, !parent.isNullish { return parent.getWithReceiver(key,receiver) }
+        return .undefined
     }
     func hasNamedProperty(_ key: MuScalar) -> Bool {
-        let key = key.propertyKey()
+        if MuJS.hasException { return false }
+        let key = key.propertyKey(); if MuJS.hasException { return false }
         guard case .reference(let store) = self else { return false }
         return store.entry(key) != nil || store.methods.contains { $0.key.sameKey(key) } || store.setters.contains { $0.key.sameKey(key) } || store.getters.contains { $0.key.sameKey(key) } || (store.prototype?.hasNamedProperty(key) ?? false)
     }
     // Outer nil means data/absent; inner nil means a getter-only descriptor.
     func accessor(_ key: MuScalar) -> MuScalar?? {
-        let key = key.propertyKey()
+        if MuJS.hasException { return nil }
+        let key = key.propertyKey(); if MuJS.hasException { return nil }
         guard case .reference(let store) = self else { return nil }
+        if store.flags(key)?.accessor == true { return .some(store.setters.first { $0.key.sameKey(key) }?.value) }
         if store.entry(key) != nil || store.methods.contains(where: { $0.key.sameKey(key) }) { return nil }
         if let setter = store.setters.first(where: { $0.key.sameKey(key) }) { return .some(setter.value) }
         if store.getters.contains(where: { $0.key.sameKey(key) }) { return .some(nil) }
         return store.prototype?.accessor(key) ?? nil
     }
     @discardableResult public func putWithReceiver(_ key: MuScalar, _ value: MuScalar, _ receiver: MuScalar) -> MuScalar {
-        let key = key.propertyKey()
+        if MuJS.hasException { return .undefined }
+        let key = key.propertyKey(); if MuJS.hasException { return .undefined }
+        if !assignmentAllowed(key,receiver) { return MuJS.bridge { try Self.invalidProperty("Cannot write super property") } }
         if let descriptor = accessor(key) {
             guard let setter = descriptor else { fatalError("Getter has no setter") }; _ = setter.call(receiver,[value]); return value
         }
-        guard case .reference(let store) = receiver else { fatalError("Property write on non-object") }
+        guard case .reference(let store) = receiver else { return MuJS.bridge { try Self.invalidProperty("Property write on non-object") } }
         if store.entry(key) == nil && (store.getters.contains { $0.key.sameKey(key) } || store.setters.contains { $0.key.sameKey(key) }) { fatalError("Receiver accessor blocks super data write") }
         if store.entry(key) != nil || (store.methodsAreOwn && store.methods.contains { $0.key.sameKey(key) }) { return receiver.put(key,value) }
         return receiver.defineField(key,value)
     }
     @discardableResult public func defineField(_ key: MuScalar, _ value: MuScalar) -> MuScalar {
-        let key = key.propertyKey()
+        if MuJS.hasException { return .undefined }
+        let key = key.propertyKey(); if MuJS.hasException { return .undefined }
         guard case .reference(let store) = self, store.kind == "object" || store.kind == "class" else { fatalError("Expected class storage") }
         let checked: MuScalar
         if case .undefined = value { checked = value } else { checked = value.checked(key.isSymbol ? "value" : (store.fieldTypes[String(decoding:key.units,as:UTF16.self)] ?? "value")) }; store.checkEdge(checked); if !store.propertyOrder.contains(where: { $0.sameKey(key) }) { store.propertyOrder.append(key) }
@@ -835,12 +1633,14 @@ extension MuScalar {
         else { MuScalar.bounded(store.entries.count+1); store.entries.append((key,checked,true)) }; return value
     }
     public static func classStorage(_ name: String, _ parent: MuScalar?, _ methods: [(MuScalar,MuScalar)], _ getters: [(MuScalar,MuScalar)], _ types: [String:String], constructor: Bool = false, setters: [(MuScalar,MuScalar)] = []) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         let store = MuStore(constructor ? "class" : "object","string","value")
         store.className = name; store.prototype = parent; store.methods = methods; store.getters = getters; store.setters = setters; store.fieldTypes = (parent?.inheritedFieldTypes() ?? [:]).merging(types) { _, value in value }; store.methodsAreOwn = true
         return .reference(store)
     }
     func inheritedFieldTypes() -> [String:String] { if case .reference(let store) = self { return store.fieldTypes }; return [:] }
     public static func derivedInstance(_ names: [String], _ prototype: MuScalar, _ types: [String:String]) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         let value = instance(names[0],[],prototype.inheritedFieldTypes().merging(types) { _, value in value })
         if case .reference(let store) = value { store.classNames = names; store.prototype = prototype }; return value
     }
@@ -849,7 +1649,8 @@ extension MuScalar {
 
 extension MuScalar {
     @discardableResult public func defineClassMember(_ key: MuScalar, _ value: MuScalar, _ kind: String) -> MuScalar {
-        let key = key.propertyKey()
+        if MuJS.hasException { return .undefined }
+        let key = key.propertyKey(); if MuJS.hasException { return .undefined }
         guard case .reference(let store) = self else { fatalError("Expected class storage") }; store.checkEdge(value); if !store.propertyOrder.contains(where: { $0.sameKey(key) }) { store.propertyOrder.append(key) }
         if let i = store.entry(key) { store.entries[i] = (.undefined,.undefined,false) }
         store.methods.removeAll { $0.key.sameKey(key) }
@@ -858,10 +1659,12 @@ extension MuScalar {
         else { store.setters.removeAll { $0.key.sameKey(key) }; store.setters.append((key,value)) }; return value
     }
     public func privateHas(_ key: MuScalar) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         guard case .reference(let store) = self else { fatalError("Private brand test requires object") }
         return .boolean(store.privateKinds[String(decoding:key.units,as:UTF16.self)] != nil)
     }
     public func privateGet(_ key: MuScalar) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         guard case .reference(let store) = self else { fatalError("Private brand mismatch") }
         let name = String(decoding:key.units,as:UTF16.self)
         guard let kind = store.privateKinds[name] else { fatalError("Private brand mismatch") }
@@ -869,6 +1672,7 @@ extension MuScalar {
         return store.privateValues[name]!
     }
     @discardableResult public func privatePut(_ key: MuScalar, _ value: MuScalar) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         guard case .reference(let store) = self else { fatalError("Private brand mismatch") }
         let name = String(decoding:key.units,as:UTF16.self)
         guard let kind = store.privateKinds[name] else { fatalError("Private brand mismatch") }
@@ -876,11 +1680,13 @@ extension MuScalar {
         precondition(kind == "field","Private method is not writable"); store.checkEdge(value); store.privateValues[name] = value; return value
     }
     @discardableResult public func privateDefine(_ key: MuScalar, _ value: MuScalar) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         guard case .reference(let store) = self else { fatalError("Private brand mismatch") }
         let name = String(decoding:key.units,as:UTF16.self); precondition(store.privateKinds[name] == nil,"Private element already initialized")
         store.checkEdge(value); store.privateKinds[name] = "field"; store.privateValues[name] = value; return value
     }
     @discardableResult public func privateMember(_ key: MuScalar, _ value: MuScalar, _ kind: String) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         guard case .reference(let store) = self else { fatalError("Private brand mismatch") }
         let name = String(decoding:key.units,as:UTF16.self); store.checkEdge(value)
         if kind == "method" { precondition(store.privateKinds[name] == nil,"Private element already initialized"); store.privateKinds[name] = "method"; store.privateValues[name] = value }
@@ -893,42 +1699,48 @@ extension MuScalar {
     var isSymbol: Bool { if case .reference(let store) = self { return store.kind == "symbol" }; return false }
     var isPrimitive: Bool { if isSymbol { return true }; switch self { case .reference, .iterator: return false; default: return true } }
     var symbolDescription: MuScalar { guard case .reference(let store) = self, store.kind == "symbol" else { fatalError("Expected Symbol") }; return store.values.first ?? .undefined }
-    func sameKey(_ other: MuScalar) -> Bool { MuScalar.equal(self,other,strict:true) }
+    func sameKey(_ other: MuScalar) -> Bool {
+        if MuJS.hasException { return false }; return MuScalar.equal(self,other,strict:true) }
     nonisolated(unsafe) private static var symbolRegistry: [[UInt16]:MuScalar] = [:]
     nonisolated(unsafe) public static let toPrimitiveSymbol = MuScalar.symbol(.text(Array("Symbol.toPrimitive".utf16)))
     public static func symbol(_ description: MuScalar = .undefined) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         let store = MuStore("symbol","","value")
         if case .undefined = description {} else { store.values = [.text(description.propertyKey().units)] }; return .reference(store)
     }
     public static func registeredSymbol(_ value: MuScalar) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         let key = value.propertyKey().units
         if let result = symbolRegistry[key] { return result }; let result = symbol(.text(key)); symbolRegistry[key] = result; return result
     }
     public static func symbolKey(_ value: MuScalar) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         precondition(value.isSymbol,"Symbol.keyFor requires Symbol")
         for (key,symbol) in symbolRegistry where sameValueZero(value,symbol) { return .text(key) }; return .undefined
     }
     public func propertyKey() -> MuScalar {
+        if MuJS.hasException { return .undefined }
         if isSymbol { return self }
         if isPrimitive { return .text(units) }
         if case .reference(let store) = self, store.kind == "map" || store.kind == "set" { return .text(primitive.units) }
-        let exotic = getWithReceiver(MuScalar.toPrimitiveSymbol,self)
+        let exotic = getWithReceiver(MuScalar.toPrimitiveSymbol,self); if MuJS.hasException { return .undefined }
         if !exotic.isNullish {
-            let result = exotic.call(self,[.text(Array("string".utf16))])
+            let result = exotic.call(self,[.text(Array("string".utf16))]); if MuJS.hasException { return .undefined }
             precondition(result.isPrimitive,"Symbol.toPrimitive must return primitive")
             return result.isSymbol ? result : .text(result.units)
         }
         for name in ["toString","valueOf"] {
             let key = MuScalar.text(Array(name.utf16))
             if hasNamedProperty(key) {
-                let method = getWithReceiver(key,self)
-                if case .reference(let store) = method, store.kind == "function" { let result = method.call(self,[]); if result.isPrimitive { return result.isSymbol ? result : .text(result.units) } }
+                let method = getWithReceiver(key,self); if MuJS.hasException { return .undefined }
+                if case .reference(let store) = method, store.kind == "function" { let result = method.call(self,[]); if MuJS.hasException { return .undefined }; if result.isPrimitive { return result.isSymbol ? result : .text(result.units) } }
             } else if name == "toString" { if case .reference(let store) = self { precondition(store.kind != "function" && store.kind != "class","Function source keys unsupported") }; return .text(primitive.units) }
         }
-        fatalError("Cannot convert object to property key")
+        return MuJS.bridge { try Self.throwError("TypeError",Self.keyText("Cannot convert object to primitive value")) }
     }
-    var isNullish: Bool { switch self { case .null,.undefined: return true; default: return false } }
+    public var isNullish: Bool { switch self { case .null,.undefined: return true; default: return false } }
     @discardableResult func putSymbol(_ key: MuScalar, _ value: MuScalar) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         guard case .reference(let store) = self, ["object","dictionary","class","array"].contains(store.kind) else { fatalError("Unsupported Symbol property receiver") }
         if let descriptor = accessor(key) { guard let setter = descriptor else { fatalError("Getter has no setter") }; _ = setter.call(self,[value]); return value }
         let checked = value.checked(store.kind == "dictionary" ? store.valueType : "value"); store.checkEdge(checked); if !store.propertyOrder.contains(where: { $0.sameKey(key) }) { store.propertyOrder.append(key) }
@@ -937,6 +1749,7 @@ extension MuScalar {
         else { MuScalar.bounded(store.entries.count+1); store.entries.append((key,checked,true)) }; return value
     }
     public func ownSymbols() -> MuScalar {
+        if MuJS.hasException { return .undefined }
         precondition(!isNullish,"Expected object")
         guard case .reference(let store) = self else { return .array([]) }
         let keys = store.propertyOrder.filter { $0.isSymbol }
@@ -957,7 +1770,7 @@ extension MuScalar {
     nonisolated(unsafe) public static let splitSymbol = symbol(.text(Array("Symbol.split".utf16)))
     nonisolated(unsafe) static let ordinaryHasInstance = function([]) { _, receiver, args in
         guard case .reference(let store) = receiver, store.kind == "class" else { fatalError("Expected prepared constructor") }
-        return MuScalar.arg(args,0).isInstance(store.className)
+        return .boolean(receiver.get(keyText("prototype")).isPrototypeOfValue(arg(args,0)))
     }
     nonisolated(unsafe) static let builtinIterator = function([]) { _, receiver, _ in .iterator(receiver.makeIterator("builtin")) }
     nonisolated(unsafe) static let iteratorIdentity = function([]) { _, receiver, _ in receiver }
@@ -967,22 +1780,30 @@ extension MuScalar {
         return .dictionary([(.text(Array("value".utf16)),value ?? .undefined),(.text(Array("done".utf16)),.boolean(value == nil))])
     }
     func protocolMethod(_ key: MuScalar) -> MuScalar {
+        if MuJS.hasException { return .undefined }
         if case .reference(let store)=self,store.regex != nil {return regexGet(key)}
         if case .reference(let store) = self, ["object","dictionary","class","array"].contains(store.kind) { return getWithReceiver(key,self) }
         return .undefined
     }
-    func hasProperty(_ key: MuScalar) -> Bool {
+    public func hasProperty(_ key: MuScalar) -> Bool {
+        if MuJS.hasException { return false }
         if hasOwn(key) { return true }
         return hasNamedProperty(key)
     }
     public static func instanceOf(_ value: MuScalar, _ constructor: MuScalar) -> MuScalar {
-        precondition(!constructor.isPrimitive,"instanceof requires object")
+        if MuJS.hasException { return .undefined }
+        if constructor.isPrimitive { return MuJS.bridge { try Self.invalidProperty("instanceof requires object") } }
+        if case .reference(let store) = constructor, store.errorConstructor != nil {
+            return .boolean(constructor.get(keyText("prototype")).isPrototypeOfValue(value))
+        }
         let hook = constructor.protocolMethod(hasInstanceSymbol)
+        if MuJS.hasException { return .undefined }
         if !hook.isNullish { return .boolean(hook.call(constructor,[value]).truth) }
-        guard case .reference(let store) = constructor, store.kind == "class" else { fatalError("instanceof requires constructor or hook") }
-        return value.isInstance(store.className)
+        guard case .reference(let store) = constructor, store.kind == "class" else { return MuJS.bridge { try Self.invalidProperty("instanceof requires constructor or hook") } }
+        return .boolean(constructor.get(keyText("prototype")).isPrototypeOfValue(value))
     }
     public func objectTag() -> MuScalar {
+        if MuJS.hasException { return .undefined }
         var name: String
         switch self {
         case .null: name = "Null"
@@ -992,7 +1813,7 @@ extension MuScalar {
         case .text: name = "String"
         case .iterator(let iterator):
             if case .reference(let store) = iterator.owner { name = store.kind == "array" ? "Array Iterator" : store.kind == "map" ? "Map Iterator" : store.kind == "set" ? "Set Iterator" : "Object" } else { name = "String Iterator" }
-        case .reference(let store): name = ["array":"Array","map":"Map","set":"Set","function":"Function","class":"Function","symbol":"Symbol","regexp":"RegExp"][store.kind] ?? "Object"
+        case .reference(let store): name = store.errorName != nil ? "Error" : ["array":"Array","map":"Map","set":"Set","function":"Function","class":"Function","symbol":"Symbol","regexp":"RegExp"][store.kind] ?? "Object"
         }
         if !isPrimitive {
             let tag = protocolMethod(MuScalar.toStringTagSymbol)
@@ -1005,11 +1826,12 @@ extension MuScalar {
 
 extension MuScalar {
     public func arrayFromValues() -> [MuScalar] {
+        if MuJS.hasException { return [] }
         precondition(!isNullish,"Array.from requires value")
         if case .reference(let store) = self, ["object","dictionary","class","array"].contains(store.kind) {
             let hook = protocolMethod(MuScalar.iteratorSymbol)
             if !hook.isNullish {
-                let result = hook.call(self,[]); precondition(!result.isPrimitive,"Iterator method must return object")
+                let result = hook.call(self,[]); if MuJS.hasException { return [] }; precondition(!result.isPrimitive,"Iterator method must return object")
                 let iterator: MuIterator; if case .iterator(let value) = result { iterator = value } else { iterator = MuIterator(result,"custom") }
                 var values: [MuScalar] = []
                 while let value = iterator.next() { MuScalar.bounded(values.count+1); values.append(value) }; return values
@@ -1309,6 +2131,7 @@ extension MuScalar {
             let captures=Array(store.values.dropFirst())
             output+=input[end..<position]
             output+=callable ? MuScalar.regexText(replacement.call(.undefined,store.values+[.number(Double(position)),.text(input)])) : MuScalar.regexSubstitution(template,input,position,matched.count,captures)
+            if MuJS.hasException { return .undefined }
             MuScalar.bounded(output.count);end=position+matched.count
         }
         output+=input[end...];MuScalar.bounded(output.count);return .text(output)
