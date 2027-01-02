@@ -304,9 +304,9 @@ Dateiverschlüsselung und Konvertierung sind getrennte APIs. Die Einstiege `/pac
 
 Details stehen im [Vertrag zur Paketierungs-API und zum Dateiformat](https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/encrypted-packages.de-DE.md).
 
-### Von C# zu WASM mit µXXL2JS
+### Von C# zu JavaScript, PHP und WASM
 
-Das Schwesterprojekt [µXXL2JS](https://github.com/mamekudz/microJS2XXL/blob/main/dev/verify-xxl2js.mjs) (gulp-mu-xxl2js) erzeugt aus unterstützten C#-Funktionen TypeScript zum Weiterbearbeiten und annotiertes JavaScript für µJS2XXL. So lässt sich dieselbe Berechnung im Browser und in anderen Zielsprachen nutzen. Die Annotationen unterscheiden etwa int und uint, die in TypeScript beide als number erscheinen.
+Das Schwesterprojekt [µXXL2JS](https://github.com/mamekudz/microXXL2JS) (gulp-mu-xxl2js) erzeugt aus unterstützten C#-Funktionen TypeScript zum Weiterbearbeiten und annotiertes JavaScript für µJS2XXL. So lässt sich dieselbe Berechnung im Browser und in anderen Zielsprachen nutzen. Die Annotationen unterscheiden etwa int und uint, die in TypeScript beide als number erscheinen.
 
 ```csharp
 public static class Demo {
@@ -314,13 +314,39 @@ public static class Demo {
 }
 ```
 
-Lege das noch unveröffentlichte Projekt microXXL2JS neben microJS2XXL ab und baue es mit .NET 8. Führe im Verzeichnis microJS2XXL den folgenden Test aus.
+Lege microXXL2JS neben microJS2XXL ab. Führe in microXXL2JS mit dem .NET 8 SDK zuerst npm ci und npm run build aus. Prüfe danach in microJS2XXL den WASM-Pfad.
 
 ```sh
 npm run verify:xxl2js
 ```
 
 Der Test prüft fünf skalare Typen und führt Twice über JavaScript und WASM aus. Für 3,5 ergibt sich jeweils 7. Das unterstützte C#-Profil ist begrenzt. Prüfe jede weitere Funktion für ihr Ziel.
+
+Speichere die C#-Klasse oben in microJS2XXL als Demo.cs und das folgende Skript als bridge.mjs. Verarbeite nur vertrauenswürdigen Code, da Node das erzeugte JavaScript ausführt.
+
+```js
+import { readFileSync, writeFileSync } from "node:fs";
+import { compileSource } from "../microXXL2JS/src/index.mjs";
+import { ConvertMethodSource } from "gulp-mu-js2xxl";
+import { PortableRuntimeSources } from "gulp-mu-js2xxl/compiler";
+
+const cs = readFileSync("Demo.cs", "utf8");
+const { outputs } = compileSource(cs, { language: "cs" });
+const js = outputs.find(o => o.target === "javascript");
+writeFileSync("Demo.mjs", js.code);
+const { Twice } = await import("./Demo.mjs");
+console.log(Twice(3.5));
+
+const php = ConvertMethodSource(
+  "Twice", Twice.toString(), { target: "php" }
+);
+const runtime = readFileSync(PortableRuntimeSources.php, "utf8");
+writeFileSync("Demo.php", [
+  runtime, php, "echo mu_Twice(3.5);"
+].join("\n"));
+```
+
+Starte node bridge.mjs und danach php Demo.php mit PHP 8.4. Beide geben 7 aus. Für JavaScript allein genügt Demo.mjs. Für PHP liest µJS2XXL die Typkommentare der Funktion aus. Behalte diese beim Bearbeiten bei.
 
 ### Downloads und Updates steuern
 
@@ -332,6 +358,49 @@ preload: ["core.wasm"],
 ```
 
 PreloadSite meldet den Fortschritt über onProgress. WatchSiteUpdates signalisiert den Versionswechsel, damit die Anwendung vor dem Neustart speichern kann. Mit previous und der geprüften Manifest-Prüfsumme können unveränderte Abschnitte erneut verwendet werden.
+
+### Fehler und Objektzustand in Swift
+
+Die direkte Swift-Ausgabe unterstützt try/catch/finally. Das Beispiel liest die Punktzahl aus einer verschachtelten Struktur. Der Wert 0 bleibt erhalten. Nur wenn der Wert fehlt oder null ist, greift der Ersatzwert 5.
+
+Speichern Sie den folgenden Code als score.mjs in einem leeren Verzeichnis mit installiertem Paket. Node.js erzeugt die Swift-Dateien. Der Swift-Compiler erstellt das ausführbare Programm.
+
+```js
+import { copyFileSync, writeFileSync } from "node:fs";
+import {
+  ConvertMethodSource, SwiftRuntimeSource
+} from "gulp-mu-js2xxl";
+
+const source = `function() /*#int*/ {
+  const /*#value*/ state = { player: {} };
+  let /*#value*/ score = state.player?.score;
+  score ??= 5;
+  try {
+    if (score < 0) throw new RangeError("score");
+    return score;
+  } catch ({ name }) {
+    return name === "RangeError" ? -1 : -2;
+  }
+}`;
+const swift = ConvertMethodSource("Score", source, {
+  target: "swift"
+});
+copyFileSync(SwiftRuntimeSource, "MuScalar.swift");
+writeFileSync("Score.swift", swift);
+writeFileSync("main.swift", "print(try mu_ScoreThrowing())");
+```
+
+Führen Sie diese Befehle im Terminal aus. Setzen Sie danach player auf { score: 0 } oder { score: -3 } und wiederholen Sie alle drei Schritte. Die Ergebnisse sind 0 und −1.
+
+```sh
+node score.mjs
+swiftc MuScalar.swift Score.swift main.swift -o score
+./score
+```
+
+Das Programm gibt 5 aus. mu_ScoreThrowing leitet nicht abgefangene Fehler als MuJSException an Swift weiter. Die Eigenschaft value enthält den geworfenen Wert. Der Einstieg mu_Score beendet den Prozess bei einem nicht abgefangenen Fehler.
+
+Im Repository vergleicht npm run verify:swift-exceptions die JavaScript-Ergebnisse mit nativem Swift. npm run verify:swift-xxl2js prüft zusätzlich die C#-Integration über TypeScript und JavaScript. Apple-Geräte erfordern eigene Tests.
 
 ### Dokumentation und Entwicklung
 

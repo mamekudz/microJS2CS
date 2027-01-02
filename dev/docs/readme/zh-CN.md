@@ -304,9 +304,9 @@ await PackageSite({
 
 详情请参见【打包API及文件格式协议】(https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/encrypted-packages.de-DE.md)。
 
-### 使用 µXXL2JS 从 C# 转到 WASM
+### 从 C# 转换到 JavaScript、PHP 和 WASM
 
-姊妹项目 [µXXL2JS](https://github.com/mamekudz/microJS2XXL/blob/main/dev/verify-xxl2js.mjs) (gulp-mu-xxl2js) 可将支持的 C# 函数转换为便于编辑的 TypeScript 和供 µJS2XXL 使用的带注释 JavaScript。同一计算逻辑可在浏览器和其他语言中复用。虽然 int 和 uint 在 TypeScript 中都表示为 number，注释仍能区分它们。
+姊妹项目 [µXXL2JS](https://github.com/mamekudz/microXXL2JS) (gulp-mu-xxl2js) 可将支持的 C# 函数转换为便于编辑的 TypeScript 和供 µJS2XXL 使用的带注释 JavaScript。同一计算逻辑可在浏览器和其他语言中复用。虽然 int 和 uint 在 TypeScript 中都表示为 number，注释仍能区分它们。
 
 ```csharp
 public static class Demo {
@@ -314,13 +314,39 @@ public static class Demo {
 }
 ```
 
-将尚未发布的 microXXL2JS 放在与 microJS2XXL 同级的目录中，用 .NET 8 构建。在 microJS2XXL 中运行以下测试。
+将 microXXL2JS 和 microJS2XXL 放在同一父目录中。在 microXXL2JS 中使用 .NET 8 SDK 运行 npm ci 和 npm run build，然后在 microJS2XXL 中验证 WASM 转换。
 
 ```sh
 npm run verify:xxl2js
 ```
 
 测试验证五种标量类型，并在 JavaScript 和 WASM 中运行 Twice。输入 3.5 时，两者均返回 7。C# 支持范围有限，请在目标平台上验证每个新增函数。
+
+在 microJS2XXL 根目录中将上面的 C# 类保存为 Demo.cs，将下面的脚本保存为 bridge.mjs。Node 会执行生成的 JavaScript，请只使用可信代码。
+
+```js
+import { readFileSync, writeFileSync } from "node:fs";
+import { compileSource } from "../microXXL2JS/src/index.mjs";
+import { ConvertMethodSource } from "gulp-mu-js2xxl";
+import { PortableRuntimeSources } from "gulp-mu-js2xxl/compiler";
+
+const cs = readFileSync("Demo.cs", "utf8");
+const { outputs } = compileSource(cs, { language: "cs" });
+const js = outputs.find(o => o.target === "javascript");
+writeFileSync("Demo.mjs", js.code);
+const { Twice } = await import("./Demo.mjs");
+console.log(Twice(3.5));
+
+const php = ConvertMethodSource(
+  "Twice", Twice.toString(), { target: "php" }
+);
+const runtime = readFileSync(PortableRuntimeSources.php, "utf8");
+writeFileSync("Demo.php", [
+  runtime, php, "echo mu_Twice(3.5);"
+].join("\n"));
+```
+
+先运行 node bridge.mjs，再用 PHP 8.4 运行 php Demo.php。两者都输出 7。如果只需要 JavaScript，使用 Demo.mjs 即可。转换为 PHP 时，µJS2XXL 会读取函数的类型注释，编辑时请保留这些注释。
 
 ### 管理下载和更新
 
@@ -332,6 +358,49 @@ preload: ["core.wasm"],
 ```
 
 PreloadSite 通过 onProgress 报告进度。WatchSiteUpdates 会通知版本变化，应用可在重启前保存状态。通过 previous 传入已验证的清单哈希，即可复用未变更的分块。
+
+### Swift 中的异常处理与对象状态
+
+直接生成的 Swift 代码支持 try/catch/finally。此示例从嵌套对象中读取分数。分数为 0 时保留原值，仅在分数缺失或为 null 时使用默认值 5。
+
+将以下代码保存为 score.mjs，放在已安装该包的空目录中。Node.js 写入 Swift 文件，Swift 编译器生成可执行文件。
+
+```js
+import { copyFileSync, writeFileSync } from "node:fs";
+import {
+  ConvertMethodSource, SwiftRuntimeSource
+} from "gulp-mu-js2xxl";
+
+const source = `function() /*#int*/ {
+  const /*#value*/ state = { player: {} };
+  let /*#value*/ score = state.player?.score;
+  score ??= 5;
+  try {
+    if (score < 0) throw new RangeError("score");
+    return score;
+  } catch ({ name }) {
+    return name === "RangeError" ? -1 : -2;
+  }
+}`;
+const swift = ConvertMethodSource("Score", source, {
+  target: "swift"
+});
+copyFileSync(SwiftRuntimeSource, "MuScalar.swift");
+writeFileSync("Score.swift", swift);
+writeFileSync("main.swift", "print(try mu_ScoreThrowing())");
+```
+
+在终端运行以下命令。然后将 player 改为 { score: 0 } 或 { score: -3 }，重复这三个步骤。结果分别为 0 和 −1。
+
+```sh
+node score.mjs
+swiftc MuScalar.swift Score.swift main.swift -o score
+./score
+```
+
+程序输出 5。mu_ScoreThrowing 将未捕获的异常以 MuJSException 形式传递给 Swift，value 属性保留原始值。调用 mu_Score 时，未捕获的异常会终止进程。
+
+在仓库中运行 npm run verify:swift-exceptions 可比较 JavaScript 与原生 Swift 的结果。npm run verify:swift-xxl2js 还会通过 TypeScript 和 JavaScript 验证 C# 集成。Apple 设备需要单独测试。
 
 ### 文档和开发
 

@@ -8,7 +8,7 @@ test('Swift prepares inherited instance/static methods and getters without flatt
  for(const source of Object.values(classes))assert.match(ConvertClass(PrepareClassArtifact(source,{target:'swift',bases:classes}),options),/get|Prototype/);
  for(const [name,source] of Object.entries({...methods,...runtimeRejected}))assert.ok(ConvertMethodSource(name,source,options));
  const output=ConvertClass(PrepareClassArtifact(classes.Child,{target:'swift',bases:classes}),options);
- assert.match(output,/Mu_Base.Prototype.getWithReceiver/);assert.match(output,/Mu_Base.Statics.getWithReceiver/);
+ assert.match(output,/Mu_Child\.Prototype\.superBase\(\)\)\.getWithReceiver/);assert.match(output,/Mu_Child\.Statics\.superBase\(\)\)\.getWithReceiver/);
 });
 test('Swift rejects unsupported class shapes and invalid base graphs explicitly',()=>{
  for(const source of ['class A{[this.x]=2;}','class A{static [A.x](){}}'])assert.throws(()=>ConvertClass(PrepareClassArtifact(source,{target:'swift'}),options),SyntaxError);

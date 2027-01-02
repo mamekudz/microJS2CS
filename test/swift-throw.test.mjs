@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { exceptionCases } from './fixtures/swift-exception-cases.mjs';
 import assert from 'node:assert/strict';
 import { ConvertMethodSource, ConvertClass } from 'gulp-mu-js2xxl';
 import { PrepareClassArtifact } from 'gulp-mu-js2xxl/class';
@@ -29,13 +30,17 @@ test('Swift treats throws as terminal in switch cases, branches and closures', (
 
 test('Swift keeps unsupported exception forms and shadowed constructors explicit', () => {
     for (const source of [
-        'function(){throw new Error("bad",{});}',
-        'function(/*#value[]*/args){throw new Error(...args);}',
-        'function(){try{throw new Error("bad");}catch(e){}}',
+        'function(){try{throw {};}catch({message:x=x}){}}',
         'function(/*#value*/RangeError){throw new RangeError("bad");}'
     ]) assert.throws(() => ConvertMethodSource('Probe', source, { target: 'swift' }), SyntaxError);
     const custom = 'class Error { constructor() {} Fail()/*#void*/ { throw new Error(); } }';
     const output = ConvertClass(PrepareClassArtifact(custom, { target: 'swift' }), { target: 'swift' });
-    assert.match(output, /throwValue\(Mu_Error.New/);
+    assert.match(output, /Mu_Error.New/);
     assert.doesNotMatch(output, /throwError\("Error"/);
+});
+
+for (const [name, source] of Object.entries(exceptionCases)) test('Swift exception lowering: ' + name, () => {
+    const output = ConvertMethodSource(name, source, { target: 'swift' });
+    if (source.includes('try{')) assert.match(output, /MuJSCompletion.capture/);
+    assert.match(output, /throws ->/);
 });

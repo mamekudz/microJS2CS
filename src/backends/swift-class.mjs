@@ -1,3 +1,4 @@
+import { errorConstructors } from './swift.mjs';
 import { parse } from 'acorn';
 /** Prepared instance classes use Swift factories and explicit dynamic receivers. */
 export function EmitSwiftClass({className, constructor, fields, methods, types, context, read, convert, fail}) {
@@ -28,14 +29,19 @@ export function EmitPreparedSwiftClass(artifact, options, convert, fail) {
     };
     const cls=parseClass(source),name=cls.id.name,chain=[name];
     if(name!==artifact.metadata?.className)fail('INVALID_CLASS_ARTIFACT');
-    let ancestor=cls;
+    let ancestor=cls, errorBase;
     while(ancestor.superClass){
         if(ancestor.superClass.type!=='Identifier')fail('SWIFT_CLASS_BASE_REQUIRED');
         const parent=ancestor.superClass.name;if(chain.includes(parent))fail('CYCLIC_CLASS_INHERITANCE');
+        if (errorConstructors.has(parent) && typeof bases[parent] !== 'string') {
+            errorBase = parent;
+            break;
+        }
         if(typeof bases[parent]!=='string')fail('CLASS_BASE_SOURCE_REQUIRED');
         ancestor=parseClass(bases[parent]);if(ancestor.id.name!==parent)fail('CLASS_BASE_NAME_MISMATCH');chain.push(parent);
     }
-    const parent=chain[1],types={...artifact.metadata.types,...options.types};
+    const nativeParent = errorBase && chain.length === 1;
+    const parent=nativeParent ? name + '_IntrinsicBase' : chain[1],types={...artifact.metadata.types,...options.types};
     const context={...options,target:'swift',className:name,types,swiftInternal:true,swiftReceiver:true,swiftBase:parent,swiftInstanceTypes:[...new Set([...chain,...Object.keys(bases),...(options.swiftInstanceTypes??[])])]};
     const text=value=>'MuScalar.text(['+Array.from({length:value.length},(_,i)=>value.charCodeAt(i)).join(',')+'])';
     const typeMap='['+(Object.entries(types).map(([k,v])=>JSON.stringify(k)+':'+JSON.stringify(v)).join(',')||':')+']';
@@ -111,11 +117,20 @@ export function EmitPreparedSwiftClass(artifact, options, convert, fail) {
         output.push(convert(ctor,'function'+ctorBody,{...context,swiftConstructor:true}));
     }
     const base=parent?'Mu_'+parent:null;
+    if (nativeParent) output.push(`private enum ${base} {
+    static var Statics: MuScalar { MuScalar.intrinsic("${errorBase}") }
+    static var Prototype: MuScalar { MuScalar.intrinsic("${errorBase}.prototype") }
+    static func Initialize(_ object: MuScalar, _ args: [MuScalar]) -> MuScalar {
+        object.initializeError("${errorBase}",args)
+    }
+}
+`);
+    staticMembers.unshift('mu_this.linkClassPrototype(Prototype)');
     output.push('public enum Mu_'+name+' {\n'+functionStorage.join('\n')+'\n'+
         'nonisolated(unsafe) private static let Keys: [MuScalar] = ['+keys.join(',')+']\n'+
         'nonisolated(unsafe) public static let Prototype: MuScalar = {\nlet mu_this = MuScalar.classStorage('+JSON.stringify(name)+','+(base?base+'.Prototype':'nil')+',[],[],'+typeMap+')\n'+instanceMembers.join('\n')+'\nreturn mu_this\n}()\n'+
-        'nonisolated(unsafe) private static var cachedStatics: MuScalar?\n'+
-        'public static var Statics: MuScalar {\nif let value = cachedStatics { return value }\n'+(base?'_ = '+base+'.Statics\n':'')+'_ = Keys\n'+
+        'nonisolated(unsafe) private static var cachedStatics: MuScalar?\nnonisolated(unsafe) private static var initializationError: MuJSException?\n'+
+        'public static var Statics: MuScalar {\nif let error = initializationError { MuJS.restore(error); return .undefined }\ndefer { if MuJS.hasException { initializationError = MuJS.currentException; cachedStatics = nil } }\nif let value = cachedStatics { return value }\n'+(base?'_ = '+base+'.Statics\n':'')+'_ = Keys\n'+
         'let mu_this = MuScalar.classStorage('+JSON.stringify(name)+','+(base?base+'.Statics':'nil')+',[],[],'+typeMap+',constructor:true)\ncachedStatics = mu_this\n'+staticMembers.join('\n')+'\n'+privateStatic.join('\n')+'\n'+initializers.join('\n')+'\nreturn mu_this\n}\n'+
         'public static func Fields(_ mu_this: MuScalar) {\n'+privateInstance.join('\n')+'\n'+instanceFields.join('\n')+'\n}\n'+
         'public static func Initialize(_ object: MuScalar, _ args: [MuScalar]) -> MuScalar {\n'+(!base?'Fields(object)\n':'')+(constructor?'_ = '+ctor+'(object,args)':base?'_ = '+base+'.Initialize(object,args)\nFields(object)':'')+'\nreturn MuScalar.undefined\n}\n'+

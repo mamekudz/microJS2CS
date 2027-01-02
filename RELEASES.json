@@ -2,6 +2,23 @@
   "releases": [
     {
       "main": 1,
+      "minor": 7,
+      "revision": 0,
+      "date": "2027-01-02 11:16",
+      "beta": false,
+      "info": [
+        "Update all eight README and handbook editions with runnable direct Swift examples for error handling and object state, plus a C# to JavaScript and PHP walkthrough with µXXL2JS.<context=\"release info\"/>",
+        "Add optional chains, logical assignments, object copying and destructuring, freeze and seal, array index and length descriptors and additional catchable Swift runtime errors.<context=\"release info\"/>",
+        "Distinguish generated class constructor backlinks from user collection cycles so static handler stacks can retain instance callbacks in Swift.<context=\"release info\"/>",
+        "Support runtime prototype changes and ordinary property descriptors in direct Swift output, including Object and Reflect operations, dynamic super lookup and a standalone native regression suite.<context=\"release info\"/>",
+        "Copy enumerable own string and symbol keys in Swift catch rest patterns. Model native Error prototypes, subclassing, instanceof, cause, AggregateError and Error.prototype.toString.<context=\"release info\"/>",
+        "Destructure thrown objects and iterables in Swift catch clauses and preserve labeled control flow across finally blocks.<context=\"release info\"/>",
+        "Support recoverable try/catch/finally in the Swift backend, preserving thrown values and completion precedence across methods, accessors, callbacks and iterators, with native end-to-end checks for both SampleBuffer output paths.<context=\"release info\"/>",
+        "Verify C# frontend exception handlers through both TypeScript and annotated JavaScript to native Swift, and compare generated bounds diagnostics with the .NET oracle.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 1,
       "minor": 6,
       "revision": 0,
       "date": "2027-01-02 10:18",

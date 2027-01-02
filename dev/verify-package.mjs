@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
@@ -99,7 +100,26 @@ for (const marker of ["import { ShippingCents }", "import { CompileSource }"]) {
     if (marker.includes("ShippingCents")) assert.deepEqual(output.trim().split(/\r?\n/), ["600", "1890"]);
     else for (const target of ["python", "kotlin", "go"]) assert.match(output, new RegExp("^" + target + " ", "m"));
 }
-const phpSamples = samples.filter(source => source.includes("PortableRuntimeSources.php"));
+const phpSamples = samples.filter(source => source.includes('writeFileSync("example.php"'));
+const bridges = samples.filter(source => source.includes('writeFileSync("Demo.php"'));
+const demos = [...readme.matchAll(/\x60{3}csharp\n(public static class Demo \{[\s\S]*?)\x60{3}/g)]
+    .map(match => match[1]).filter(source => source.includes("double Twice("));
+for (const examples of [bridges, demos]) {
+    assert.equal(examples.length, locales.active.length);
+    assert.equal(new Set(examples).size, 1);
+}
+if (process.env.MU_XXL2JS_ENTRY) {
+    const entry = pathToFileURL(resolve(process.env.MU_XXL2JS_ENTRY)).href;
+    const script = bridges[0].replace("../microXXL2JS/src/index.mjs", entry);
+    const options = { cwd: directory, encoding: "utf8", windowsHide: true };
+    await writeFile(join(directory, "Demo.cs"), demos[0]);
+    await writeFile(join(directory, "bridge.mjs"), script);
+    assert.equal(execFileSync(process.execPath, ["bridge.mjs"], options).trim(), "7");
+    if (process.env.MU_PHP) {
+        assert.equal(execFileSync(process.env.MU_PHP, ["-n", "Demo.php"], options).trim(), "7");
+        console.log("Installed archive: C# via annotated JavaScript to PHP returned 7 in both runtimes.");
+    }
+}
 assert.equal(phpSamples.length, locales.active.length);
 assert.equal(new Set(phpSamples).size, 1);
 await writeFile(join(directory, "generate.mjs"), phpSamples[0]);

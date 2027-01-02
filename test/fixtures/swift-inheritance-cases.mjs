@@ -3,6 +3,11 @@ import { classes as previousClasses } from './swift-object-cases.mjs';
 export { Encode } from './swift-collection-cases.mjs';
 export const classes = {
  ...previousClasses,
+ HandlerOwner: `class HandlerOwner {
+    static /*#value[]*/frames=[];
+    /*#int*/value=7;
+    Run()/*#value*/{const /*#value*/owner=this;HandlerOwner.frames.push(function()/*#value*/{return owner.value;});const /*#value*/callback=HandlerOwner.frames.pop();return callback();}
+ }`,
  RegExpHooks: `class RegExpHooks {
     calls=0;
     get [Symbol.match](){this.calls++;return function(/*#value*/s){return [this.calls,s];};}
@@ -323,7 +328,7 @@ const bodies={
  GetterReceiverOnce:'let calls=0;const /*#value*/a=new Child(1);const /*#value*/get=()=>{calls++;return a;};return [get().score,calls,a.reads];',
  PrototypeMethods:'const /*#value*/a=new Grand(2);return [a.Dispatch(),a.Dispatch===new Base(1).Dispatch];'
 };
-export const methods={...Object.fromEntries(Object.entries(bodies).map(([name,body])=>[name,'function()/*#value*/{'+body+'}'])),...regexpMethods};
+export const methods={...Object.fromEntries(Object.entries(bodies).map(([name,body])=>[name,'function()/*#value*/{'+body+'}'])),...regexpMethods,ConstructorBacklinkCallback:'function()/*#value*/{return new HandlerOwner().Run();}'};
 export const calls=Object.keys(methods).map(name=>[name,[]]);
 export const rejected=['function()/*#value*/{return new Missing();}'];
 export const runtimeRejected={...regexpRejected,

@@ -115,53 +115,238 @@ betrifft bei Map/Set auch gelöschte Iterationsplätze. Erzeugte Wiederholungen 
 Verkettungen von Strings sind ebenfalls begrenzt. Ein-/Ausgabe direkt erzeugter
 roher Hostwerte ist dadurch keine allgemeine Speicher-Sandbox. Map/Set/Dictionary
 verwenden derzeit lineare Suche; große Zustände brauchen eine eigene Leistungsabnahme.
-String-Groß-/Kleinschreibung, RegExp, replace/replaceAll, JSON, Callback-Methoden,
-Property-Deskriptoren und Prototypketten sind noch nicht Teil des Vertrags.
+Für RegExp und Callbacks gelten die jeweiligen Erweiterungen. Eigenschaftsdeskriptoren
+und Prototypketten sind weiter unten beschrieben. Allgemeine Unicode-Fallumwandlung,
+replaceAll und JSON gehören nicht zum ursprünglichen Collection-Umfang.
 
 ## Grenzen und Diagnosen
 
-Klassen, Vererbung, Prototypen, Getter/Setter, Closures, Callback-Methoden
-wie map/filter/sort und freie Funktionsaufrufe,
-Rekursion, async, Destrukturierung, Parameterdefaults, native Varianten und
-try/catch/finally werden nicht unterstützt. Entsprechende Syntax wird mit
+Die späteren Klassen-, Closure-, Protokoll- und RegExp-Erweiterungen haben eigene
+Verträge. Rekursion, async, destrukturierte Funktionsparameter, Parameterdefaults und native
+Varianten gehören weiterhin nicht zum hier beschriebenen Skalarvertrag. Entsprechende Syntax wird mit
 `SWIFT_*`-Diagnosen oder der gemeinsamen Eingabevalidierung abgewiesen. Es gibt
 keinen automatischen Rückfall auf Rust oder JavaScript. Auch die
 Dateiverschlüsselungs-APIs werden nicht nach Swift portiert.
 
-### Nicht abgefangene Fehler
+### Optionale Zugriffe und logische Zuweisungen
 
-`throw` beendet den Swift-Prozess entsprechend dem vorhandenen Vertrag für
-Laufzeitfehler. Es ist **kein abfangbarer Swift-Fehler**; die öffentliche ABI bleibt
-ohne `throws`. Der Ausdruck wird einmal ausgewertet. Direkt geworfene
-`Error`, `RangeError`, `TypeError`, `ReferenceError`, `SyntaxError`, `URIError`
-und `EvalError` werden mit Fehlername und Meldung ausgegeben, jeweils als
-Konstruktor oder Funktionsaufruf mit keinem oder einem Argument. Zusätzliche
-Optionen wie `cause`, Spread-Argumente und separat konstruierte Error-Objekte
-gehören nicht zu diesem begrenzten Vertrag. Gleichnamige lokale Bindungen oder
-eigene Klassen werden nicht als eingebaute Fehlerkonstruktoren behandelt.
+`?.`, `?.[key]` und `?.(args)` brechen die zusammenhängende Kette bei
+`null` oder `undefined` ab. Der verbliebene Ausdruck einschließlich berechneter
+Schlüssel und Argumente entfällt. Klammern können die Kette beenden. Der Aufruf
+`obj.fn?.()` behält `obj` als Empfänger. `delete obj?.key` liefert bei fehlendem
+Empfänger `true`.
+
+`??=`, `&&=` und `||=` lesen die linke Seite einmal. Rechte Seite und
+Schreibzugriff erfolgen nur bei erfüllter Bedingung. Bei einem Objektschlüssel
+kann JavaScript die Umwandlung in einen Eigenschaftsschlüssel sowohl beim
+Lesen als auch beim Schreiben verlangen.
 
 ```javascript
-const source = 'function(/*#int*/index)/*#int*/{if(index<0)throw new RangeError("negative index");return index;}';
-const swift = ConvertMethodSource('CheckIndex', source, { target: 'swift' });
-// Die Fehlerverzweigung enthält:
-// MuScalar.throwError("RangeError", MuScalar.text([110,101,103,97,116,105,118,101,32,105,110,100,101,120]))
+function ReadScore() /*#int*/ {
+    const /*#value*/ state = {rows: [{score: 0}]};
+    const /*#value*/ row = state?.rows?.[0];
+    row.score ??= 10;
+    return row.score;
+}
 ```
 
-Bereits unterstützte Wertausdrücke können ebenfalls geworfen werden und erscheinen
-als `Uncaught JavaScript throw: ...`. Die Konvertierung nach Swift-String dient
-hier nur der Fehleranzeige; einzelne UTF-16-Surrogate können darin ersetzt werden.
-`throw` gilt in Verzweigungen, Switch-Zweigen und Closures als beendende Anweisung.
-Nachfolgende Anweisungen werden im Fehlerfall nicht ausgeführt.
+Der vorhandene Wert 0 bleibt erhalten. Bei `||=` würde er durch 10 ersetzt.
+
+### Objektkopien und Destrukturierung
+
+`Object.assign(target, ...sources)` schreibt in das Ziel und kann dessen
+Setter aufrufen. Objekt-Spread erzeugt eine flache Kopie mit eigenen
+Dateneigenschaften. Beide Wege lesen aufzählbare eigene String- und
+Symbolschlüssel in Reihenfolge und überspringen `null` und `undefined`
+als Quellen. Spätere Eigenschaften können frühere Werte ersetzen.
+
+```javascript
+function Total() /*#int*/ {
+    const /*#value*/ source = {score: 7, bonus: 3};
+    const {score: points = 0, ...rest} = source;
+    const /*#value*/ copy = {...rest, points};
+    let /*#int*/ sum = 0;
+    for (const [key, value] of Object.entries(copy)) sum += value;
+    return sum;
+}
+```
+
+Objekt- und Arraymuster funktionieren in Deklarationen, Zuweisungen und
+`for...of` mit deklarierter Schleifenbindung. Verschachtelte Muster,
+berechnete Schlüssel, Lücken, Standardwerte und Restbindungen verwenden
+dieselben Regeln wie bei `catch`.
+
+### Abfangbare Fehler und finally
+
+Das Swift-Backend unterstützt synchrones `throw`, `try/catch`, `try/finally`
+und `try/catch/finally`, auch verschachtelt. `catch` funktioniert ohne Bindung,
+mit einem Bezeichner oder mit verschachtelten Objekt- und Arraymustern.
+Der geworfene Wert wird nur einmal ausgewertet und einschließlich Referenzidentität erhalten. Fehler
+werden durch Methoden, Getter/Setter, Konstruktoren und Laufzeit-Callbacks bis
+zum passenden Handler weitergereicht. Nachfolgende Anweisungen werden im
+Fehlerfall nicht ausgeführt.
+
+`finally` läuft bei normalem Ende, Fehlern, Rückgaben und Schleifenabbrüchen.
+Eine Rückgabe, ein Fehler oder ein Abbruch aus `finally` ersetzt den vorherigen
+Abschluss. Ohne solchen Ersatz bleibt beispielsweise der vor `finally`
+ausgewertete Rückgabewert erhalten. Das Backend speichert dafür die Abschlussart
+und das Sprungziel. Auch `break label` und `continue label` durchlaufen alle
+betroffenen `finally`-Blöcke.
+
+Bei `catch ({message: text = "Fehler"})` greift der Standardwert nur für
+`undefined`. Berechnete Schlüssel werden in Quellreihenfolge ausgewertet.
+Arraymuster wie `catch ([first, , ...rest])` nutzen das Iteratorprotokoll
+und schließen einen vorzeitig verlassenen Iterator. Schlägt die Bindung
+selbst fehl, überspringt die Ausführung den Handler und führt das zugehörige
+`finally` aus. Das Restobjekt in `catch ({message, ...other})` enthält die übrigen
+eigenen, aufzählbaren Eigenschaften einschließlich Symbolschlüsseln.
+Berechnete Ausschlüsse werden einmal ausgewertet. Das Restobjekt ist eine
+flache Kopie, enthaltene Objektreferenzen bleiben erhalten.
+
+#### Standardfehler und Prototypen
+
+`Error`, `RangeError`, `TypeError`, `ReferenceError`, `SyntaxError`, `URIError`,
+`EvalError` und `AggregateError` unterstützen den Aufruf mit und ohne `new`,
+auch mit Spread-Argumenten. Ein eigener Klassenname oder lokaler Bezeichner
+hat Vorrang vor dem eingebauten Konstruktor. `AggregateError` kopiert das
+übergebene Iterable in ein eigenes Array `errors`.
+
+`name` und die leere Standardmeldung stammen vom Prototyp. Eine explizite
+Meldung außer `undefined` erzeugt eine eigene, nicht aufzählbare Eigenschaft
+`message`. Die Option `cause` wird bei vorhandenem Schlüssel auch für
+`undefined` übernommen. `message`, `cause` und `errors` erscheinen deshalb
+weder in `Object.keys` noch im Restobjekt. Eine per Zuweisung hinzugefügte
+Eigenschaft wie `code` wird dagegen kopiert.
+
+```javascript
+function ReadCode() /*#int*/ {
+    const /*#value*/ e = new SyntaxError("invalid input", {cause: 7});
+    e.code = 42;
+    try { throw e; }
+    catch ({message, cause, ...other}) {
+        return message === "invalid input" && cause === 7 ? other.code : 0;
+    }
+}
+```
+
+Die Prototypkette unterstützt `instanceof`, `constructor`, `isPrototypeOf`,
+`Object.getPrototypeOf` und eigene Klassen mit `extends SyntaxError` oder
+einer anderen Standardfehlerbasis. `Error.prototype.toString` liest zuerst
+`name`, dann `message`. Auch leere Namen, überschriebene Werte und der
+generische Aufruf mit `.call` werden berücksichtigt. Strings bleiben als
+UTF-16-Codeeinheiten erhalten. Die Fehlerkennung für den Objekt-Tag
+`[object Error]` ist unabhängig von der sichtbaren Eigenschaft `name`.
+
+#### Prototypen und Eigenschaftsdeskriptoren
+
+Für gewöhnliche Objekte unterstützt das Swift-Ziel `Object.create` mit einer
+optionalen Deskriptortabelle sowie `getPrototypeOf` und `setPrototypeOf`
+über `Object` und `Reflect`. Ein Wechsel des Prototyps beeinflusst geerbte
+Eigenschaften, `instanceof` und die Suche nach Methoden und Eigenschaften
+über `super`. Die Initialisierung durch `super()` bleibt an die vorbereitete
+Basisklasse gebunden.
+
+```javascript
+function ReadValue() /*#int*/ {
+    const /*#value*/ base = {};
+    Object.defineProperty(base, "twice", {
+        get() { return this.value * 2; },
+        configurable: true
+    });
+    const /*#value*/ item = {value: 21};
+    Object.setPrototypeOf(item, base);
+    return item.twice;
+}
+```
+
+Der Getter erhält `item` als Empfänger. Die Funktion liefert 42. Das Abfragen
+des Deskriptors mit `Object.getOwnPropertyDescriptor(base, "twice")` führt
+den Getter nicht aus. `Reflect.get` und `Reflect.set` erlauben auch einen
+expliziten Empfänger.
+
+- `Object.defineProperty` und `Object.defineProperties` verarbeiten Daten-
+  und Zugriffseigenschaften. Neue Deskriptoren erhalten für fehlende Flags
+  den Wert `false`. Bei Änderungen bleiben nicht angegebene Attribute erhalten.
+- `Object.getOwnPropertyNames`, `Object.getOwnPropertyDescriptors` und
+  `Reflect.ownKeys` erfassen auch nicht aufzählbare Eigenschaften. Die letzten
+  beiden berücksichtigen zusätzlich Symbolschlüssel.
+- `Object.preventExtensions` sperrt neue Eigenschaften und Änderungen der
+  Prototypkette. Ein unveränderter Prototyp bleibt zulässig. `isExtensible`
+  prüft den Zustand. Beide Operationen sind auch über `Reflect` verfügbar.
+- Bei abgelehnten Änderungen liefern `Reflect.defineProperty`,
+  `Reflect.setPrototypeOf`, `Reflect.set` und `Reflect.deleteProperty`
+  den Wert `false`. Ungültige Deskriptoren lösen auch über `Reflect`
+  einen abfangbaren `TypeError` aus.
+
+#### Integritätsstufen und Arrays
+
+`Object.seal` verhindert neue Eigenschaften, Löschung und Umkonfiguration.
+Schreibbare Daten bleiben änderbar. `Object.freeze` macht sie zusätzlich
+schreibgeschützt. Beide wirken flach. Vorhandene Setter bleiben aufrufbar.
+`Object.isSealed` und `Object.isFrozen` berücksichtigen auch einzeln gesetzte
+Deskriptoren und `preventExtensions`.
+
+Arrayindizes unterstützen Daten- und Zugriffseigenschaften. Die eigene
+Eigenschaft `length` ist weder aufzählbar noch konfigurierbar. Ein neuer
+Index kann die Länge erhöhen, solange diese schreibbar ist. Beim Kürzen
+werden Einträge von hinten entfernt. Ein nicht löschbarer Index stoppt den
+Vorgang und setzt die Länge auf diesen Index plus eins. Die Obergrenze
+bleibt 1.048.576 Elemente. Bei Deskriptoren oder gesperrten Erweiterungen
+laufen auch push, pop, shift, unshift, splice, reverse und fill über die
+geprüften Eigenschaftszugriffe.
+
+Ungültige Arraylängen führen zu einem abfangbaren `RangeError`.
+Fehlende Aufrufbarkeit, ungültige Callbacks, Zugriffe auf nullische Werte
+und unzulässige Schreibzugriffe können als `TypeError` abgefangen werden.
+Der direkte Generator behandelt blockierte Zuweisungen wie strikter
+JavaScript-Code. `Reflect.set` kann dafür `false` zurückgeben.
+
+Hostobjekte, Proxies,
+enginespezifische Stacktraces und zyklische Nutzerdaten gehören nicht zum
+Umfang. Die Swift-Runtime weist auch Prototypverbindungen zurück, die
+einen Speicherzyklus über andere Eigenschaften erzeugen würden.
+
+`npm run verify:swift-exceptions` vergleicht die Direktübersetzung mit
+JavaScript anhand der Ausnahme- und Eigenschaftsfälle. Der Test benötigt
+Swift und Node.js und läuft unabhängig vom Schwesterprojekt und von .NET.
+
+#### Aufruf aus Swift
+
+```javascript
+const source = 'function(/*#int*/index)/*#int*/{try{if(index<0)throw new RangeError("negative index");return index;}catch(e){return -1;}finally{}}';
+const swift = ConvertMethodSource('CheckIndex', source, { target: 'swift' });
+```
+
+Für Swift-Aufrufer entsteht zusätzlich zum bisherigen `mu_CheckIndex` ein
+`mu_CheckIndexThrowing` mit `throws`. Abfangbare Fehler sind
+`MuJSException`; die Eigenschaft `value` enthält den ursprünglichen Wert.
+Dynamische Klassen-/Runtime-Aufrufe werden am Hostrand mit
+`try MuJS.evaluate { object.get(key).call(object, args) }` ausgeführt.
+Die bestehende nichtwerfende `mu_*`-Funktion behandelt ungefangene Fehler
+weiterhin als Prozessabbruch mit Diagnose.
+
+Intern verbindet eine threadlokale Fehlerablage die synchronen, nichtwerfenden
+Runtime-Callbacks mit Swift-`throws`. Erzeugter Code prüft diese Grenzen vor
+der Weiterverarbeitung. Der Zustand wird beim Abfangen entfernt; dies macht
+geteilte `MuStore`-Objekte nicht nebenläufig verwendbar. Interne
+Vertragsverletzungen (etwa falsche native Typen, Collection-Limits oder
+verbotene Referenzzyklen) bleiben Swift-Preconditions und sind keine
+JavaScript-Exceptions.
 
 `npm run verify:swift-xxl2js -- ../microXXL2JS/src/index.mjs` prüft die vollständige
 `SampleBuffer`-Klasse aus dem lokal gebauten Schwesterprojekt. Beide Ausgabewege
 (TypeScript über typbewahrende JS-Normalisierung sowie annotiertes JavaScript)
 werden nach Swift übersetzt, kompiliert und ausgeführt. Werte, Array-Referenzen,
 Getter/Setter und Konstruktorzustand werden mit JavaScript und dem unter .NET
-ausgeführten C#-Original verglichen. Acht Index-/Längenfehler und zusätzliche
-`throw`-Fälle laufen jeweils in eigenen Prozessen. Bericht:
-`build/swift-xxl2js/report.json`. Fehlende .NET-/Swift-Toolchains führen zu einem
-Fehler und werden nicht als erfolgreicher Test übersprungen.
+ausgeführten C#-Original verglichen. Alle acht Index-/Längenfehler werden in
+erzeugten JavaScript-Handlern abgefangen; danach wird dieselbe Instanz weiter
+verwendet. Zusätzliche Fälle prüfen Abschlusspriorität, Fehleridentität,
+Callbacks, Zugriffsmethoden und Iteratoren gegen JavaScript. Native
+Swift-Handler sowie 13 absichtlich ungefangene Fehler in separaten Prozessen
+werden ebenfalls geprüft. Die Handler-Fixtures gehören zum nachgelagerten
+µJS2XXL-Test; dies erweitert nicht den C#-Eingabevertrag von µXXL2JS.
+Bericht: `build/swift-xxl2js/report.json`. Fehlende .NET-/Swift-Toolchains
+führen zu einem Fehler und werden nicht als erfolgreicher Test übersprungen.
 
 Werte werden intern weiterhin in der Swift-Enum `MuScalar` geführt. Strings
 bestehen aus `[UInt16]`; mutable Collections verweisen auf eine gemeinsame
