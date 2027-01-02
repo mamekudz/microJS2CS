@@ -98,7 +98,7 @@ Das Paketformat einzelner `.mux`-Dateien bleibt unverändert.
 
 ## Schlüsselbereitstellung
 
-- `public-anonymous` erzeugt einen neuen öffentlichen Auslieferungsschlüssel
+- `public-anonymous` erzeugt ohne Vorgänger einen neuen öffentlichen Auslieferungsschlüssel
   im Manifest. Dies erschwert das direkte Übernehmen einzelner Dateien. Jeder
   Besucher kann die Inhalte zur Laufzeit verwenden. Private Schlüssel werden
   in diesem Modus als Eingabe abgelehnt.
@@ -158,3 +158,97 @@ Pakete. Beschädigte Pakete werden niemals als Klartext nachgeladen.
 Die lokalen Prüfungen laufen mit `npm test`, `npm run verify:site-browser`
 und `npm run verify:package-browser`. Der Browsertest verwendet eine lokale
 Testfreigabe und ein temporäres Chrome-Profil.
+
+## Downloads begrenzen und wiederholen
+
+Der Worker führt standardmäßig höchstens drei Paketabrufe gleichzeitig aus.
+`concurrency` erlaubt 1 bis 16. Die Grenze gilt pro Handler bis zum Ende
+der Prüfung und Dekompression. Meldet der Browser Datensparmodus oder
+höchstens 2 GB Gerätespeicher, verarbeitet der Worker einen Abruf zur Zeit. Bei Netzfehlern und HTTP 408, 429, 500, 502,
+503 oder 504 folgen standardmäßig zwei weitere Versuche. `retries` erlaubt
+0 bis 5. `retryDelayMs` legt die erste Pause fest (standardmäßig 150 ms,
+Verdopplung bis 5000 ms). Fehler bei der Authentifizierung einer neu
+geladenen Datei führen zum Abbruch. Ein defekter Cacheeintrag wird verworfen.
+
+`persistentBytes` erlaubt einen zusätzlichen Cache für verschlüsselte
+Pakete in CacheStorage. Standardwert ist 0. Das Budget zählt Paketbytes
+je Projekt und Basisadresse. Browser-Metadaten und Arbeitsspeicher kommen
+hinzu. Der Worker entfernt bei Bedarf ältere Einträge. Der Cache enthält
+weder Schlüssel noch Klartext. Bei gesperrtem Speicher lädt der Worker
+direkt vom Server. Bei `external` gilt die Schlüsselfreigabe auch bei
+Cachetreffern. Ein Manifestabruf und eine gültige Sitzung können weiterhin
+erforderlich sein. Das ist keine Offline-Zusage.
+
+## Folgeversion erstellen
+
+```js
+import { PackageSite } from "gulp-mu-js2xxl/site";
+
+const common = {
+    project: "demo", access: "public-anonymous", concurrency: 2,
+    persistentBytes: 8 * 1024 * 1024, preload: ["core.wasm"],
+    files: [
+        { name: "index.html", path: "dist/index.html" },
+        { name: "core.wasm", path: "dist/core.wasm" }
+    ]
+};
+const first = await PackageSite({ ...common, outputDir: "out-a", version: "a" });
+const next = await PackageSite({
+    ...common, outputDir: "out-b", version: "b",
+    previous: { outputDir: "out-a", manifestSha256: first.manifestSha256 }
+});
+console.log(next.reusedChunks, next.cipherBytes - next.reusedBytes, next.elapsedMs);
+```
+
+Der zweite Ausgabeordner ist vollständig. Der Paketierer prüft das alte
+Manifest gegen den Digest aus dem vertrauenswürdigen Buildbericht und
+vergleicht authentifizierte Inhalte. Unveränderte Abschnitte behalten ihre
+Paketadresse. Das spart Übertragung bei Cachetreffern, kostet beim Bauen
+aber zusätzliche Lesevorgänge. `reusedBytes` zählt verschlüsselte Bytes.
+`storedBytes` und `plainBytes` zeigen die Größe nach und vor der Kompression.
+
+Manifest-Schema 3 bindet wiederverwendete Abschnitte über `sourceRelease`
+an den ursprünglichen Verschlüsselungskontext. Die aktuelle Ausgabe bleibt
+durch ihren eigenen Manifest-Hash festgelegt. Bei geändertem Dateiumfang
+werden alle Abschnitte der Datei neu erzeugt. Öffentliche Folgebuilds mit
+`previous` übernehmen den öffentlichen Schlüssel. Für eine Schlüsselrotation
+`previous` weglassen. Ältere Worker verstehen Schema 3 nicht.
+
+## Vorladen und offene Tabs
+
+`preload` ist eine geordnete Auswahl von Startdateien. Dafür sind index.html
+und ein ausreichendes RAM- oder CacheStorage-Budget erforderlich. Bei
+gemeldetem Datensparmodus entfällt das Vorladen. Für eigene Startseiten
+nach RegisterSite und vor der Navigation kann die Anwendung stattdessen
+PreloadSite aufrufen. Der Aufruf liest die Daten abschnittsweise.
+
+```js
+import { PreloadSite, RegisterSite } from "gulp-mu-js2xxl/service-worker";
+const url = await RegisterSite(baseURL, report.release);
+const stats = await PreloadSite(url, ["core.wasm"], {
+    concurrency: 1,
+    onProgress: ({ name, loaded, total }) => console.log(name, loaded, total)
+});
+console.log(stats.bytes, stats.elapsedMs, stats.skipped);
+```
+
+Im eigenen Worker erhält `onProgress` pro verarbeitetem Abschnitt Quelle,
+Größen, Wiederholungen und Dauer einschließlich Wartezeit. RAM-Treffer
+lösen keinen Download aus. `transferred` zählt die empfangenen Paketbytes
+des erfolgreichen Abrufs ohne HTTP-Header und ohne Transportkompression.
+
+```js
+import { WatchSiteUpdates } from "gulp-mu-js2xxl/service-worker";
+const stop = WatchSiteUpdates(location.href, ({ restart }) => {
+    restartButton.onclick = async () => {
+        await saveState();
+        location.replace(restart);
+    };
+    restartButton.hidden = false;
+});
+```
+
+Die Anwendung stellt restartButton und saveState bereit. Bei einer neuen
+Worker-Version bleiben Anfrageparameter und Fragment beim Neustart erhalten.
+Der alte Tab erhält für alte Ressourcen HTTP 409. Deshalb am sicheren
+Speicherpunkt neu starten. `stop()` entfernt die Beobachtung.

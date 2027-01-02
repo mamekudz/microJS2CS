@@ -125,10 +125,45 @@ Property-Deskriptoren und Prototypketten sind noch nicht Teil des Vertrags.
 Klassen, Vererbung, Prototypen, Getter/Setter, Closures, Callback-Methoden
 wie map/filter/sort und freie Funktionsaufrufe,
 Rekursion, async, Destrukturierung, Parameterdefaults, native Varianten und
-try/catch/throw werden nicht unterstützt. Entsprechende Syntax wird mit
+try/catch/finally werden nicht unterstützt. Entsprechende Syntax wird mit
 `SWIFT_*`-Diagnosen oder der gemeinsamen Eingabevalidierung abgewiesen. Es gibt
 keinen automatischen Rückfall auf Rust oder JavaScript. Auch die
 Dateiverschlüsselungs-APIs werden nicht nach Swift portiert.
+
+### Nicht abgefangene Fehler
+
+`throw` beendet den Swift-Prozess entsprechend dem vorhandenen Vertrag für
+Laufzeitfehler. Es ist **kein abfangbarer Swift-Fehler**; die öffentliche ABI bleibt
+ohne `throws`. Der Ausdruck wird einmal ausgewertet. Direkt geworfene
+`Error`, `RangeError`, `TypeError`, `ReferenceError`, `SyntaxError`, `URIError`
+und `EvalError` werden mit Fehlername und Meldung ausgegeben, jeweils als
+Konstruktor oder Funktionsaufruf mit keinem oder einem Argument. Zusätzliche
+Optionen wie `cause`, Spread-Argumente und separat konstruierte Error-Objekte
+gehören nicht zu diesem begrenzten Vertrag. Gleichnamige lokale Bindungen oder
+eigene Klassen werden nicht als eingebaute Fehlerkonstruktoren behandelt.
+
+```javascript
+const source = 'function(/*#int*/index)/*#int*/{if(index<0)throw new RangeError("negative index");return index;}';
+const swift = ConvertMethodSource('CheckIndex', source, { target: 'swift' });
+// Die Fehlerverzweigung enthält:
+// MuScalar.throwError("RangeError", MuScalar.text([110,101,103,97,116,105,118,101,32,105,110,100,101,120]))
+```
+
+Bereits unterstützte Wertausdrücke können ebenfalls geworfen werden und erscheinen
+als `Uncaught JavaScript throw: ...`. Die Konvertierung nach Swift-String dient
+hier nur der Fehleranzeige; einzelne UTF-16-Surrogate können darin ersetzt werden.
+`throw` gilt in Verzweigungen, Switch-Zweigen und Closures als beendende Anweisung.
+Nachfolgende Anweisungen werden im Fehlerfall nicht ausgeführt.
+
+`npm run verify:swift-xxl2js -- ../microXXL2JS/src/index.mjs` prüft die vollständige
+`SampleBuffer`-Klasse aus dem lokal gebauten Schwesterprojekt. Beide Ausgabewege
+(TypeScript über typbewahrende JS-Normalisierung sowie annotiertes JavaScript)
+werden nach Swift übersetzt, kompiliert und ausgeführt. Werte, Array-Referenzen,
+Getter/Setter und Konstruktorzustand werden mit JavaScript und dem unter .NET
+ausgeführten C#-Original verglichen. Acht Index-/Längenfehler und zusätzliche
+`throw`-Fälle laufen jeweils in eigenen Prozessen. Bericht:
+`build/swift-xxl2js/report.json`. Fehlende .NET-/Swift-Toolchains führen zu einem
+Fehler und werden nicht als erfolgreicher Test übersprungen.
 
 Werte werden intern weiterhin in der Swift-Enum `MuScalar` geführt. Strings
 bestehen aus `[UInt16]`; mutable Collections verweisen auf eine gemeinsame

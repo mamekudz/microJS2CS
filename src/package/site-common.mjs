@@ -26,3 +26,10 @@ export function chunkMetadata(entry, index, part) {
     const {release} = entry.metadata;
     return {...entry.metadata, release:[release,index,entry.bytes,part.bytes,part.encoding].join(':')};
 }
+
+export function sourceMetadata(entry,index,part,flat,sourceRelease,access) {
+    if (!sourceRelease) return flat ? entry.metadata : chunkMetadata(entry,index,part);
+    const metadata={...entry.metadata,release:sourceRelease};
+    if (access==='public-anonymous') metadata.keyId='public-'+sourceRelease;
+    return flat ? metadata : chunkMetadata({...entry,metadata},index,part);
+}

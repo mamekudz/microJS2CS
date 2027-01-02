@@ -304,6 +304,35 @@ public-anonymous에서는 키가 공개됩니다. 접근을 제어하려면 exte
 
 자세한 내용은 [패키징 API 및 파일 형식 계약](https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/encrypted-packages.de-DE.md)에서 확인할 수 있습니다.
 
+### µXXL2JS로 C#에서 WASM까지
+
+자매 프로젝트 [µXXL2JS](https://github.com/mamekudz/microJS2XXL/blob/main/dev/verify-xxl2js.mjs) (gulp-mu-xxl2js)는 지원되는 C# 함수에서 편집용 TypeScript와 µJS2XXL용 주석이 있는 JavaScript를 생성합니다. 같은 계산을 브라우저와 다른 언어에서 재사용할 수 있습니다. TypeScript에서는 모두 number로 표시되는 int와 uint도 주석으로 구분합니다.
+
+```csharp
+public static class Demo {
+    public static double Twice(double value) => value * 2.0;
+}
+```
+
+아직 공개되지 않은 microXXL2JS를 microJS2XXL과 같은 상위 폴더에 두고 .NET 8로 빌드합니다. microJS2XXL에서 다음 테스트를 실행합니다.
+
+```sh
+npm run verify:xxl2js
+```
+
+테스트는 스칼라 형식 다섯 가지를 확인하고 JavaScript와 WASM에서 Twice를 실행합니다. 두 경우 모두 3.5를 입력하면 7을 반환합니다. C# 지원 범위가 제한되므로 추가 함수는 대상별로 검증하세요.
+
+### 다운로드와 업데이트 제어
+
+이 PackageSite 설정은 동시 요청을 두 개로 제한하고 암호화된 데이터를 최대 8 MB까지 캐시합니다. 브라우저가 데이터 절약 모드를 알리지 않으면 시작할 때 core.wasm을 미리 로드합니다.
+
+```js
+concurrency: 2, retries: 2, persistentBytes: 8 * 1024 * 1024,
+preload: ["core.wasm"],
+```
+
+PreloadSite는 onProgress로 진행 상황을 알립니다. WatchSiteUpdates가 버전 변경을 알리면 재시작 전에 상태를 저장할 수 있습니다. previous에 검증된 매니페스트 해시를 전달하면 변경되지 않은 청크를 재사용할 수 있습니다.
+
 ### 문서화 및 개발
 
 - [한국어 설명서 (PDF)](https://github.com/mamekudz/microJS2XXL/blob/main/docs/microJS2XXL-ko.pdf)

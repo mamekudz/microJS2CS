@@ -304,6 +304,35 @@ await PackageSite({
 
 详情请参见【打包API及文件格式协议】(https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/encrypted-packages.de-DE.md)。
 
+### 使用 µXXL2JS 从 C# 转到 WASM
+
+姊妹项目 [µXXL2JS](https://github.com/mamekudz/microJS2XXL/blob/main/dev/verify-xxl2js.mjs) (gulp-mu-xxl2js) 可将支持的 C# 函数转换为便于编辑的 TypeScript 和供 µJS2XXL 使用的带注释 JavaScript。同一计算逻辑可在浏览器和其他语言中复用。虽然 int 和 uint 在 TypeScript 中都表示为 number，注释仍能区分它们。
+
+```csharp
+public static class Demo {
+    public static double Twice(double value) => value * 2.0;
+}
+```
+
+将尚未发布的 microXXL2JS 放在与 microJS2XXL 同级的目录中，用 .NET 8 构建。在 microJS2XXL 中运行以下测试。
+
+```sh
+npm run verify:xxl2js
+```
+
+测试验证五种标量类型，并在 JavaScript 和 WASM 中运行 Twice。输入 3.5 时，两者均返回 7。C# 支持范围有限，请在目标平台上验证每个新增函数。
+
+### 管理下载和更新
+
+以下 PackageSite 配置将并发请求限制为两个，最多缓存 8 MB 的加密数据。除非浏览器报告已启用流量节省模式，否则启动时会预加载 core.wasm。
+
+```js
+concurrency: 2, retries: 2, persistentBytes: 8 * 1024 * 1024,
+preload: ["core.wasm"],
+```
+
+PreloadSite 通过 onProgress 报告进度。WatchSiteUpdates 会通知版本变化，应用可在重启前保存状态。通过 previous 传入已验证的清单哈希，即可复用未变更的分块。
+
 ### 文档和开发
 
 - [简体中文手册 (PDF)](https://github.com/mamekudz/microJS2XXL/blob/main/docs/microJS2XXL-zh.pdf)

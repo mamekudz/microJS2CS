@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { gzipSync } from 'node:zlib';
 import { createHash, randomBytes } from 'node:crypto';
 import { PackageSite } from 'gulp-mu-js2xxl/site';
-import { CreateSiteHandler } from 'gulp-mu-js2xxl/service-worker';
+import { CreateSiteHandler, PreloadSite } from 'gulp-mu-js2xxl/service-worker';
 import { GenerateKey, EncryptBytes } from 'gulp-mu-js2xxl/node';
 import { LoadBytes } from 'gulp-mu-js2xxl/browser';
 
@@ -241,4 +241,161 @@ test('Schema 1 remains readable for uncompressed small files',async t=>{
     const {manifest,handler,request}=await fixture(t,{compression:'none'});
     assert.equal(manifest.schema,1);
     assert.equal(await (await handler()(request('index.html'))).text(),'private page');
+});
+
+test('Transient failures retry within budget, permanent failures never retry',async t=>{
+    const f=await fixture(t,{retryDelayMs:0});
+    const events=[];
+    let attempts=0;
+    const handler=f.handler({onProgress:e=>events.push(e),fetch:url=>{
+        if(url.pathname.endsWith('.mux')){
+            attempts++;
+            if(attempts===1)throw new TypeError('network');
+            if(attempts===2)return new Response(null,{status:503});
+        }
+        return f.fetch(url);
+    }});
+    assert.equal(await (await handler(f.request('index.html'))).text(),'private page');
+    assert.equal(events[0].retries,2);
+    assert.ok(events[0].transferred>events[0].bytes);
+    for(const [status,count] of [[404,1],[403,1],[503,3],[429,3]]){
+        let n=0;
+        const fail=f.handler({fetch:()=>{n++;return new Response(null,{status});}});
+        assert.equal((await fail(f.request('index.html'))).status,502);
+        assert.equal(n,count);
+    }
+    for(const option of [{concurrency:0},{retries:-1},{retryDelayMs:5001},{persistentBytes:-1},{preload:['missing']}])
+        await assert.rejects(PackageSite({...f.config,...option}));
+});
+
+test('Concurrency covers body streaming and recovers after a dropped body',async t=>{
+    const f=await fixture(t,{concurrency:2,retryDelayMs:0});
+    let active=0,peak=0,dropped=false;
+    const handler=f.handler({fetch:async url=>{
+        const res=await f.fetch(url);
+        if(!url.pathname.endsWith('.mux'))return res;
+        peak=Math.max(peak,++active);
+        return new Response(new ReadableStream({async start(c){
+            await new Promise(resolve=>setTimeout(resolve,10));
+            active--;
+            if(!dropped){dropped=true;c.error(new TypeError('disconnect'));return;}
+            c.enqueue(new Uint8Array(await res.arrayBuffer()));c.close();
+        }}));
+    }});
+    await Promise.all(Object.keys(f.manifest.files).map(async name=>{
+        assert.equal((await handler(f.request(name))).status,200);
+    }));
+    assert.equal(peak,2);assert.equal(active,0);assert.ok(dropped);
+});
+
+function cacheFixture(t){
+    const map=new Map();
+    const cache={keys:async()=>Array.from(map.keys(),url=>new Request(url)),
+        match:async key=>map.get(key.url??key)?.clone(),delete:async key=>map.delete(key.url??key),
+        put:async (key,res)=>map.set(key,res.clone())};
+    const original=Object.getOwnPropertyDescriptor(globalThis,'caches');
+    Object.defineProperty(globalThis,'caches',{configurable:true,value:{open:async()=>cache}});
+    t.after(()=>{if(original)Object.defineProperty(globalThis,'caches',original);else delete globalThis.caches;});
+    return map;
+}
+
+test('Persistent cache stores ciphertext only and always requires external authorization',async t=>{
+    const map=cacheFixture(t);
+    const key=GenerateKey();
+    const f=await fixture(t,{access:'external',key,keyId:'session',persistentBytes:512});
+    let authorized=true,calls=0;
+    const events=[];
+    const opts={resolveKey:()=>{calls++;return authorized?key:undefined;},onProgress:e=>events.push(e)};
+    const load=()=>f.handler(opts)(f.request('index.html'));
+    assert.equal(await (await load()).text(),'private page');
+    const [url,res]=map.entries().next().value;
+    assert.equal(hash(Buffer.from(await res.arrayBuffer())),f.manifest.files['index.html'].sha256);
+    authorized=false;
+    assert.equal((await load()).status,403);
+    authorized=true;
+    map.set(url,new Response('damaged'));
+    assert.equal(await (await load()).text(),'private page');
+    assert.equal(await (await load()).text(),'private page');
+    assert.equal(calls,4);
+    assert.deepEqual(events.map(e=>e.source),['network','network','persistent']);
+    assert.equal(events[2].transferred,0);
+    for(const name of Object.keys(f.manifest.files))await f.handler(opts)(f.request(name));
+    assert.ok([...map.values()].reduce((s,r)=>s+Number(r.headers.get('Content-Length')),0)<=512);
+    assert.ok(map.size<4);
+});
+
+test('Incremental public and external releases reuse only authenticated unchanged parts',async t=>{
+    for(const auth of [{access:'public-anonymous'},{access:'external',keyId:'same',key:GenerateKey()}]){
+        const bytes=Buffer.alloc(2*block,11);
+        const f=await fixture(t,{...auth,chunkBytes:block,files:[
+            {name:'index.html',bytes:Buffer.from('first')},{name:'payload.bin',bytes}
+        ]});
+        bytes[block]=13;
+        const previous={outputDir:f.outputDir,manifestSha256:f.report.manifestSha256};
+        await assert.rejects(PackageSite({...f.config,previous:{...previous,manifestSha256:'0'.repeat(64)}}),
+            {code:'INVALID_PREVIOUS_SITE'});
+        let last=previous;
+        for(const n of [2,3]){
+            const outputDir=f.outputDir+n;
+            const report=await PackageSite({...f.config,version:String(n),previous:last,outputDir});
+            assert.equal(report.reusedChunks,n===2?2:3);
+            assert.ok(report.reusedBytes>0);
+            const manifest=JSON.parse(await readFile(join(outputDir,'manifest.json')));
+            assert.equal(manifest.schema,3);
+            assert.equal(manifest.files['payload.bin'].chunks[0].file,f.manifest.files['payload.bin'].chunks[0].file);
+            assert.notEqual(manifest.files['payload.bin'].chunks[1].file,f.manifest.files['payload.bin'].chunks[1].file);
+            const handler=CreateSiteHandler({...report,baseURL,resolveKey:()=>auth.key,
+                fetch:async url=>new Response(await readFile(join(outputDir,url.pathname.slice('/edition/'.length))))});
+            const request=name=>new Request(baseURL+'game/'+report.release+'/'+name);
+            assert.equal(await (await handler(request('index.html'))).text(),'first');
+            assert.deepEqual(Buffer.from(await (await handler(request('payload.bin'))).arrayBuffer()),bytes);
+            assert.equal((await handler(f.request('index.html'))).status,409);
+            last={outputDir,manifestSha256:report.manifestSha256};
+        }
+        await writeFile(join(f.outputDir,f.manifest.files['index.html'].file),'bad');
+        await assert.rejects(PackageSite({...f.config,previous,outputDir:f.outputDir+'bad'}),{code:'INVALID_PREVIOUS_SITE'});
+    }
+});
+
+test('Data saver skips speculative work and caps worker concurrency',async t=>{
+    const f=await fixture(t,{concurrency:4});
+    const descriptor=Object.getOwnPropertyDescriptor(globalThis,'navigator');
+    Object.defineProperty(globalThis,'navigator',{configurable:true,value:{connection:{saveData:true}}});
+    t.after(()=>{if(descriptor)Object.defineProperty(globalThis,'navigator',descriptor);else delete globalThis.navigator;});
+    const index=f.request('index.html').url;
+    const result=await PreloadSite(index,['core.wasm']);
+    assert.ok(result.skipped);
+    assert.equal(result.bytes,0);
+    const handler=f.handler({fetch:async url=>{
+        active++;
+        peak=Math.max(peak,active);
+        await new Promise(resolve=>setTimeout(resolve,5));
+        active--;
+        return f.fetch(url);
+    }});
+    let active=0,peak=0;
+    const responses=await Promise.all(Object.keys(f.manifest.files).map(name=>handler(f.request(name))));
+    assert.ok(responses.every(r=>r.status===200));
+    assert.equal(peak,1);
+    await assert.rejects(PreloadSite(index,['../x']),{code:'INVALID_SITE_PATH'});
+    await assert.rejects(PreloadSite(index,[],{signal:AbortSignal.abort()}),{name:'AbortError'});
+});
+
+test('Persistent cache survives a release change without leaking old content',async t=>{
+    cacheFixture(t);
+    const f=await fixture(t,{persistentBytes:8192});
+    const first=f.handler();
+    for(const name of ['index.html','core.wasm'])await first(f.request(name));
+    const outputDir=f.outputDir+'-v2';
+    const report=await PackageSite({...f.config,outputDir,files:[
+        {name:'index.html',bytes:Buffer.from('updated')},f.config.files[1]
+    ],previous:{outputDir:f.outputDir,manifestSha256:f.report.manifestSha256}});
+    const events=[];
+    const next=CreateSiteHandler({...report,baseURL,onProgress:e=>events.push(e),
+        fetch:async url=>new Response(await readFile(join(outputDir,url.pathname.slice('/edition/'.length))))});
+    const load=name=>next(new Request(baseURL+'game/'+report.release+'/'+name));
+    assert.equal(await (await load('index.html')).text(),'updated');
+    assert.equal((await load('core.wasm')).status,200);
+    assert.deepEqual(events.map(e=>e.source),['network','persistent']);
+    assert.equal((await next(f.request('core.wasm'))).status,409);
 });

@@ -304,6 +304,35 @@ await PackageSite({
 
 Подробности можно найти в [Соглашении об упаковке API и формате файла] (https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/encrypted-packages.de-DE.md).
 
+### Из C# в WASM с µXXL2JS
+
+Родственный проект [µXXL2JS](https://github.com/mamekudz/microJS2XXL/blob/main/dev/verify-xxl2js.mjs) (gulp-mu-xxl2js) преобразует поддерживаемые функции C# в редактируемый TypeScript и JavaScript с аннотациями для µJS2XXL. Один расчёт можно использовать в браузере и на других языках. Аннотации различают int и uint, хотя в TypeScript оба имеют тип number.
+
+```csharp
+public static class Demo {
+    public static double Twice(double value) => value * 2.0;
+}
+```
+
+Поместите пока не опубликованный проект microXXL2JS рядом с microJS2XXL и соберите его с помощью .NET 8. Запустите проверку из microJS2XXL.
+
+```sh
+npm run verify:xxl2js
+```
+
+Тест проверяет пять скалярных типов и выполняет Twice в JavaScript и WASM. Оба варианта возвращают 7 для 3,5. Поддержка C# ограничена. Проверяйте каждую новую функцию на целевой платформе.
+
+### Управление загрузками и обновлениями
+
+Эти параметры PackageSite ограничивают число одновременных запросов двумя и позволяют хранить в кеше до 8 МБ зашифрованных данных. При запуске core.wasm загружается заранее, если браузер не сообщает об экономии трафика.
+
+```js
+concurrency: 2, retries: 2, persistentBytes: 8 * 1024 * 1024,
+preload: ["core.wasm"],
+```
+
+PreloadSite передаёт ход загрузки через onProgress. WatchSiteUpdates сообщает о смене версии, чтобы приложение успело сохранить состояние перед перезапуском. Передайте previous с проверенным хешем манифеста для повторного использования неизменённых блоков.
+
 ### Документация и разработка
 
 - [Руководство на русском (PDF)](https://github.com/mamekudz/microJS2XXL/blob/main/docs/microJS2XXL-ru.pdf)

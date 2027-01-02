@@ -4,6 +4,17 @@ import Foundation
 public enum MuScalar {
     case number(Double), boolean(Bool), text([UInt16]), reference(MuStore), iterator(MuIterator), null, undefined, hole
 
+    // This bounded backend has no catch/finally or throwing ABI. An explicit,
+    // uncaught JS throw terminates just like the existing runtime contract checks.
+    public static func throwError(_ name: String, _ message: MuScalar = .undefined) -> Never {
+        let units: [UInt16]
+        if case .undefined = message { units = [] } else { units = message.propertyKey().units }
+        fatalError(name + (units.isEmpty ? "" : ": " + String(decoding: units, as: UTF16.self)))
+    }
+    public static func throwValue(_ value: MuScalar) -> Never {
+        fatalError("Uncaught JavaScript throw: " + String(decoding: value.propertyKey().units, as: UTF16.self))
+    }
+
     public var number: Double {
         switch self {
         case .number(let n): return n

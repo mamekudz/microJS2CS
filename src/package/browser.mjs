@@ -16,35 +16,7 @@ export async function LoadBytes(_source, { policy = "encrypted", key, resolveKey
     if (source instanceof Response) {
         if (!source.ok) throw new PackageError("HTTP_ERROR");
         declaredEncrypted = source.headers.get("content-type")?.split(";")[0].trim().toLowerCase() === PACKAGE_MIME_TYPE;
-        const size = source.headers.get("content-length");
-        // Fetch exposes decoded bytes, but Content-Length describes the encoded
-        // representation. Only identity responses permit an early size comparison.
-        const encoding = source.headers.get("content-encoding");
-        const identity = !encoding || encoding.split(",").every(value => value.trim().toLowerCase() === "identity");
-        if (size !== null && (!/^\d+$/.test(size) || (identity && Number(size) > packageLimit))) {
-            await source.body?.cancel(); throw new PackageError("SIZE_LIMIT");
-        }
-        const reader = source.body?.getReader();
-        const chunks = []; let length = 0;
-        const abort = () => { void reader?.cancel().catch(() => {}); };
-        signal?.addEventListener("abort", abort, { once: true });
-        try {
-            while (reader) {
-                signal?.throwIfAborted();
-                const { done, value } = await reader.read();
-                signal?.throwIfAborted();
-                if (done) break;
-                length += value.length;
-                if (length > packageLimit) { await reader.cancel(); throw new PackageError("SIZE_LIMIT"); }
-                chunks.push(value);
-            }
-        } catch (error) {
-            await reader?.cancel().catch(() => {});
-            throw error;
-        } finally { signal?.removeEventListener("abort", abort); reader?.releaseLock(); }
-        bytes = new Uint8Array(length);
-        let offset = 0;
-        for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+        bytes = await ReadResponseBytes(source,packageLimit,signal);
     } else if (source instanceof Blob) {
         if (source.size > packageLimit) throw new PackageError("SIZE_LIMIT");
         declaredEncrypted = source.type.split(";")[0].trim().toLowerCase() === PACKAGE_MIME_TYPE;
@@ -74,4 +46,38 @@ export async function LoadBytes(_source, { policy = "encrypted", key, resolveKey
     const result = await DecryptBytes(bytes, { key: resolved, expected, maxBytes });
     if (signal?.aborted) { result.bytes.fill(0); signal.throwIfAborted(); }
     return result;
+}
+
+export async function ReadResponseBytes(source,packageLimit,signal) {
+    if (!Number.isSafeInteger(packageLimit) || packageLimit<0) throw new PackageError("INVALID_LIMIT");
+    const size = source.headers.get("content-length");
+    // Fetch exposes decoded bytes, but Content-Length describes the encoded
+    // representation. Only identity responses permit an early size comparison.
+    const encoding = source.headers.get("content-encoding");
+    const identity = !encoding || encoding.split(",").every(value => value.trim().toLowerCase() === "identity");
+    if (size !== null && (!/^\d+$/.test(size) || (identity && Number(size) > packageLimit))) {
+        await source.body?.cancel(); throw new PackageError("SIZE_LIMIT");
+    }
+    const reader = source.body?.getReader();
+    const chunks = []; let length = 0;
+    const abort = () => { void reader?.cancel().catch(() => {}); };
+    signal?.addEventListener("abort", abort, { once: true });
+    try {
+        while (reader) {
+            signal?.throwIfAborted();
+            const { done, value } = await reader.read();
+            signal?.throwIfAborted();
+            if (done) break;
+            length += value.length;
+            if (length > packageLimit) { await reader.cancel(); throw new PackageError("SIZE_LIMIT"); }
+            chunks.push(value);
+        }
+    } catch (error) {
+        await reader?.cancel().catch(() => {});
+        throw error;
+    } finally { signal?.removeEventListener("abort", abort); reader?.releaseLock(); }
+    const bytes = new Uint8Array(length);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+    return bytes;
 }

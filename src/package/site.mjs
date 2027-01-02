@@ -1,10 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, open, writeFile, copyFile, rm } from 'node:fs/promises';
+import { mkdir, readFile, open, writeFile, copyFile, rm } from 'node:fs/promises';
 import { gzip, gunzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import { join, extname, resolve } from 'node:path';
 import { ByteLimit, ByteView, GenerateKey, EncryptBytes, DecryptBytes } from './index.mjs';
-import { checkChunkBytes, chunkMetadata, checkName, checkConfig, requireSite } from './site-common.mjs';
+import { checkChunkBytes, sourceMetadata, checkName, checkConfig, requireSite } from './site-common.mjs';
+
+import { deliveryOptions } from './delivery.mjs';
 
 const mime = {
     html:'text/html; charset=utf-8', js:'text/javascript', mjs:'text/javascript', css:'text/css',
@@ -17,6 +19,39 @@ const hash = data => createHash('sha256').update(data).digest('hex');
 
 const compress = promisify(gzip);
 const unpack = promisify(gunzip);
+
+// The previous digest is a trusted build input, never inferred from the directory.
+async function previousBuild(previous,project,access) {
+    if (!previous) return;
+    const root=resolve(previous.outputDir);
+    const raw=await readFile(join(root,'manifest.json'));
+    requireSite(raw.length<=8*1024*1024 && hash(raw)===previous.manifestSha256,'INVALID_PREVIOUS_SITE');
+    const manifest=JSON.parse(raw);
+    requireSite(manifest.project===project && manifest.access===access &&
+        [1,2,3].includes(manifest.schema),'INVALID_PREVIOUS_SITE');
+    return {root,manifest};
+}
+
+async function reuseChunk(previous,key,record,index,part,flat,stored) {
+    if (!previous) return;
+    const {manifest,root}=previous;
+    const {packageId,contentType,keyId}=record.metadata;
+    if (!Object.hasOwn(manifest.files,packageId)) return;
+    const old=manifest.files[packageId];
+    if (old.bytes!==record.bytes || old.metadata.contentType!==contentType ||
+        (manifest.access==='external' && old.metadata.keyId!==keyId)) return;
+    const prior=flat ? (!old.chunks && old) : old.chunks?.[index];
+    if (!prior || (!flat && (prior.bytes!==part.bytes || prior.encoding!==part.encoding ||
+        prior.storedBytes!==part.storedBytes))) return;
+    requireSite(/^[a-f0-9]{64}$/.test(prior.sha256) && prior.file==='packages/'+prior.sha256+'.mux','INVALID_PREVIOUS_SITE');
+    const encrypted=await readFile(join(root,prior.file));
+    requireSite(hash(encrypted)===prior.sha256,'INVALID_PREVIOUS_SITE');
+    const sourceRelease=prior.sourceRelease ?? manifest.release;
+    const expected=sourceMetadata(record,index,part,flat,sourceRelease,manifest.access);
+    const decoded=await DecryptBytes(encrypted,{key,expected,maxBytes:stored.length});
+    try { if (stored.equals(decoded.bytes)) return {encrypted,sourceRelease}; }
+    finally { decoded.bytes.fill(0); }
+}
 
 // File inputs stay on disk. A short read must never silently truncate a release.
 async function packFile(entry, metadata, key, settings, write, totals) {
@@ -45,8 +80,14 @@ async function packFile(entry, metadata, key, settings, write, totals) {
                 const stored = zipped && zipped.length<length ? zipped : plain;
                 const part = {bytes:length,storedBytes:stored.length,encoding:stored===plain?'identity':'gzip'};
                 const flat = count===1 && stored===plain;
-                const expected = flat ? metadata : chunkMetadata(record,index,part);
-                const encrypted = await EncryptBytes(stored,{key,metadata:expected,maxBytes:chunkBytes});
+                const reuse=await reuseChunk(settings.previous,key,record,index,part,flat,stored);
+                if (reuse) {
+                    (flat ? record : part).sourceRelease=reuse.sourceRelease;
+                    totals.reusedChunks++;
+                    totals.reusedBytes+=reuse.encrypted.length;
+                }
+                const expected=sourceMetadata(record,index,part,flat,reuse?.sourceRelease,settings.access);
+                const encrypted = reuse?.encrypted ?? await EncryptBytes(stored,{key,metadata:expected,maxBytes:chunkBytes});
                 const decoded = await DecryptBytes(encrypted,{key,expected,maxBytes:chunkBytes});
                 let restored;
                 try {
@@ -76,7 +117,8 @@ async function packFile(entry, metadata, key, settings, write, totals) {
 
 // Only caller-selected release inputs. No directory traversal or in-place updates.
 export async function PackageSite({ outputDir, project, version, files, access, key, keyId,
-    maxBytes = 128 * 1024 * 1024, cacheBytes = 0, chunkBytes = 1024 * 1024, compression = 'auto' }) {
+    maxBytes = 128 * 1024 * 1024, cacheBytes = 0, chunkBytes = 1024 * 1024, compression = 'auto', previous, preload = [], ...delivery }) {
+    const start=performance.now();
     requireSite(typeof outputDir === 'string' && outputDir.trim() && Array.isArray(files) && files.length);
     requireSite(typeof project === 'string' && project.trim() && project.length <= 128);
     requireSite(typeof version === 'string' && /^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,120}$/.test(version));
@@ -92,13 +134,18 @@ export async function PackageSite({ outputDir, project, version, files, access, 
         names.add(file.name);
         requireSite((file.path !== undefined) !== (file.bytes !== undefined), 'INVALID_SITE_INPUT');
     }
+    const limits=deliveryOptions(delivery);
+    requireSite(Array.isArray(preload) && preload.every(name=>names.has(name)) &&
+        (!preload.length || (names.has('index.html') && (limits.persistentBytes || cacheBytes))) &&
+        new Set(preload).size===preload.length,'INVALID_PRELOAD');
+    const prior=await previousBuild(previous,project,access);
     const root = resolve(outputDir);
     const release = version + '-' + randomUUID();
     await mkdir(root);
-    const publicKey = access === 'public-anonymous' ? GenerateKey() : undefined;
+    const publicKey = access === 'public-anonymous' ? (prior ? Buffer.from(prior.manifest.key,'base64') : GenerateKey()) : undefined;
     const manifest = { schema:1, project, version, release, access, files:Object.create(null) };
     const write = (name, data) => writeFile(join(root,name),data,{flag:'wx'});
-    const totals = {cipherBytes:0,plainBytes:0,storedBytes:0,chunks:0,compressedChunks:0};
+    const totals = {reusedBytes:0,reusedChunks:0,cipherBytes:0,plainBytes:0,storedBytes:0,chunks:0,compressedChunks:0};
     try {
         if (publicKey) manifest.key = Buffer.from(publicKey).toString('base64');
         await mkdir(join(root,'packages'));
@@ -107,32 +154,37 @@ export async function PackageSite({ outputDir, project, version, files, access, 
             const contentType = entry.contentType ?? mime[extname(name).slice(1).toLowerCase()] ?? 'application/octet-stream';
             requireSite(typeof contentType === 'string' && /^[\x20-\x7e]+$/.test(contentType), 'INVALID_SITE_MIME');
             const metadata = { keyId:keyId ?? 'public-' + release, packageId:name, release, contentType };
-            const record = await packFile(entry,metadata,publicKey ?? key,{maxBytes,chunkBytes,compression},write,totals);
+            const record = await packFile(entry,metadata,publicKey ?? key,{maxBytes,chunkBytes,compression,previous:prior,access},write,totals);
             manifest.files[name] = record;
             if (record.chunks) {
                 manifest.schema = 2;
                 manifest.chunkBytes = chunkBytes;
             }
         }
+        if (totals.reusedChunks) {
+            manifest.schema=3;
+            manifest.chunkBytes=chunkBytes;
+        }
         const json = JSON.stringify(manifest);
         requireSite(Buffer.byteLength(json) <= 8 * 1024 * 1024, 'MANIFEST_SIZE');
-        const config = {project,release,access,manifestSha256:hash(json),maxBytes,cacheBytes};
+        const config = {project,release,access,manifestSha256:hash(json),maxBytes,cacheBytes,...limits};
         checkConfig(config);
         await mkdir(join(root,'vendor'));
-        for (const name of ['index.mjs','browser.mjs','site-common.mjs','service-worker.mjs'])
+        for (const name of ['index.mjs','browser.mjs','site-common.mjs','delivery.mjs','service-worker.mjs'])
             await copyFile(new URL(name,import.meta.url), join(root,'vendor',name));
         const provider = publicKey ? '' : "import {resolveKey} from './key-provider.mjs';\n";
         await write('worker.mjs', provider + "import {InstallSiteWorker} from './vendor/service-worker.mjs';\n" +
             'InstallSiteWorker({...'+JSON.stringify(config)+(publicKey?'':',resolveKey')+'});\n');
         await write('manifest.json',json);
         if (names.has('index.html')) {
-            await write('boot.mjs', "import {RegisterSite} from './vendor/service-worker.mjs';\n" +
+            await write('boot.mjs', "import {RegisterSite,PreloadSite} from './vendor/service-worker.mjs';\n" +
                 "try { const url=await RegisterSite(new URL('./',import.meta.url),"+JSON.stringify(release)+");"+
+                (preload.length ? "await PreloadSite(url,"+JSON.stringify(preload).replaceAll('<','\\u003c')+");" : "")+
                 "url.search=location.search;url.hash=location.hash;location.replace(url); }"+
                 "catch { document.body.textContent='Unable to start this release. Reload to retry.'; }\n");
             await write('index.html','<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loading</title><body><script type="module" src="./boot.mjs?release='+release+'"></script>');
         }
-        return { ...config, version, files:names.size, chunkBytes, ...totals };
+        return { ...config, version, files:names.size, chunkBytes, elapsedMs:performance.now()-start, ...totals };
     } catch (error) {
         // Only this newly created staging tree belongs to us. Never remove an existing destination.
         await rm(root,{recursive:true,force:true});

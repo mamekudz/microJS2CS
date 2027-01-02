@@ -2,6 +2,18 @@
   "releases": [
     {
       "main": 1,
+      "minor": 6,
+      "revision": 0,
+      "date": "2027-01-02 10:18",
+      "beta": false,
+      "info": [
+        "Improve WebAssembly delivery with bounded retries, persistent encrypted caching, incremental releases, preloading and progress reports.<context=\"release info\"/>",
+        "Explain the companion µXXL2JS workflow for TypeScript and annotated JavaScript.<context=\"release info\"/>",
+        "Support uncaught throw statements and standard Error diagnostics in the direct Swift backend, with end-to-end verification of the full µXXL2JS SampleBuffer class and its array bounds checks.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 1,
       "minor": 5,
       "revision": 0,
       "date": "2027-01-02 09:04",

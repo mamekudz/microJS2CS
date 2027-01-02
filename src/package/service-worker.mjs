@@ -1,6 +1,7 @@
 import { LoadBytes, ImportKey } from './browser.mjs';
+import { createDelivery } from './delivery.mjs';
 import { ByteLimit } from './index.mjs';
-import { checkConfig, checkName, checkChunkBytes, chunkMetadata, digestPattern, requireSite } from './site-common.mjs';
+import { checkConfig, checkName, checkChunkBytes, sourceMetadata, digestPattern, requireSite } from './site-common.mjs';
 
 const noStore = { 'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff' };
 const failure = status => new Response(null,{status,headers:noStore});
@@ -10,6 +11,8 @@ function validateFile(entry, manifest, config, name) {
         metadata.packageId===name && metadata.release===config.release &&
         typeof metadata.keyId==='string' && typeof metadata.contentType==='string');
     const validPath = p => typeof p.sha256==='string' && digestPattern.test(p.sha256) &&
+        (p.sourceRelease===undefined || (manifest.schema===3 && typeof p.sourceRelease==='string' &&
+            /^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,199}$/.test(p.sourceRelease))) &&
         p.file==='packages/'+p.sha256+'.mux';
     if (chunks===undefined) {
         requireSite(!Object.hasOwn(entry,'encoding') && !Object.hasOwn(entry,'storedBytes') &&
@@ -17,7 +20,7 @@ function validateFile(entry, manifest, config, name) {
         return;
     }
     const size = manifest.chunkBytes;
-    requireSite(manifest.schema===2 && !Object.hasOwn(entry,'file') && Array.isArray(chunks) &&
+    requireSite(manifest.schema>=2 && !Object.hasOwn(entry,'file') && Array.isArray(chunks) &&
         bytes>0 && chunks.length===Math.ceil(bytes/size));
     for (const [i,part] of chunks.entries()) {
         requireSite(validPath(part) && part.bytes===Math.min(size,bytes-i*size) &&
@@ -52,7 +55,7 @@ async function inflate(bytes,length) {
     } finally { bytes.fill(0); }
 }
 
-async function respond(request, entry, load) {
+async function respond(request, entry, load, access) {
     const type = entry.metadata.contentType;
     const headers = {...noStore,'Content-Type':type,'Accept-Ranges':'bytes'};
     const size = entry.bytes;
@@ -71,14 +74,14 @@ async function respond(request, entry, load) {
     headers['Content-Length'] = String(end-start+1);
     const init = {status:range===null?200:206,headers};
     if (request.method==='HEAD') return new Response(null,init);
-    if (!entry.chunks) return new Response((await load(entry)).subarray(start,end+1),init);
+    if (!entry.chunks) return new Response((await load({...entry,metadata:sourceMetadata(entry,0,entry,true,entry.sourceRelease,access)})).subarray(start,end+1),init);
 
     const chunkSize=entry.chunks[0].bytes;
     let index=Math.floor(start/chunkSize);
     const last=Math.floor(end/chunkSize);
     async function next() {
         const i=index++, part=entry.chunks[i], offset=i*chunkSize;
-        const data=await load({...part,metadata:chunkMetadata(entry,i,part)});
+        const data=await load({...part,metadata:sourceMetadata(entry,i,part,false,part.sourceRelease,access)});
         // Never expose a mutable view of the shared cache to a stream reader.
         return data.slice(Math.max(0,start-offset),Math.min(part.bytes,end+1-offset));
     }
@@ -104,8 +107,8 @@ async function manifestFor(config, base, fetcher) {
     const response = await fetcher(url,{cache:'no-store',redirect:'error'});
     const result = await LoadBytes(response,{policy:'allow-plaintext',expectedSha256:config.manifestSha256,maxBytes:8*1024*1024});
     const manifest = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(result.bytes));
-    if (manifest.schema===2) checkChunkBytes(manifest.chunkBytes);
-    requireSite([1,2].includes(manifest.schema) && manifest.project===config.project && manifest.release===config.release &&
+    if (manifest.schema>=2) checkChunkBytes(manifest.chunkBytes);
+    requireSite([1,2,3].includes(manifest.schema) && manifest.project===config.project && manifest.release===config.release &&
         manifest.access===config.access && manifest.files && typeof manifest.files==='object' && !Array.isArray(manifest.files));
     for (const [name,entry] of Object.entries(manifest.files)) {
         checkName(name);
@@ -119,7 +122,7 @@ async function manifestFor(config, base, fetcher) {
     return {files:manifest.files,publicKey};
 }
 
-// No CacheStorage or persistent plaintext. Only public releases may share decrypted bytes.
+// Persistent storage is limited to authenticated ciphertext. Only public releases may share decrypted bytes.
 export function CreateSiteHandler(input) {
     const config = {maxBytes:128*1024*1024,cacheBytes:0,...input};
     checkConfig(config);
@@ -129,16 +132,18 @@ export function CreateSiteHandler(input) {
     const base = new URL(config.baseURL);
     requireSite(/^https?:$/.test(base.protocol) && base.pathname.endsWith('/') && !base.search && !base.hash);
     const prefix = base.pathname+'game/', current = prefix+config.release+'/';
-    const fetcher = config.fetch ?? ((url,init)=>fetch(url,init));
+    const delivery=createDelivery(config,base);
+    const fetcher=delivery.manifest;
     const pending = new Map(), cache = new Map();
     let loading, retained = 0;
     async function read(entry,key) {
-        const response = await fetcher(new URL(entry.file,base),{redirect:'error'});
-        const result = await LoadBytes(response,{key,policy:'encrypted',expected:entry.metadata,
-            expectedSha256:entry.sha256,maxBytes:entry.storedBytes ?? entry.bytes});
-        requireSite(result.bytes.length===(entry.storedBytes ?? entry.bytes));
-        if (entry.encoding==='gzip') return inflate(result.bytes,entry.bytes);
-        return result.bytes;
+        return delivery.read(entry,async response=>{
+            const result = await LoadBytes(response,{key,policy:'encrypted',expected:entry.metadata,
+                expectedSha256:entry.sha256,maxBytes:entry.storedBytes ?? entry.bytes});
+            requireSite(result.bytes.length===(entry.storedBytes ?? entry.bytes));
+            if (entry.encoding==='gzip') return inflate(result.bytes,entry.bytes);
+            return result.bytes;
+        });
     }
     async function publicBytes(name,entry,key) {
         if (cache.has(name)) {
@@ -196,9 +201,9 @@ export function CreateSiteHandler(input) {
         if (external) {
             const key = await config.resolveKey(entry.metadata.keyId,{project:config.project,release:config.release,packageId:name});
             if (!key) return failure(403);
-            return respond(request,entry,part=>read(part,key));
+            return respond(request,entry,part=>read(part,key),config.access);
         }
-        return respond(request,entry,part=>publicBytes(part.sha256,part,publicKey));
+        return respond(request,entry,part=>publicBytes(part.sha256,part,publicKey),config.access);
     }
     return request=>{
         const url = new URL(request.url);
@@ -239,4 +244,82 @@ export async function RegisterSite(baseURL,release) {
         check();
     });
     return new URL('game/'+release+'/index.html',base);
+}
+
+// Keep the application in control of saving state before navigation.
+export function WatchSiteUpdates(current, notify) {
+    const sw=navigator.serviceWorker;
+    const url=new URL(current,location.href);
+    const match=/^(.*\/)game\/([a-zA-Z0-9._-]+)\//.exec(url.pathname);
+    requireSite(url.origin===location.origin && match && typeof notify==='function','INVALID_SITE');
+    const base=new URL(match[1],url.origin);
+    const worker=new URL('worker.mjs',base);
+    let last=match[2];
+    function check() {
+        if (!sw.controller) return;
+        const script=new URL(sw.controller.scriptURL);
+        const release=script.searchParams.get('release');
+        if (worker.origin!==script.origin || worker.pathname!==script.pathname ||
+            !release || release===last) return;
+        last=release;
+        const restart=new URL(base);
+        restart.search=url.search;
+        restart.hash=url.hash;
+        notify({release,restart});
+    }
+    sw.addEventListener('controllerchange',check);
+    globalThis.addEventListener('pageshow',check);
+    check();
+    return ()=>{
+        sw.removeEventListener('controllerchange',check);
+        globalThis.removeEventListener('pageshow',check);
+    };
+}
+
+// Consume streams incrementally so preloading does not retain whole files.
+export async function PreloadSite(indexURL, names, {signal,onProgress,concurrency=2,respectSaveData=true}={}) {
+    const base=new URL('./',indexURL);
+    requireSite(Array.isArray(names) && Number.isInteger(concurrency) && concurrency>=1 && concurrency<=16,
+        'INVALID_PRELOAD');
+    const files=[...new Set(names)];
+    for (const name of files) checkName(name);
+    const start=performance.now();
+    let next=0,completed=0,bytes=0;
+    const skipped=respectSaveData && !!globalThis.navigator?.connection?.saveData;
+    const controller=new AbortController();
+    const abort=()=>controller.abort(signal.reason);
+    signal?.throwIfAborted();
+    signal?.addEventListener('abort',abort,{once:true});
+    async function consume() {
+        while (next<files.length) {
+            controller.signal.throwIfAborted();
+            const name=files[next++];
+            const url=new URL(name.split('/').map(encodeURIComponent).join('/'),base);
+            const response=await fetch(url,{signal:controller.signal,redirect:'error'});
+            if (response.status!==200) {
+                await response.body?.cancel();
+                requireSite(false,'PRELOAD_FAILED');
+            }
+            const reader=response.body?.getReader();
+            let loaded=0;
+            const total=Number(response.headers.get('Content-Length'));
+            try {
+                while (reader) {
+                    const {value,done}=await reader.read();
+                    if (done) break;
+                    loaded+=value.length;
+                    bytes+=value.length;
+                    onProgress?.({name,loaded,total,completed,files:files.length,bytes});
+                }
+                if (response.headers.has('Content-Length')) requireSite(loaded===total,'PRELOAD_FAILED');
+                completed++;
+                onProgress?.({name,loaded,total,completed,files:files.length,bytes});
+            } finally { reader?.releaseLock(); }
+        }
+    }
+    try {
+        if (!skipped) await Promise.all(Array.from({length:Math.min(concurrency,files.length)},consume));
+        return {completed,bytes,skipped,elapsedMs:performance.now()-start};
+    } catch (error) { controller.abort(); throw error; }
+    finally { signal?.removeEventListener('abort',abort); }
 }

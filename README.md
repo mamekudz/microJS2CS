@@ -6,7 +6,7 @@
 
 [English](#english) · [Deutsch](#deutsch) · [Español](#espa%C3%B1ol) · [Français](#fran%C3%A7ais) · [Русский](#%D1%80%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9) · [日本語](#%E6%97%A5%E6%9C%AC%E8%AA%9E) · [한국어](#%ED%95%9C%EA%B5%AD%EC%96%B4) · [简体中文](#%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87)
 
-`gulp-mu-js2xxl` · 1.5.0 · MIT
+`gulp-mu-js2xxl` · 1.6.0 · MIT
 
 ---
 
@@ -19,7 +19,7 @@
 Requires Node.js 20 or later.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.5.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.6.0
 ```
 
 The former package `gulp-mu-js2cs` was renamed to `gulp-mu-js2xxl`. Update package dependencies and import paths when migrating.
@@ -316,6 +316,35 @@ File encryption is separate from conversion. The `/package`, `/node` and `/brows
 
 See the [packaging API and format](https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/encrypted-packages.de-DE.md).
 
+### From C# to WASM with µXXL2JS
+
+The companion project [µXXL2JS](https://github.com/mamekudz/microJS2XXL/blob/main/dev/verify-xxl2js.mjs) (gulp-mu-xxl2js) turns supported C# functions into editable TypeScript and annotated JavaScript for µJS2XXL. Reuse the same calculation in the browser and in other target languages. The annotations distinguish int and uint even though both appear as number in TypeScript.
+
+```csharp
+public static class Demo {
+    public static double Twice(double value) => value * 2.0;
+}
+```
+
+Place the unpublished microXXL2JS project alongside microJS2XXL and build it with .NET 8. Run this test from microJS2XXL.
+
+```sh
+npm run verify:xxl2js
+```
+
+The test checks five scalar types and runs Twice in JavaScript and WASM. Both return 7 for 3.5. The C# profile is limited. Verify each additional function on its target.
+
+### Controlling downloads and updates
+
+These PackageSite options limit parallel requests to two and cache up to 8 MB of encrypted data. Startup preloads core.wasm unless the browser reports data saver mode.
+
+```js
+concurrency: 2, retries: 2, persistentBytes: 8 * 1024 * 1024,
+preload: ["core.wasm"],
+```
+
+PreloadSite reports progress through onProgress. WatchSiteUpdates signals a release change so the application can save before restarting. Pass previous with the verified manifest digest to reuse unchanged chunks.
+
 ### Documentation and development
 
 - [English manual (PDF)](https://github.com/mamekudz/microJS2XXL/blob/main/docs/microJS2XXL-en.pdf)
@@ -342,7 +371,7 @@ MIT. Copyright © 2026 Meinolf Amekudzi. See [LICENSE](https://github.com/mameku
 Voraussetzung ist Node.js ab Version 20.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.5.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.6.0
 ```
 
 Das frühere Paket `gulp-mu-js2cs` wurde in `gulp-mu-js2xxl` umbenannt. Bei der Migration müssen Paketabhängigkeiten und Importpfade angepasst werden.
@@ -639,6 +668,35 @@ Dateiverschlüsselung und Konvertierung sind getrennte APIs. Die Einstiege `/pac
 
 Details stehen im [Vertrag zur Paketierungs-API und zum Dateiformat](https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/encrypted-packages.de-DE.md).
 
+### Von C# zu WASM mit µXXL2JS
+
+Das Schwesterprojekt [µXXL2JS](https://github.com/mamekudz/microJS2XXL/blob/main/dev/verify-xxl2js.mjs) (gulp-mu-xxl2js) erzeugt aus unterstützten C#-Funktionen TypeScript zum Weiterbearbeiten und annotiertes JavaScript für µJS2XXL. So lässt sich dieselbe Berechnung im Browser und in anderen Zielsprachen nutzen. Die Annotationen unterscheiden etwa int und uint, die in TypeScript beide als number erscheinen.
+
+```csharp
+public static class Demo {
+    public static double Twice(double value) => value * 2.0;
+}
+```
+
+Lege das noch unveröffentlichte Projekt microXXL2JS neben microJS2XXL ab und baue es mit .NET 8. Führe im Verzeichnis microJS2XXL den folgenden Test aus.
+
+```sh
+npm run verify:xxl2js
+```
+
+Der Test prüft fünf skalare Typen und führt Twice über JavaScript und WASM aus. Für 3,5 ergibt sich jeweils 7. Das unterstützte C#-Profil ist begrenzt. Prüfe jede weitere Funktion für ihr Ziel.
+
+### Downloads und Updates steuern
+
+Mit diesen Optionen in PackageSite lassen sich die parallelen Abrufe auf zwei begrenzen und bis zu 8 MB verschlüsselt zwischenspeichern. Der Start lädt core.wasm vor, sofern der Browser keinen Datensparmodus meldet.
+
+```js
+concurrency: 2, retries: 2, persistentBytes: 8 * 1024 * 1024,
+preload: ["core.wasm"],
+```
+
+PreloadSite meldet den Fortschritt über onProgress. WatchSiteUpdates signalisiert den Versionswechsel, damit die Anwendung vor dem Neustart speichern kann. Mit previous und der geprüften Manifest-Prüfsumme können unveränderte Abschnitte erneut verwendet werden.
+
 ### Dokumentation und Entwicklung
 
 - [Deutsches Handbuch (PDF)](https://github.com/mamekudz/microJS2XXL/blob/main/docs/microJS2XXL-de.pdf)
@@ -665,7 +723,7 @@ MIT. Copyright © 2026 Meinolf Amekudzi. Siehe [LICENSE](https://github.com/mame
 El requisito previo es Node.js a partir de la versión 20.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.5.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.6.0
 ```
 
 El paquete anterior `gulp-mu-js2cs` pasó a llamarse `gulp-mu-js2xxl`. Durante la migración, se deben ajustar las dependencias de los paquetes y las rutas de importación.
@@ -962,6 +1020,35 @@ El cifrado y la conversión de archivos son API independientes. Las entradas `/p
 
 Los detalles se pueden encontrar en el [Acuerdo de empaquetado API y formato de archivo](https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/encrypted-packages.de-DE.md).
 
+### De C# a WASM con µXXL2JS
+
+El proyecto hermano [µXXL2JS](https://github.com/mamekudz/microJS2XXL/blob/main/dev/verify-xxl2js.mjs) (gulp-mu-xxl2js) convierte funciones C# compatibles en TypeScript editable y JavaScript anotado para µJS2XXL. Así puedes reutilizar un cálculo en el navegador y en otros lenguajes. Las anotaciones distinguen int de uint, aunque ambos se representen como number en TypeScript.
+
+```csharp
+public static class Demo {
+    public static double Twice(double value) => value * 2.0;
+}
+```
+
+Coloca el proyecto aún inédito microXXL2JS junto a microJS2XXL y compílalo con .NET 8. Ejecuta esta prueba desde microJS2XXL.
+
+```sh
+npm run verify:xxl2js
+```
+
+La prueba comprueba cinco tipos escalares y ejecuta Twice en JavaScript y WASM. Ambos devuelven 7 para 3,5. El perfil de C# es limitado. Comprueba cada función adicional en su destino.
+
+### Control de descargas y actualizaciones
+
+Estas opciones de PackageSite limitan las solicitudes paralelas a dos y almacenan hasta 8 MB de datos cifrados en caché. Se precarga core.wasm salvo que el navegador indique ahorro de datos.
+
+```js
+concurrency: 2, retries: 2, persistentBytes: 8 * 1024 * 1024,
+preload: ["core.wasm"],
+```
+
+PreloadSite informa del progreso mediante onProgress. WatchSiteUpdates avisa del cambio de versión para que la aplicación pueda guardar el estado antes de reiniciarse. Usa previous con el resumen verificado del manifiesto para reutilizar bloques sin cambios.
+
 ### Documentación y desarrollo
 
 - [Manual en español (PDF)](https://github.com/mamekudz/microJS2XXL/blob/main/docs/microJS2XXL-es.pdf)
@@ -988,7 +1075,7 @@ MIT. Copyright © 2026 Meinolf Amekudzi. Consulte [LICENCIA](https://github.com/
 Le prérequis est Node.js à partir de la version 20.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.5.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.6.0
 ```
 
 L'ancien package `gulp-mu-js2cs` a été renommé `gulp-mu-js2xxl`. Pendant la migration, les dépendances des packages et les chemins d’importation doivent être ajustés.
@@ -1285,6 +1372,35 @@ Le cryptage et la conversion des fichiers sont des API distincts. Les entrées `
 
 Les détails peuvent être trouvés dans le [Emballage API et accord de format de fichier] (https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/encrypted-packages.de-DE.md).
 
+### De C# à WASM avec µXXL2JS
+
+Le projet complémentaire [µXXL2JS](https://github.com/mamekudz/microJS2XXL/blob/main/dev/verify-xxl2js.mjs) (gulp-mu-xxl2js) transforme les fonctions C# prises en charge en TypeScript modifiable et en JavaScript annoté pour µJS2XXL. Un même calcul peut ainsi servir dans le navigateur et dans d’autres langages. Les annotations distinguent int et uint, tous deux représentés par number en TypeScript.
+
+```csharp
+public static class Demo {
+    public static double Twice(double value) => value * 2.0;
+}
+```
+
+Place le projet microXXL2JS, encore inédit, à côté de microJS2XXL et compile-le avec .NET 8. Lance ce test depuis microJS2XXL.
+
+```sh
+npm run verify:xxl2js
+```
+
+Le test vérifie cinq types scalaires et exécute Twice en JavaScript et en WASM. Les deux renvoient 7 pour 3,5. Le profil C# est limité. Vérifie chaque fonction supplémentaire sur sa cible.
+
+### Gérer les téléchargements et les mises à jour
+
+Ces options de PackageSite limitent à deux les requêtes simultanées et mettent en cache jusqu’à 8 Mo de données chiffrées. Le démarrage précharge core.wasm sauf si le navigateur signale le mode économie de données.
+
+```js
+concurrency: 2, retries: 2, persistentBytes: 8 * 1024 * 1024,
+preload: ["core.wasm"],
+```
+
+PreloadSite indique la progression via onProgress. WatchSiteUpdates signale un changement de version pour que l’application puisse sauvegarder son état avant le redémarrage. Utilise previous avec l’empreinte vérifiée du manifeste pour réutiliser les blocs inchangés.
+
 ### Documentation et développement
 
 - [Manuel en français (PDF)](https://github.com/mamekudz/microJS2XXL/blob/main/docs/microJS2XXL-fr.pdf)
@@ -1311,7 +1427,7 @@ MIT. Copyright © 2026 Meinolf Amekudzi. Voir [LICENCE](https://github.com/mamek
 Необходимым условием является Node.js версии 20.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.5.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.6.0
 ```
 
 Бывший пакет `gulp-mu-js2cs` был переименован в `gulp-mu-js2xxl`. Во время миграции необходимо настроить зависимости пакетов и пути импорта.
@@ -1608,6 +1724,35 @@ await PackageSite({
 
 Подробности можно найти в [Соглашении об упаковке API и формате файла] (https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/encrypted-packages.de-DE.md).
 
+### Из C# в WASM с µXXL2JS
+
+Родственный проект [µXXL2JS](https://github.com/mamekudz/microJS2XXL/blob/main/dev/verify-xxl2js.mjs) (gulp-mu-xxl2js) преобразует поддерживаемые функции C# в редактируемый TypeScript и JavaScript с аннотациями для µJS2XXL. Один расчёт можно использовать в браузере и на других языках. Аннотации различают int и uint, хотя в TypeScript оба имеют тип number.
+
+```csharp
+public static class Demo {
+    public static double Twice(double value) => value * 2.0;
+}
+```
+
+Поместите пока не опубликованный проект microXXL2JS рядом с microJS2XXL и соберите его с помощью .NET 8. Запустите проверку из microJS2XXL.
+
+```sh
+npm run verify:xxl2js
+```
+
+Тест проверяет пять скалярных типов и выполняет Twice в JavaScript и WASM. Оба варианта возвращают 7 для 3,5. Поддержка C# ограничена. Проверяйте каждую новую функцию на целевой платформе.
+
+### Управление загрузками и обновлениями
+
+Эти параметры PackageSite ограничивают число одновременных запросов двумя и позволяют хранить в кеше до 8 МБ зашифрованных данных. При запуске core.wasm загружается заранее, если браузер не сообщает об экономии трафика.
+
+```js
+concurrency: 2, retries: 2, persistentBytes: 8 * 1024 * 1024,
+preload: ["core.wasm"],
+```
+
+PreloadSite передаёт ход загрузки через onProgress. WatchSiteUpdates сообщает о смене версии, чтобы приложение успело сохранить состояние перед перезапуском. Передайте previous с проверенным хешем манифеста для повторного использования неизменённых блоков.
+
 ### Документация и разработка
 
 - [Руководство на русском (PDF)](https://github.com/mamekudz/microJS2XXL/blob/main/docs/microJS2XXL-ru.pdf)
@@ -1634,7 +1779,7 @@ MIT. Copyright © 2026 Мейнольф Амекудзи. См. [ЛИЦЕНЗИ�
 前提条件はバージョン 20 の Node.js です。
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.5.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.6.0
 ```
 
 以前のパッケージ `gulp-mu-js2cs` は、`gulp-mu-js2xxl` に名前が変更されました。移行中に、パッケージの依存関係とインポート パスを調整する必要があります。
@@ -1931,6 +2076,35 @@ public-anonymous では鍵が公開されます。アクセス制御には exter
 
 詳細については、[API のパッケージングおよびファイル形式の契約](https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/encrypted-packages.de-DE.md) を参照してください。
 
+### µXXL2JS で C# から WASM へ
+
+姉妹プロジェクト [µXXL2JS](https://github.com/mamekudz/microJS2XXL/blob/main/dev/verify-xxl2js.mjs) (gulp-mu-xxl2js) は対応する C# 関数から編集用の TypeScript と µJS2XXL 用の注釈付き JavaScript を生成します。同じ計算をブラウザーや他の言語で再利用できます。TypeScript では共に number になる int と uint も注釈で区別できます。
+
+```csharp
+public static class Demo {
+    public static double Twice(double value) => value * 2.0;
+}
+```
+
+未公開の microXXL2JS を microJS2XXL と同じ親ディレクトリに置き、.NET 8 でビルドします。microJS2XXL で次のテストを実行します。
+
+```sh
+npm run verify:xxl2js
+```
+
+テストは 5 種類のスカラー型を検証し、JavaScript と WASM で Twice を実行します。入力 3.5 に対してどちらも 7 を返します。C# の対応範囲は限定的です。追加の関数は出力先ごとに確認してください。
+
+### ダウンロードと更新の制御
+
+この PackageSite の設定では同時リクエスト数を 2 に制限し、暗号化したデータを最大 8 MB キャッシュします。ブラウザーがデータ節約モードを通知しない限り、起動時に core.wasm を先読みします。
+
+```js
+concurrency: 2, retries: 2, persistentBytes: 8 * 1024 * 1024,
+preload: ["core.wasm"],
+```
+
+PreloadSite は onProgress で進捗を通知します。WatchSiteUpdates がバージョン変更を知らせるため、再起動前に状態を保存できます。previous に検証済みのマニフェストのハッシュを渡すと未変更のチャンクを再利用できます。
+
 ### ドキュメントと開発
 
 - [日本語マニュアル (PDF)](https://github.com/mamekudz/microJS2XXL/blob/main/docs/microJS2XXL-ja.pdf)
@@ -1957,7 +2131,7 @@ MIT。著作権 © 2026 Meinolf Amekudzi. [ライセンス](https://github.com/m
 전제 조건은 버전 20부터 Node.js입니다.
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.5.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.6.0
 ```
 
 이전 패키지 `gulp-mu-js2cs`는 `gulp-mu-js2xxl`로 이름이 변경되었습니다. 마이그레이션 중에 패키지 종속성과 가져오기 경로를 조정해야 합니다.
@@ -2254,6 +2428,35 @@ public-anonymous에서는 키가 공개됩니다. 접근을 제어하려면 exte
 
 자세한 내용은 [패키징 API 및 파일 형식 계약](https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/encrypted-packages.de-DE.md)에서 확인할 수 있습니다.
 
+### µXXL2JS로 C#에서 WASM까지
+
+자매 프로젝트 [µXXL2JS](https://github.com/mamekudz/microJS2XXL/blob/main/dev/verify-xxl2js.mjs) (gulp-mu-xxl2js)는 지원되는 C# 함수에서 편집용 TypeScript와 µJS2XXL용 주석이 있는 JavaScript를 생성합니다. 같은 계산을 브라우저와 다른 언어에서 재사용할 수 있습니다. TypeScript에서는 모두 number로 표시되는 int와 uint도 주석으로 구분합니다.
+
+```csharp
+public static class Demo {
+    public static double Twice(double value) => value * 2.0;
+}
+```
+
+아직 공개되지 않은 microXXL2JS를 microJS2XXL과 같은 상위 폴더에 두고 .NET 8로 빌드합니다. microJS2XXL에서 다음 테스트를 실행합니다.
+
+```sh
+npm run verify:xxl2js
+```
+
+테스트는 스칼라 형식 다섯 가지를 확인하고 JavaScript와 WASM에서 Twice를 실행합니다. 두 경우 모두 3.5를 입력하면 7을 반환합니다. C# 지원 범위가 제한되므로 추가 함수는 대상별로 검증하세요.
+
+### 다운로드와 업데이트 제어
+
+이 PackageSite 설정은 동시 요청을 두 개로 제한하고 암호화된 데이터를 최대 8 MB까지 캐시합니다. 브라우저가 데이터 절약 모드를 알리지 않으면 시작할 때 core.wasm을 미리 로드합니다.
+
+```js
+concurrency: 2, retries: 2, persistentBytes: 8 * 1024 * 1024,
+preload: ["core.wasm"],
+```
+
+PreloadSite는 onProgress로 진행 상황을 알립니다. WatchSiteUpdates가 버전 변경을 알리면 재시작 전에 상태를 저장할 수 있습니다. previous에 검증된 매니페스트 해시를 전달하면 변경되지 않은 청크를 재사용할 수 있습니다.
+
 ### 문서화 및 개발
 
 - [한국어 설명서 (PDF)](https://github.com/mamekudz/microJS2XXL/blob/main/docs/microJS2XXL-ko.pdf)
@@ -2280,7 +2483,7 @@ MIT. 저작권 © 2026 Meinolf Amekudzi. [라이센스](https://github.com/mamek
 先决条件是版本 20 中的 Node.js。
 
 ```sh
-npm install --save-dev --save-exact gulp-mu-js2xxl@1.5.0
+npm install --save-dev --save-exact gulp-mu-js2xxl@1.6.0
 ```
 
 之前的封装 `gulp-mu-js2cs` 已更名为 `gulp-mu-js2xxl`。在迁移过程中，必须调整包依赖关系和导入路径。
@@ -2576,6 +2779,35 @@ await PackageSite({
 文件加密和转换是单独的 API。 `/package`、`/node` 和 `/browser` 条目支持经过身份验证的打包和任意字节的加载，例如 WASM 模块和资产。可以通过显式加载器规则允许未加密的用户文件。加密不能为浏览器中使用的代码或资产提供完整的复制保护。
 
 详情请参见【打包API及文件格式协议】(https://github.com/mamekudz/microJS2XXL/blob/main/docs/compiler/encrypted-packages.de-DE.md)。
+
+### 使用 µXXL2JS 从 C# 转到 WASM
+
+姊妹项目 [µXXL2JS](https://github.com/mamekudz/microJS2XXL/blob/main/dev/verify-xxl2js.mjs) (gulp-mu-xxl2js) 可将支持的 C# 函数转换为便于编辑的 TypeScript 和供 µJS2XXL 使用的带注释 JavaScript。同一计算逻辑可在浏览器和其他语言中复用。虽然 int 和 uint 在 TypeScript 中都表示为 number，注释仍能区分它们。
+
+```csharp
+public static class Demo {
+    public static double Twice(double value) => value * 2.0;
+}
+```
+
+将尚未发布的 microXXL2JS 放在与 microJS2XXL 同级的目录中，用 .NET 8 构建。在 microJS2XXL 中运行以下测试。
+
+```sh
+npm run verify:xxl2js
+```
+
+测试验证五种标量类型，并在 JavaScript 和 WASM 中运行 Twice。输入 3.5 时，两者均返回 7。C# 支持范围有限，请在目标平台上验证每个新增函数。
+
+### 管理下载和更新
+
+以下 PackageSite 配置将并发请求限制为两个，最多缓存 8 MB 的加密数据。除非浏览器报告已启用流量节省模式，否则启动时会预加载 core.wasm。
+
+```js
+concurrency: 2, retries: 2, persistentBytes: 8 * 1024 * 1024,
+preload: ["core.wasm"],
+```
+
+PreloadSite 通过 onProgress 报告进度。WatchSiteUpdates 会通知版本变化，应用可在重启前保存状态。通过 previous 传入已验证的清单哈希，即可复用未变更的分块。
 
 ### 文档和开发
 

@@ -1,6 +1,6 @@
 {
   "name": "gulp-mu-js2xxl",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "keywords": [
     "javascript",
     "csharp",
@@ -95,6 +95,7 @@
     "test/fixtures/numeric-cases.mjs",
     "test/numeric-semantics.test.mjs",
     "dev/verify-rust-all.mjs",
+    "dev/verify-xxl2js.mjs",
     "dev/verify-wasm-build.mjs",
     "dev/verify-site-browser.mjs",
     "dev/verify-rust-wasm.mjs",
@@ -183,7 +184,9 @@
     "test/fixtures/portable-native-bridges.mjs",
     "test/fixtures/php-inheritance.mjs",
     "test/fixtures/php-modules.mjs",
-    "test/fixtures/portable-state.mjs"
+    "test/fixtures/portable-state.mjs",
+    "dev/verify-swift-xxl2js.mjs",
+    "test/swift-throw.test.mjs"
   ],
   "scripts": {
     "project:init": "node dev/project-init.mjs",
@@ -206,6 +209,8 @@
     "verify:rust-wasm": "node dev/verify-rust-wasm.mjs",
     "check:release": "node release-tools/check-package.mjs",
     "prepack": "npm run check:release",
+    "verify:xxl2js": "node dev/verify-xxl2js.mjs",
+    "verify:swift-xxl2js": "node dev/verify-swift-xxl2js.mjs",
     "verify:wasm-build": "node dev/verify-wasm-build.mjs",
     "verify:rust-all": "node dev/verify-rust-all.mjs",
     "verify:site-browser": "node dev/verify-site-browser.mjs",

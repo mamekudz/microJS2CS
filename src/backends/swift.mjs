@@ -1,6 +1,7 @@
 const ABI = { double: 'Double', int: 'Int32', uint: 'UInt32', bool: 'Bool', void: 'Void' };
 const binary = new Set(['+', '-', '*', '/', '%', '**', '&', '|', '^', '<<', '>>', '>>>', '<', '>', '<=', '>=', '==', '!=', '===', '!==']);
 const math = new Set(['abs', 'floor', 'ceil', 'trunc', 'round', 'sign', 'sqrt', 'sin', 'cos', 'tan', 'atan2', 'pow', 'imul', 'min', 'max']);
+const errorConstructors = new Set(['Error', 'RangeError', 'TypeError', 'ReferenceError', 'SyntaxError', 'URIError', 'EvalError']);
 const methods = new Set(['exec', 'test', 'toString', 'charAt', 'charCodeAt', 'codePointAt', 'at', 'slice', 'substring', 'trim', 'trimStart', 'trimEnd', 'concat', 'repeat', 'indexOf', 'lastIndexOf', 'includes', 'startsWith', 'endsWith', 'match', 'matchAll', 'replace', 'search', 'split', 'push', 'pop', 'shift', 'unshift', 'splice', 'join', 'reverse', 'fill', 'get', 'set', 'has', 'add', 'delete', 'clear', 'keys', 'values', 'entries', 'hasOwnProperty']);
 const splitTypes = text => {
     let depth = 0, current = ''; const result = [];
@@ -220,7 +221,7 @@ export function EmitSwift(node, { name, before, metadata, parameters, result, fa
         for (const n of nodes) if (n.type === 'VariableDeclaration' && n.kind !== 'var') for (const d of n.declarations) declare(d.id, n.kind, localType(d.id));
     };
     const declarations = scope => [...scope.values()].map(v => (v.rebind ? 'var ' : 'let ') + v.cell + ' = MuScalar.cell(' + (v.kind === 'var' ? '.undefined' : '') + ')\n').join('');
-    const terminal = n => !!n && (['ReturnStatement', 'BreakStatement', 'ContinueStatement'].includes(n.type) ||
+    const terminal = n => !!n && (['ReturnStatement', 'ThrowStatement', 'BreakStatement', 'ContinueStatement'].includes(n.type) ||
         (n.type === 'BlockStatement' && terminal(n.body.at(-1))) ||
         (n.type === 'IfStatement' && terminal(n.consequent) && terminal(n.alternate)));
     const block = nodes => {
@@ -244,6 +245,15 @@ export function EmitSwift(node, { name, before, metadata, parameters, result, fa
             if (result === 'void') return (n.argument ? '_ = ' + expr(n.argument) + '\n' : '') + (context.swiftInternal || closureDepth ? 'return MuScalar.undefined\n' : 'return\n');
             if (!n.argument) { if (closureDepth) return 'return MuScalar.undefined\n'; fail('SWIFT_MISSING_RETURN_VALUE'); }
             return 'return ' + checked(expr(n.argument, result), { type: result }) + '\n';
+        case 'ThrowStatement': {
+            const value = n.argument;
+            if (['NewExpression', 'CallExpression'].includes(value.type) && value.callee.type === 'Identifier'
+                && errorConstructors.has(value.callee.name) && !lookup(value.callee.name) && !classNames.has(value.callee.name)) {
+                if (value.optional || value.arguments.length > 1 || value.arguments.some(a => a.type === 'SpreadElement')) fail('SWIFT_UNSUPPORTED_THROW');
+                return 'MuScalar.throwError(' + quote(value.callee.name) + ', ' + (value.arguments[0] ? expr(value.arguments[0]) : 'MuScalar.undefined') + ')\n';
+            }
+            return 'MuScalar.throwValue(' + expr(value) + ')\n';
+        }
         case 'ForOfStatement': {
             if (n.await || n.left.type !== 'VariableDeclaration' || n.left.declarations.length !== 1 || n.left.declarations[0].init) fail('SWIFT_FOR_OF_BINDING');
             const iterable = expr(n.right), iterator = fresh(), item = fresh(), label = fresh();
