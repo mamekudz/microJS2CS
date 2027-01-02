@@ -2,6 +2,17 @@
   "releases": [
     {
       "main": 1,
+      "minor": 9,
+      "revision": 0,
+      "date": "2027-01-02 16:09",
+      "beta": false,
+      "info": [
+        "Add project analysis, linked source units, native type descriptors, source locations and portable integer output for µXXL2JS workflows.<context=\"release info\"/>",
+        "Update all eight README and handbook editions with a tested multi-file project analysis example.<context=\"release info\"/>"
+      ]
+    },
+    {
+      "main": 1,
       "minor": 8,
       "revision": 0,
       "date": "2027-01-02 15:20",

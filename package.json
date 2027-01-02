@@ -1,6 +1,6 @@
 {
   "name": "gulp-mu-js2xxl",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "keywords": [
     "javascript",
     "csharp",
@@ -185,6 +185,8 @@
     "test/fixtures/php-inheritance.mjs",
     "test/fixtures/php-modules.mjs",
     "test/fixtures/portable-state.mjs",
+    "dev/verify-integers.mjs",
+    "dev/verify-project-links.mjs",
     "dev/verify-xxl2js-project.mjs",
     "dev/verify-swift-exceptions.mjs",
     "dev/verify-swift-xxl2js.mjs",
@@ -212,6 +214,8 @@
     "verify:rust-wasm": "node dev/verify-rust-wasm.mjs",
     "check:release": "node release-tools/check-package.mjs",
     "prepack": "npm run check:release",
+    "verify:project-links": "node dev/verify-project-links.mjs",
+    "verify:integers": "node dev/verify-integers.mjs",
     "verify:xxl2js-project": "node dev/verify-xxl2js-project.mjs",
     "verify:xxl2js": "node dev/verify-xxl2js.mjs",
     "verify:swift-exceptions": "node dev/verify-swift-exceptions.mjs",
@@ -264,7 +268,7 @@
     "gulp": "5.0.1",
     "gulp-mu-gulp-api": "0.3.12",
     "gulp-mu-vary": "0.2.0",
-    "gulp-mu-xxl2js": "0.1.1"
+    "gulp-mu-xxl2js": "0.1.2"
   },
   "microgulp": {
     "ready": true,

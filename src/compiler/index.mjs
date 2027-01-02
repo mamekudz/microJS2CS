@@ -167,7 +167,7 @@ function CompileUnit(source, options, dependencies, plan) {
             const linked=classes.size ? PhpClassUses(method.source,classes,options._moduleAliases,portableFunctions) : null;
             return ConvertMethodSource(method.name,linked?.text ?? method.source,{
                 ...(target==='php' ? {portableClassReceiver:{fields:[],graph:phpGraph,keys:options._phpGuards?.get(method.name),calls:linked?.calls,members:linked?.members}} : {}),
-                target,portableGlobalNames:names,portableOptionalParameters:method.optionalParameters,
+                target,swiftFunctions:target==='swift'?portableFunctions:undefined,portableGlobalNames:names,portableOptionalParameters:method.optionalParameters,
                 ...(['python','kotlin','go','php'].includes(target)?{portableFunctions:linked?.signatures ?? portableFunctions}:{})
             });
         };
@@ -212,4 +212,5 @@ export function CompileBatch(inputs, options = {}) {
     });
 }
 
-export { ConvertProject, CompileXXL2JS, ProjectDiagnostic } from "../xxl2js.mjs";
+export { AnalyzeProject, ConvertProject, CompileXXL2JS, ProjectDiagnostic } from "../xxl2js.mjs";
+export { DescribeNativeType } from "../native-types.mjs";

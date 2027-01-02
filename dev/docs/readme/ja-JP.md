@@ -311,7 +311,7 @@ public-anonymous では鍵が公開されます。アクセス制御には exter
 両方のパッケージを同じプロジェクトにインストールします。C# には .NET 8 ランタイムが必要です。クラスを Demo.cs、スクリプトを bridge.mjs として保存します。
 
 ```sh
-npm install --save-dev gulp-mu-xxl2js@0.1.1
+npm install --save-dev gulp-mu-xxl2js@0.1.2
 ```
 
 ```csharp
@@ -381,6 +381,38 @@ node counter.mjs は Counter, Counter を出力します。各出力の classes[
 contract には正規化した入力言語名、ネイティブ型、シンボルが含まれます。受け渡し時に型コメントと宣言を照合するため、編集時にもコメントを残してください。失われた整数型は number だけでは復元できません。
 
 ProjectDiagnostic は code、stage、sourceId を返します。locationBasis が frontend なら入力解析時の位置、declaration なら元の宣言名の位置を示します。検索には source を渡します。一致しない場合は位置が省略されます。
+
+#### 変換前に複数のファイルを確認する
+
+コードを check.mjs に保存します。files では各相対パスにソーステキストを対応付けます。./math.js のインポート先は同じディレクトリの math.ts です。別名を使わずに名前付きインポートを行い、クラス名と関数名が重複しないようにします。
+
+```js
+import { AnalyzeProject, ConvertProject } from "gulp-mu-js2xxl";
+
+const files = {
+  "main.ts": `import { twice } from "./math.js";
+    export function score(n: number): number {
+      return twice(n) + 1;
+    }`,
+  "math.ts": `export function twice(n: number): number {
+      return n * 2;
+    }`
+};
+const options = { files, language: "ts", targets: ["php", "swift"] };
+const report = await AnalyzeProject(options);
+if (report.compatible) {
+  const { outputs } = await ConvertProject(options);
+  for (const o of outputs) console.log(o.target, o.methods.length);
+} else {
+  console.log(JSON.stringify(report.targets, null, 2));
+}
+```
+
+node check.mjs を実行すると php 2 と swift 2 が表示されます。両方の出力に score と twice が含まれます。AnalyzeProject は出力プログラムをコンパイルも実行もせず、メモリ上でジェネレーターを検査します。失敗した場合、report.targets に対象ごとの最初の診断が表示されます。ConvertProject ではすべての対象が検査に合格する必要があります。
+
+µXXL2JS 0.1.2 は C# ファイルを個別に処理します。ファイル間の参照には、プロジェクト全体でシンボルを解決する projectFrontend アダプターが必要です。言語 ID は gulp-mu-js2xxl/languages の FrontendLanguages で確認できます。locationBasis が expression の場合、診断は元のソースで正確に対応する式を指します。
+
+DescribeNativeType は Dictionary<string, int?[]> や列挙型などの型を記述します。対応状況はジェネレーターによって異なります。PHP（64 ビット）、Python、Kotlin、Go では、加算、減算、Math.imul、ビット演算、シフトを使う単純な int と uint の戻り式に対応しています。除算は対象外です。
 
 ### ダウンロードと更新の制御
 

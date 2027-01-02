@@ -311,7 +311,7 @@ await PackageSite({
 在同一个项目中安装这两个包。处理 C# 需要 .NET 8 运行时。将类保存为 Demo.cs，将脚本保存为 bridge.mjs。
 
 ```sh
-npm install --save-dev gulp-mu-xxl2js@0.1.1
+npm install --save-dev gulp-mu-xxl2js@0.1.2
 ```
 
 ```csharp
@@ -381,6 +381,38 @@ node counter.mjs 输出 Counter, Counter。每个结果的 classes[0].source 包
 contract 包含输入语言的规范名称、原生类型和符号。传递时会核对类型注释和声明，请在编辑时保留这些注释。仅凭 number 无法恢复丢失的整数类型。
 
 ProjectDiagnostic 提供 code、stage 和 sourceId。locationBasis 为 frontend 时，位置由前端报告。为 declaration 时，位置指向原始声明的名称。请传入 source 以便查找。没有匹配项时可能不提供位置。
+
+#### 转换前检查多个文件
+
+将代码保存为 check.mjs。files 将每个相对路径映射到源代码。导入 ./math.js 时会找到同一目录下的 math.ts。请使用不带别名的具名导入，并确保类名和函数名唯一。
+
+```js
+import { AnalyzeProject, ConvertProject } from "gulp-mu-js2xxl";
+
+const files = {
+  "main.ts": `import { twice } from "./math.js";
+    export function score(n: number): number {
+      return twice(n) + 1;
+    }`,
+  "math.ts": `export function twice(n: number): number {
+      return n * 2;
+    }`
+};
+const options = { files, language: "ts", targets: ["php", "swift"] };
+const report = await AnalyzeProject(options);
+if (report.compatible) {
+  const { outputs } = await ConvertProject(options);
+  for (const o of outputs) console.log(o.target, o.methods.length);
+} else {
+  console.log(JSON.stringify(report.targets, null, 2));
+}
+```
+
+运行 node check.mjs 会输出 php 2 和 swift 2。两个目标都包含 score 和 twice。AnalyzeProject 在内存中检查生成器，无需编译或运行目标程序。如果检查失败，report.targets 会显示每个受影响目标的首条诊断信息。ConvertProject 要求所有目标均通过检查。
+
+µXXL2JS 0.1.2 单独处理每个 C# 文件。跨文件引用需要使用能在整个项目中解析符号的 projectFrontend 适配器。可通过 gulp-mu-js2xxl/languages 中的 FrontendLanguages 查看语言标识符。locationBasis 为 expression 时，诊断信息指向原始代码中精确匹配的表达式。
+
+DescribeNativeType 可描述 Dictionary<string, int?[]> 等类型及枚举。实际支持范围取决于生成器。PHP（64 位）、Python、Kotlin 和 Go 支持使用加法、减法、Math.imul、按位运算和移位的简单 int 和 uint 返回表达式。此范围不包括除法。
 
 ### 管理下载和更新
 

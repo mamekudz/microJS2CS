@@ -311,7 +311,7 @@ public-anonymous에서는 키가 공개됩니다. 접근을 제어하려면 exte
 두 패키지를 같은 프로젝트에 설치합니다. C#에는 .NET 8 런타임이 필요합니다. 클래스는 Demo.cs로, 스크립트는 bridge.mjs로 저장합니다.
 
 ```sh
-npm install --save-dev gulp-mu-xxl2js@0.1.1
+npm install --save-dev gulp-mu-xxl2js@0.1.2
 ```
 
 ```csharp
@@ -381,6 +381,38 @@ node counter.mjs는 Counter, Counter를 출력합니다. 각 결과의 classes[0
 contract에는 표준 입력 언어 이름, 네이티브 타입과 기호가 포함됩니다. 전달할 때 타입 주석과 선언을 대조하므로 편집 시 주석을 보존하세요. number만으로는 사라진 정수 타입을 복원할 수 없습니다.
 
 ProjectDiagnostic은 code, stage, sourceId를 제공합니다. locationBasis가 frontend이면 입력 분석기가 보고한 위치이며 declaration이면 원래 선언 이름의 위치입니다. 검색하려면 source를 전달하세요. 일치하는 선언이 없으면 위치가 생략될 수 있습니다.
+
+#### 변환 전에 여러 파일 검사하기
+
+코드를 check.mjs로 저장합니다. files에서 각 상대 경로에 소스 텍스트를 연결합니다. ./math.js를 가져오면 같은 디렉터리의 math.ts를 찾습니다. 별칭 없이 이름으로 가져오고 클래스와 함수 이름이 중복되지 않도록 합니다.
+
+```js
+import { AnalyzeProject, ConvertProject } from "gulp-mu-js2xxl";
+
+const files = {
+  "main.ts": `import { twice } from "./math.js";
+    export function score(n: number): number {
+      return twice(n) + 1;
+    }`,
+  "math.ts": `export function twice(n: number): number {
+      return n * 2;
+    }`
+};
+const options = { files, language: "ts", targets: ["php", "swift"] };
+const report = await AnalyzeProject(options);
+if (report.compatible) {
+  const { outputs } = await ConvertProject(options);
+  for (const o of outputs) console.log(o.target, o.methods.length);
+} else {
+  console.log(JSON.stringify(report.targets, null, 2));
+}
+```
+
+node check.mjs를 실행하면 php 2와 swift 2가 출력됩니다. 두 대상 모두 score와 twice를 받습니다. AnalyzeProject는 대상 프로그램을 컴파일하거나 실행하지 않고 메모리에서 생성기를 검사합니다. 실패하면 report.targets에 해당 대상별로 첫 번째 진단이 표시됩니다. ConvertProject를 사용하려면 모든 대상이 검사를 통과해야 합니다.
+
+µXXL2JS 0.1.2는 C# 파일을 개별적으로 처리합니다. C# 파일 간 참조에는 프로젝트 전체에서 기호를 확인하는 projectFrontend 어댑터가 필요합니다. 언어 식별자는 gulp-mu-js2xxl/languages의 FrontendLanguages에서 확인할 수 있습니다. locationBasis가 expression이면 진단이 원본에서 정확히 대응하는 식을 가리킵니다.
+
+DescribeNativeType은 Dictionary<string, int?[]> 등의 형식과 열거형을 설명합니다. 지원 범위는 생성기에 따라 다릅니다. PHP(64비트), Python, Kotlin, Go에서는 덧셈, 뺄셈, Math.imul, 비트 연산 및 시프트를 사용하는 간단한 int 및 uint 반환식을 지원합니다. 나눗셈은 이 범위에 포함되지 않습니다.
 
 ### 다운로드와 업데이트 제어
 

@@ -1,6 +1,6 @@
 {
-  "sourceSHA256": "cf9f57959ab1e51439cba87e04dba6c34dbdd5a7885c9ee5369ec2737bc242f8",
-  "review": "1.8.0 reviewed eight README and handbook editions, language aliases, class and PHP examples, exported PDFs and installed package",
+  "sourceSHA256": "4ac6cf786708c7011d5ba581a2e4c2ed943e6a48b252e3760bd160554f8adddc",
+  "review": "1.9.0 reviewed eight README and handbook editions, project analysis example, type boundaries and rendered output",
   "activeLocales": [
     "en-US",
     "de-DE",
@@ -12,13 +12,13 @@
     "zh-CN"
   ],
   "translations": {
-    "en-US": "4e899061b946ce204413a18539f53087d3dfd91d89c7af1d3ec86f50fbea80c8",
-    "de-DE": "cf9f57959ab1e51439cba87e04dba6c34dbdd5a7885c9ee5369ec2737bc242f8",
-    "es-ES": "e48e8429673efcab588d61eeba8823bc31db697038d852fc7f13a46b4c483f99",
-    "fr-FR": "84de3860edaf1783eb4a8c9c47cf39812d13acc7192a729d51fe80940055d940",
-    "ru-RU": "a034b38f45fb86cf47fa9644718c311f57c35288082c2b028c40e1fc4aceedba",
-    "ja-JP": "d37fbb2373c97e51c139680f09ee5a9ae09e948b7417fff3fcfcca5e27c0eb70",
-    "ko-KR": "ae5e843196424d4fd403fe74972eb450f4c44d90183c6347cd015452e17008c7",
-    "zh-CN": "80d88a86b98a0af4a9f60649256993c1cc434f52f42337280e80c5fd758cbf7d"
+    "en-US": "826f39822d8a7ea5765b5d73f3effda3fc9171015fb886cc853e92eddef57ccd",
+    "de-DE": "4ac6cf786708c7011d5ba581a2e4c2ed943e6a48b252e3760bd160554f8adddc",
+    "es-ES": "8e56e1028fe61bc514b0aa64d12d6fe13372e7cb187c17646e975953b0405944",
+    "fr-FR": "6a8e88078dbb2159c4e87503981de16de78087e493e442a32afa347d9ec65987",
+    "ru-RU": "3c1178d5450c049b3e6f2460f5bc6fbc60870aa2932c3dfcf6afa5aee2c452bd",
+    "ja-JP": "8d43c07f9a996d91d7c776c124b1c849cacb60a107ccb70e2b607bb48d0bb9dc",
+    "ko-KR": "11993419df24b3b6a8c9f0729beb4ff27e31cbbeabf211a9a878bcdc22088233",
+    "zh-CN": "6d5c841252e7b8e10fe4f134baee2642da8bf59cbae9abad15132dc73e049e0c"
   }
 }
